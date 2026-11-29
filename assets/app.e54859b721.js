@@ -11046,7 +11046,6 @@ Pages.monitor = async (ctx) => {
       <section class="tv2-queue"><div class="tv2-qhead"><h2>${h3d('inbox', 'amber')} قائمة الوصول</h2><div class="tv2-cats" data-cats></div><span class="tv2-qinfo"><span class="tv2-faint" data-qinfo></span><span class="tv2-dots" data-dots></span></span></div><div class="tv2-prog" data-prog hidden><i></i></div><div class="tv2-rows" data-rows></div></section>
       <aside class="tv2-side">
         <section class="tv2-card"><h3>${h3d('pulse', 'teal')} حالة الخدمات<small class="tv2-hsum" data-svcsum></small></h3><div class="tv2-svcs" data-svcs></div></section>
-        <section class="tv2-card tv2-pulse" data-pulsec><h3>${h3d('stats', 'sky')} نبض اليوم<small class="tv2-hsum" data-pulsesum></small></h3><div class="tv2-pbody" data-pulse></div></section>
         <section class="tv2-card tv2-newsc" data-newsc><h3>${h3d('media', 'amber')} التعاميم والتوضيحات<small class="tv2-hsum" data-newssum></small></h3><div class="tv2-news" data-news></div></section>
         <section class="tv2-card tv2-teamc" data-teamc><h3>${h3d('team', 'violet')} <span data-teamh>الفريق المتواجد</span></h3><div class="tv2-team" data-team></div></section>
       </aside>
@@ -11111,17 +11110,15 @@ Pages.monitor = async (ctx) => {
       </div>`;
     })}`) : String(html`<div class="tv2-empty"><span class="tv2-e3d tone-teal">${UI.icon('o3d:check')}</span><b>لا شيء في الانتظار</b><span>كل البلاغات والاستفسارات مستلمة ✓</span>${td ? html`<div class="tv2-echips"><span class="tv2-echip tone-teal">${UI.icon('check')} أُنجز اليوم <b>${fmtNum(td.done)}</b></span><span class="tv2-echip tone-sky">${UI.icon('plus')} ورد اليوم <b>${fmtNum(td.created)}</b></span>${td.resp ? html`<span class="tv2-echip tone-brass">${UI.icon('clock')} أول استجابة <b>${fmtNum(td.resp)} د</b></span>` : ''}${td.sla != null ? html`<span class="tv2-echip tone-${td.sla >= 90 ? 'teal' : td.sla >= 70 ? 'amber' : 'red'}">${UI.icon('shield')} ضمن الموعد <b>${fmtNum(td.sla)}%</b></span>` : ''}</div>` : ''}</div>`);
   };
-  /* «نبض اليوم» والتعاميم يتناوبان على المساحة نفسها كل 15 ثانية حين توجد تعاميم (والتعميم الجديد يُعرض أولاً)،
-     وبلا تعاميم يبقى النبض ممتداً والتعاميم سطراً واحداً. على الشاشات القصيرة (أقل من 900 بكسل) ينضم الفريق إلى التناوب بدل أن يُقص */
-  const sideSeq = () => ['pulse', ...(st.news ? ['news'] : []), ...(innerHeight < 900 && innerWidth > 900 ? ['team'] : [])];
+  /* الجانب بلا «نبض اليوم»: التعاميم تأخذ المساحة حين توجد، وحين لا توجد تبقى سطراً واحداً ويمتد الفريق.
+     على الشاشات القصيرة (أقل من 900 بكسل) يتناوب التعميم والفريق كل 15 ثانية بدل أن يُقص أحدهما */
+  const sideSeq = () => (st.news && innerHeight < 900 && innerWidth > 900 ? ['news', 'team'] : []);
   const side = () => {
-    const nc = $v('[data-newsc]'), pc = $v('[data-pulsec]'), tc = $v('[data-teamc]'); if (!nc || !pc || !tc) return;
-    const seq = sideSeq(), rot = seq.length > 1; if (!seq.includes(st.sideCur)) st.sideCur = 'pulse';
-    const cur = rot ? st.sideCur : 'pulse';
-    [[pc, 'pulse'], [nc, 'news'], [tc, 'team']].forEach(([el, k]) => {
-      const inSeq = seq.includes(k), on = inSeq ? cur === k : k === 'team' || !rot && innerHeight >= 900;
-      el.hidden = !on; el.classList.toggle('grow', inSeq && on); el.classList.toggle('rot', rot && inSeq);
-    });
+    const nc = $v('[data-newsc]'), tc = $v('[data-teamc]'); if (!nc || !tc) return;
+    const seq = sideSeq(), rot = seq.length > 1; if (!seq.includes(st.sideCur)) st.sideCur = 'news';
+    nc.hidden = rot && st.sideCur !== 'news'; tc.hidden = rot && st.sideCur !== 'team';
+    const ng = !!st.news && !nc.hidden; nc.classList.toggle('grow', ng); tc.classList.toggle('grow', !ng);
+    nc.classList.toggle('rot', rot); tc.classList.toggle('rot', rot);
     nc.classList.toggle('empty', !st.news);
   };
   const load = async () => {
@@ -11153,7 +11150,7 @@ Pages.monitor = async (ctx) => {
     const byCat = new Map(); open.forEach((t) => { const k = t.categoryId || 'other'; byCat.set(k, (byCat.get(k) || 0) + 1); });
     const hot = new Set(st.fresh.filter((r) => r.kind === 'ticket').map((r) => r.catId)), cats = [...byCat].sort((a, b) => b[1] - a[1]), shown = cats.slice(0, 6), more = cats.slice(6).reduce((a, x) => a + x[1], 0);
     const cb = $v('[data-cats]'); if (cb) cb.innerHTML = String(html`${shown.map(([k, n]) => html`<span class="tv2-cchip${hot.has(k) ? ' hot' : ''}" title="${Data.nameOf('categories', k, 'أخرى')}">${UI.illu(catIllu(k))}<span>${Data.nameOf('categories', k, 'أخرى')}</span><b>${fmtNum(n)}</b></span>`)}${more ? html`<span class="tv2-cchip more"><span>فئات أخرى</span><b>${fmtNum(more)}</b></span>` : ''}${openChats.length ? html`<span class="tv2-cchip chat">${UI.icon('message')}<span>استفسارات</span><b>${fmtNum(openChats.length)}</b></span>` : ''}${noted.length ? html`<span class="tv2-cchip note${st.fnotes.length ? ' hot' : ''}">${UI.icon('send')}<span>ملاحظات الموظفين</span><b>${fmtNum(noted.length)}</b></span>` : ''}`);
-    /* المؤشرات: رقم اليوم ومقارنته بالأمس، وسطر يشرح ما وراء الرقم */
+    /* المؤشرات: رقم اليوم، وسطر يشرح ما وراء الرقم (بلا مقارنة بالأمس) */
     const avgMin = (arr) => (arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length / MIN) : 0);
     const waiting = open.filter((t) => t.status === 'new'), oldest = waiting.reduce((m, t) => Math.min(m, t.createdAt), Infinity);
     const overdue = open.filter((t) => t.dueAt && t.dueAt < tn).length, urgent = open.filter((t) => t.priority === 'urgent').length, inProg = open.length - waiting.length, unread = openChats.filter((c) => c.unreadStaff).length;
@@ -11169,25 +11166,16 @@ Pages.monitor = async (ctx) => {
       ['ticket', 'البلاغات المفتوحة', open.length, 'sky', urgent ? html`<b class="tv2-kred">${fmtNum(urgent)} عاجل</b> · ${fmtNum(inProg)} قيد المعالجة` : `${fmtNum(inProg)} قيد المعالجة`],
       ['chat', 'الاستفسارات المفتوحة', openChats.length, 'violet', unread ? `${fmtNum(unread)} بانتظار الرد` : openChats.length ? 'كلها قيد المتابعة' : 'لا استفسارات'],
       ['alarm', 'تجاوزت الموعد', overdue, overdue ? 'red' : 'teal', open.length ? (overdue ? `${fmtNum(Math.round((overdue / open.length) * 100))}% من المفتوح` : 'كل المفتوح ضمن موعده') : 'لا تأخير', overdue > 0],
-      ['calendar', 'وردت اليوم', created.length, 'brass', html`أمس ${fmtNum(createdY.length)} ${cmp(created.length, createdY.length, 0)}`],
-      ['check', 'أُنجزت اليوم', resolved.length, 'teal', html`أمس ${fmtNum(resolvedY.length)} ${cmp(resolved.length, resolvedY.length, 1)}`],
-      ['clock', 'متوسط أول استجابة', avgResp ? `${fmtNum(avgResp)} د` : '—', 'sky', avgRespY ? html`أمس ${fmtNum(avgRespY)} د ${avgResp ? cmp(avgResp, avgRespY, -1) : ''}` : 'لا مقارنة بالأمس']
+      ['calendar', 'وردت اليوم', created.length, 'brass', created.length ? `${fmtNum(created.filter((t) => OPEN.includes(t.status)).length)} منها ما زالت مفتوحة` : 'لا وارد بعد'],
+      ['check', 'أُنجزت اليوم', resolved.length, 'teal', sla != null ? `${fmtNum(sla)}% منها قبل موعدها` : resolved.length ? 'بلا مواعيد محددة' : 'لا إنجاز بعد'],
+      ['clock', 'متوسط أول استجابة', avgResp ? `${fmtNum(avgResp)} د` : '—', 'sky', avgResp ? `لـ${fmtNum(created.filter((t) => t.firstResponseAt).length)} من بلاغات اليوم` : 'لا ردود اليوم بعد']
     ].map(([o3, l, v, tone, foot, alarm]) => html`<div class="tv2-kpi tone-${tone}${alarm ? ' alarm' : ''}"><span class="tv2-kic">${UI.icon(`o3d:${o3}`)}</span><div class="tv2-kt"><b>${typeof v === 'number' ? fmtNum(v) : v}</b><span>${l}</span></div><small class="tv2-kf">${foot}</small></div>`)}`);
     /* الاتصال: Sync.status هو المصدر الصحيح (كانت الشاشة تقرأ حقلاً غير موجود فتعرض «متصل» دائماً) */
     const down = svcs.filter((x) => x.status !== 'up'), net = !Sync.on ? ['warn', 'وضع محلي'] : Sync.status === 'offline' ? ['bad', 'غير متصل بالخادم'] : ['ok', 'متصل بالخادم'];
     $v('[data-pills]').innerHTML = String(html`<span class="tv2-pill ${net[0]}"><i></i>${net[1]}</span>`);
     const ss = $v('[data-svcsum]'); if (ss) { ss.textContent = !svcs.length ? '' : down.length ? `${fmtNum(down.length)} متأثرة من ${fmtNum(svcs.length)}` : `كلها تعمل (${fmtNum(svcs.length)})`; ss.classList.toggle('bad', down.length > 0); ss.classList.toggle('ok', svcs.length > 0 && !down.length); }
     $v('[data-svcs]').innerHTML = String(html`${svcs.map((x) => html`<div class="tv2-svc tone-${SVC_STATUS[x.status].tone}${x.status === 'up' ? '' : ' bad'}" title="${x.note || SVC_STATUS[x.status].label}"><span class="tv2-svic">${UI.illu(x.icon || 'network', 'mini')}<i></i></span><span class="tv2-svt"><b>${x.name}</b>${x.status === 'up' ? '' : html`<small>${SVC_STATUS[x.status].label}${x.note ? ` — ${x.note}` : ''}</small>`}</span></div>`)}`);
-    /* نبض اليوم: الالتزام بالموعد، ومتوسط الحل، وذروة الوارد، والإدارة الأكثر طلباً، والوارد ساعة بساعة */
-    const hrs = new Array(24).fill(0); created.forEach((t) => { hrs[new Date(t.createdAt).getHours()]++; });
-    const hNow = new Date().getHours(), firstH = hrs.findIndex((n) => n > 0), from = Math.min(7, firstH < 0 ? 7 : firstH), to = Math.max(hNow, 15), span = hrs.slice(from, to + 1), mx = Math.max(1, ...span), peakI = span.indexOf(Math.max(...span));
-    const byDep = new Map(); created.forEach((t) => { if (t.departmentId) byDep.set(t.departmentId, (byDep.get(t.departmentId) || 0) + 1); }); const topDep = [...byDep].sort((a, b) => b[1] - a[1])[0];
-    const fix = resolved.length ? resolved.reduce((a, t) => a + Math.max(0, doneAt(t) - t.createdAt), 0) / resolved.length : 0, ring = sla == null ? 'slate' : sla >= 90 ? 'teal' : sla >= 70 ? 'amber' : 'red';
-    const ps = $v('[data-pulsesum]'); if (ps) ps.textContent = created.length ? `${fmtNum(created.length)} وارد اليوم` : '';
-    $v('[data-pulse]').innerHTML = String(html`<div class="tv2-ptop"><div class="tv2-ring tone-${ring}" title="البلاغات المحلولة اليوم قبل موعدها"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg${sla ? '' : ' none'}" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="${sla || 0} 100"/></svg><div><b>${sla == null ? '—' : `${fmtNum(sla)}%`}</b><small>ضمن الموعد</small></div></div>
-      <dl class="tv2-pstats"><div><dt>${UI.icon('check')} أُنجز اليوم</dt><dd>${fmtNum(resolved.length)}</dd></div><div><dt>${UI.icon('clock')} متوسط الحل</dt><dd>${fmtDuration(fix)}</dd></div><div><dt>${UI.icon('pulse')} ذروة الوارد</dt><dd>${span[peakI] ? `${pad2(from + peakI)}:00` : '—'}</dd></div><div><dt>${UI.icon('building')} الأكثر طلباً</dt><dd title="${topDep ? Data.nameOf('departments', topDep[0], '') : ''}">${topDep ? Data.nameOf('departments', topDep[0], '—') : '—'}</dd></div></dl></div>
-      <div class="tv2-hours" role="img" aria-label="الوارد اليوم حسب الساعة">${span.map((n, i) => { const h = from + i; return html`<span class="${h === hNow ? 'now' : ''}${n ? '' : ' zero'}${n && i === peakI ? ' peak' : ''}" title="${pad2(h)}:00 — ${fmtNum(n)} وارد"><b><i style="height:${n ? Math.max(10, (n / mx) * 100).toFixed(0) : 3}%">${n ? html`<em>${fmtNum(n)}</em>` : ''}</i></b><small>${h % 2 === 0 || h === hNow ? h : ''}</small></span>`; })}</div>`);
-    /* التعاميم: بطاقة كبيرة حين توجد، وسطر واحد حين لا توجد فيأخذ «نبض اليوم» المساحة */
+    /* التعاميم: بطاقة كبيرة حين توجد، وسطر واحد حين لا توجد فيمتد الفريق */
     const live = anns.filter((a) => (!a.startsAt || a.startsAt <= tn) && (!a.endsAt || a.endsAt >= tn) && ['all', 'monitor', 'staff'].includes(a.audience || 'all')).sort((a, b) => (b.pinned || 0) - (a.pinned || 0) || b.createdAt - a.createdAt).slice(0, 5);
     const nk = live.map((a) => a.id).join('|'); if (nk && nk !== st.newsKey) st.sideCur = 'news'; st.newsKey = nk; st.news = live.length; side();
     const nsum = $v('[data-newssum]'); if (nsum) nsum.textContent = live.length ? `${fmtNum(live.length)} ${live.length > 2 && live.length < 11 ? 'تعاميم' : 'تعميم'}` : '';
