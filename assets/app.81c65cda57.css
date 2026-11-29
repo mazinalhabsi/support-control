@@ -8157,6 +8157,54 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .tk-al.tone-red svg{animation:tt-ring 1.8s ease-in-out infinite;transform-origin:50% 20%}
 @media (prefers-reduced-motion:reduce){.tab.tt.alarm .tt-ic svg,.tab.tt.alarm .count.on,.tk-al.tone-red svg{animation:none}}
 
+/* ══════════ الجولة 77: محطات العمل — السحب والتحديد والدمج ══════════ */
+.dk-dev[draggable="true"],.dk-tile[draggable="true"]{cursor:grab}
+.dk-dev[draggable="true"]:active,.dk-tile[draggable="true"]:active{cursor:grabbing}
+.dk-dev[draggable="true"]:hover{transform:translateY(-3px) scale(1.06);transition:transform .2s var(--spring)}
+.wsx-src{opacity:.35;filter:grayscale(.6)}
+body.wsx-dragging .dk-card[data-cdrop^="w:"],body.wsx-dragging .dk-shared,body.wsx-dragging .cm-wsli{outline:2px dashed rgba(var(--accent),.35);outline-offset:3px}
+.wsx-over{outline:3px solid rgb(var(--accent))!important;outline-offset:3px;box-shadow:0 0 0 8px rgba(var(--accent),.14),var(--shadow)!important;transform:translateY(-2px)}
+.wsx-bad{outline:3px dashed #e5484d!important;outline-offset:3px;cursor:not-allowed}
+.wsx-out{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:8px;padding:14px 22px;border-radius:16px;border:2px dashed rgba(229,72,77,.6);background:var(--surface-solid,var(--surface));color:var(--ink);font-weight:700;box-shadow:0 18px 40px -12px rgba(11,21,48,.35);animation:ct3pop .2s var(--ease) both;white-space:nowrap}
+.wsx-out.wsx-over{background:rgba(229,72,77,.1);outline:none!important;border-style:solid;transform:translateX(-50%) scale(1.04)}
+.wsx-out .ic{width:18px;height:18px;color:#e5484d}
+/* التحديد */
+.wsx-box{position:absolute;top:10px;inset-inline-start:10px;z-index:5;display:grid;place-items:center;cursor:pointer}
+.wsx-box input{position:absolute;opacity:0;width:1px;height:1px}
+.wsx-box i{width:26px;height:26px;border-radius:8px;border:2px solid var(--line-2,var(--line));background:var(--surface-solid,var(--surface));display:grid;place-items:center;color:transparent;transition:background .15s,border-color .15s,transform .2s var(--spring);box-shadow:0 2px 6px rgba(11,21,48,.12)}
+.wsx-box i .ic{width:16px;height:16px}
+.wsx-box input:checked+i{background:rgb(var(--accent));border-color:rgb(var(--accent));color:#fff;transform:scale(1.08)}
+.wsx-box input:focus-visible+i{outline:2px solid rgb(var(--accent));outline-offset:2px}
+.dk-card.wsx-mode,.cm-wsli.wsx-mode{cursor:pointer}
+.dk-card.wsx-mode .org-acts,.cm-wsli.wsx-mode .org-acts{display:none}
+.dk-card.wsx-on,.cm-wsli.wsx-on{outline:3px solid rgb(var(--accent));outline-offset:2px;box-shadow:0 0 0 8px rgba(var(--accent),.12)}
+.cm-wsli .wsx-box{position:static;margin-inline-end:6px}
+.wsx-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;padding:10px 12px 10px 14px;border-radius:16px;background:var(--surface-solid,var(--surface));border:1px solid var(--line-2,var(--line));box-shadow:0 18px 40px -12px rgba(11,21,48,.4);animation:ct3pop .2s var(--ease) both;max-width:calc(100vw - 24px);flex-wrap:wrap}
+.wsx-bar>b{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;margin-inline-end:6px}
+.wsx-bar>b .ic{width:16px;height:16px;color:rgb(var(--accent))}
+/* نافذة الدمج */
+.wsx-mlist{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.wsx-mi{display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border-radius:12px;background:rgba(var(--t),.12);border:1px solid rgba(var(--t),.3)}
+.wsx-mi .o3d,.wsx-mi .ic{width:24px;height:24px}
+.wsx-mi small{color:var(--ink-3);font-size:11.5px}
+.wsx-sum{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line)}
+.wsx-sum>.ic{width:20px;height:20px;color:rgb(var(--accent));flex:none;margin-top:2px}
+.wsx-sum>div{display:grid;gap:6px;min-width:0}
+.wsx-names{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
+.wsx-nm{position:relative;cursor:pointer}
+.wsx-nm input{position:absolute;opacity:0}
+.wsx-nm span{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ic b" "ic s";align-items:center;gap:0 8px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);transition:border-color .15s,background .15s}
+.wsx-nm span .ic{grid-area:ic;width:18px;height:18px;color:var(--ink-3)}
+.wsx-nm span b{grid-area:b;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsx-nm span small{grid-area:s;font-size:11px;color:var(--ink-3)}
+.wsx-nm input:checked+span{border-color:rgb(var(--accent));background:rgba(var(--accent),.1)}
+.wsx-nm input:checked+span .ic{color:rgb(var(--accent))}
+.wsx-nm input:focus-visible+span{outline:2px solid rgb(var(--accent));outline-offset:2px}
+/* استيراد Excel: عمود محطة العمل */
+.cimp-ws{min-width:170px;max-width:240px}
+.cimp-ws.on{border-color:rgb(var(--accent));background:rgba(var(--accent),.07);font-weight:700}
+@media (prefers-reduced-motion:reduce){.wsx-out,.wsx-bar{animation:none}.dk-dev[draggable="true"]:hover{transform:none}}
+
 /* ══════════ الجولة 76: مستعرض عهدة الإدارات ══════════ */
 .ct3-hide{display:none!important}
 .ct3{padding:14px;overflow:visible}
@@ -8221,7 +8269,7 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .ct3-troot a{font-weight:800;font-size:13.5px}
 /* البطاقات: لون كل إدارة وفرع، وأيقونة مجسمة على قاعدة ملونة، وميلان ثلاثي الأبعاد مع المؤشر */
 .ct3-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.ct3-card{position:relative;display:grid;grid-template-columns:60px minmax(0,1fr) auto;grid-template-areas:"ic tx n" "meta meta meta";gap:10px 12px;align-items:center;padding:14px 14px 12px;border-radius:18px;border:1px solid rgba(var(--t),.28);background:linear-gradient(155deg,rgba(var(--t),.16),rgba(var(--t),.04) 55%,transparent),var(--surface-2);color:var(--ink);text-decoration:none;overflow:hidden;transform-style:preserve-3d;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .35s var(--ease),box-shadow .3s,border-color .3s}
+.ct3-card{position:relative;display:grid;grid-template-columns:60px minmax(0,1fr) auto;grid-template-areas:"ic tx n" "kb kb kb" "meta meta meta";gap:10px 12px;align-items:center;padding:14px 14px 12px;border-radius:18px;border:1px solid rgba(var(--t),.28);background:linear-gradient(155deg,rgba(var(--t),.16),rgba(var(--t),.04) 55%,transparent),var(--surface-2);color:var(--ink);text-decoration:none;overflow:hidden;transform-style:preserve-3d;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .35s var(--ease),box-shadow .3s,border-color .3s}
 .ct3-card::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:4px;background:linear-gradient(rgb(var(--td)),rgb(var(--t)))}
 .ct3-card::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.32),transparent 45%);opacity:0;transition:opacity .3s;pointer-events:none}
 .ct3-card:hover,.ct3-card:focus-visible{border-color:rgba(var(--t),.65);box-shadow:0 16px 32px -14px rgba(var(--t),.6),0 2px 6px rgba(11,21,48,.06);outline:none}
@@ -8303,7 +8351,7 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .ct3-empty{border:1px dashed var(--line);border-radius:16px}
 /* القائمة: صفوف مضغوطة */
 .vm-list .ct3-cards{grid-template-columns:minmax(0,1fr);gap:6px}
-.vm-list .ct3-card{grid-template-columns:42px minmax(0,1fr) auto auto 18px;grid-template-areas:"ic tx meta n go";padding:8px 12px;border-radius:13px;transform:none;gap:12px}
+.vm-list .ct3-card{grid-template-columns:42px minmax(0,1fr) auto auto auto 18px;grid-template-areas:"ic tx kb meta n go";padding:8px 12px;border-radius:13px;transform:none;gap:12px}
 .vm-list .ct3-card::after{display:none}
 .vm-list .ct3-ic{width:42px;height:42px;border-radius:13px;transform:none}
 .vm-list .ct3-ic>.o3d{width:32px;height:32px}
@@ -8355,3 +8403,26 @@ html[data-lite="1"] .ct3-card{transform:none!important}
   .ct3-dq{width:100%}
 }
 @media print{.ct3-tools,.ct3-side,.ct3-dact,.ct3-foot,.ct3-kinds{display:none!important}}
+
+/* الجولة 77: شريط أنواع الأجهزة في كل مستوى (حاسب، شاشة، طابعة...) */
+.ct3-kb{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
+.ct3-kb.card{grid-area:kb}
+.ct3-kbi{display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 8px 0 4px;border-radius:999px;background:rgba(var(--t),.12);border:1px solid rgba(var(--t),.26);font-size:12.5px;color:var(--ink);white-space:nowrap;transition:transform .2s var(--spring)}
+.ct3-kbi>svg{width:24px;height:24px;flex:none;filter:drop-shadow(0 2px 2px rgba(11,21,48,.18))}
+.ct3-kbi b{font-family:var(--f-display);font-size:13px}
+.ct3-kbi.more{padding:0 9px;color:var(--ink-3);background:var(--surface-2);border-color:var(--line);font-weight:700}
+.ct3-kbi:hover{transform:translateY(-1px)}
+.ct3-kb.hero{margin:0 0 8px}
+.ct3-kb.hero .ct3-kbi{height:34px;padding:0 11px 0 5px;font-size:13.5px}
+.ct3-kb.hero .ct3-kbi>svg{width:30px;height:30px}
+.ct3-kb.hero .ct3-kbi b{font-size:15px}
+.vm-list .ct3-kb.card .ct3-kbi{height:26px}
+.vm-list .ct3-kb.card .ct3-kbi>svg{width:20px;height:20px}
+@media (max-width:760px){.vm-list .ct3-kb.card{display:none}}
+/* في خريطة التوزيع: تحت عدد العقدة */
+.ct3-kb.cm{justify-content:center;margin-top:4px;gap:3px}
+.ct3-kb.cm .ct3-kbi{height:24px;padding:0 6px 0 2px;font-size:11.5px;gap:2px}
+.ct3-kb.cm .ct3-kbi>svg{width:20px;height:20px}
+.ct3-kb.cm .ct3-kbi b{font-size:12px}
+.cm-row .ct3-kb.cm{margin:0;justify-content:flex-end;flex-wrap:nowrap}
+@media (max-width:760px){.cm-row .ct3-kb.cm{display:none}}

@@ -20961,6 +20961,7 @@ Pages.custodyMap = async (ctx) => {
     if (!st.dep || (k === 'u' && !(T.byId.get(id) && T.byId.get(id).departmentId === st.dep)) || (k === 'w' && !wsList.some((w) => w.id === id && w.departmentId === st.dep)) || (st.at && !['g', 'u', 'w'].includes(k))) st.at = '';
   };
   const UT = (u) => UNIT_TYPES[u.type] || UNIT_TYPES.section;
+  const CML = (u) => CTX2.lookers(T).unit(u), CMD = (d) => CTX2.lookers(T).dep(d);
   const depOf = (id) => T.deps.find((d) => d.id === id);
   const unitOf = (id) => T.byId.get(id);
   const wsOf = (id) => wsList.find((w) => w.id === id);
@@ -21072,13 +21073,13 @@ Pages.custodyMap = async (ctx) => {
   const tmpBadge = (uId) => { const ls = lendsAt(uId); if (!ls.length) return ''; const n = ls.reduce((s, l) => s + l.qty, 0), late = ls.some(DL.late); return html`<span class="cm-tmp${late ? ' late' : ''}" title="${late ? 'استخدام مؤقت تجاوز موعد إرجاعه' : 'أجهزة مستخدمة مؤقتاً من العهدة العامة'}">${UI.icon('clock')} مؤقت ${fmtNum(n)}</span>`; };
   const minis = (lines, n = 6) => { const ls = lines.filter(([, q]) => q > 0); return ls.length ? html`<span class="cm-minis">${ls.slice(0, n).map(([id, q]) => { const it = items.get(id); return it ? html`<i title="${it.name}${q > 1 ? ` ×${q}` : ''}">${UI.illu(cmIllu(it), 'mini')}${q > 1 ? html`<em>${fmtNum(q)}</em>` : ''}</i>` : ''; })}${ls.length > n ? html`<b>+${fmtNum(ls.length - n)}</b>` : ''}</span>` : ''; };
   const wsLines = (w) => (w.lines || []).map((l) => [l.itemId, l.qty]);
-  const nodeBox = (u) => { const n = T.total(u.id), here = T.uQty.get(u.id) || 0, ws = wsList.filter((w) => w.unitId === u.id), p = pendAt(`u:${u.id}`); return html`<div class="oc-box cm-node tone-${u.tone || UT(u).tone}" data-cdrop="u:${u.id}" data-cnode="u:${u.id}" tabindex="0"><span class="oc-ic">${UI.icon(u.icon || UT(u).icon)}</span><em>${UT(u).label}</em><b>${u.name}</b><span class="cm-n${n ? '' : ' zero'}" title="العهدة هنا ومع ما يتبعه">${UI.icon('box')} ${fmtNum(n)}${here && here !== n ? html` <small>(هنا ${fmtNum(here)})</small>` : ''}</span>${tmpBadge(u.id)}${ws.length ? html`<div class="cm-wsrow">${ws.map(wsChip)}</div>` : ''}${p ? html`<span class="cm-pend" title="في قائمة التوزيع">+${fmtNum(p)}</span>` : ''}</div>`; };
+  const nodeBox = (u) => { const n = T.total(u.id), here = T.uQty.get(u.id) || 0, ws = wsList.filter((w) => w.unitId === u.id), p = pendAt(`u:${u.id}`); return html`<div class="oc-box cm-node tone-${CML(u).tone}" data-cdrop="u:${u.id}" data-cnode="u:${u.id}" tabindex="0"><span class="oc-ic">${UI.icon(CML(u).icon)}</span><em>${UT(u).label}</em><b>${u.name}</b><span class="cm-n${n ? '' : ' zero'}" title="العهدة هنا ومع ما يتبعه">${UI.icon('box')} ${fmtNum(n)}${here && here !== n ? html` <small>(هنا ${fmtNum(here)})</small>` : ''}</span>${CTX2.kbar(T.itemsOf(u.id), items, 4, 'cm')}${tmpBadge(u.id)}${ws.length ? html`<div class="cm-wsrow">${ws.map(wsChip)}</div>` : ''}${p ? html`<span class="cm-pend" title="في قائمة التوزيع">+${fmtNum(p)}</span>` : ''}</div>`; };
   const cnode = (u) => { const kids = T.kids(st.dep, u.id), f = kids.length > 0 && CMF.is(st.dep, u.id); return html`<li${f ? raw(' class="cm-fold"') : ''}>${raw(String(nodeBox(u)).replace(/<\/div>$/, `${kids.length ? String(CMF.btn(u.id, f, CMF.count(T, st.dep, u.id))) : ''}</div>`))}${kids.length && !f ? html`<ul>${kids.map(cnode)}</ul>` : ''}</li>`; };
-  const genBox = (d) => { const n = poolN(d.id), tl = live().filter((l) => l.departmentId === d.id), tn = tl.reduce((s, l) => s + l.qty, 0), p = pendAt(`d:${d.id}`); return html`<div class="oc-box cm-node cm-gen tone-${d.tone || 'brass'}" data-cdrop="d:${d.id}" data-cnode="g" tabindex="0" title="أجهزة الإدارة كلها، غير مخصصة لقسم أو مكتب"><span class="oc-ic">${UI.icon('o3d:warehouse')}</span><em>عهدة عامة</em><b>للإدارة كلها</b><span class="cm-n${n ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(n)}</span>${tn ? html`<span class="cm-tmp${tl.some(DL.late) ? ' late' : ''}">${UI.icon('clock')} ${fmtNum(tn)} مستخدمة مؤقتاً</span>` : ''}${p ? html`<span class="cm-pend">+${fmtNum(p)}</span>` : ''}</div>`; };
-  const trow = (u, depth) => { const kids = T.kids(st.dep, u.id), n = T.total(u.id), ws = wsList.filter((w) => w.unitId === u.id), p = pendAt(`u:${u.id}`); return html`<div class="cm-row tone-${u.tone || UT(u).tone}" style="--d:${depth}" data-cdrop="u:${u.id}" data-cnode="u:${u.id}" tabindex="0"><span class="cm-ric">${UI.icon(u.icon || UT(u).icon)}</span><div class="grow"><b>${u.name}</b><small>${UT(u).label}</small>${ws.length ? html`<div class="cm-wsrow">${ws.map(wsChip)}</div>` : ''}</div>${tmpBadge(u.id)}<span class="cm-n${n ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(n)}</span>${p ? html`<span class="cm-pend">+${fmtNum(p)}</span>` : ''}${kids.length ? CMF.btn(u.id, CMF.is(st.dep, u.id), CMF.count(T, st.dep, u.id)) : ''}</div>${kids.length && !CMF.is(st.dep, u.id) ? kids.map((k) => trow(k, depth + 1)) : ''}`; };
+  const genBox = (d) => { const n = poolN(d.id), tl = live().filter((l) => l.departmentId === d.id), tn = tl.reduce((s, l) => s + l.qty, 0), p = pendAt(`d:${d.id}`); return html`<div class="oc-box cm-node cm-gen tone-${CMD(d).tone}" data-cdrop="d:${d.id}" data-cnode="g" tabindex="0" title="أجهزة الإدارة كلها، غير مخصصة لقسم أو مكتب"><span class="oc-ic">${UI.icon('o3d:warehouse')}</span><em>عهدة عامة</em><b>للإدارة كلها</b><span class="cm-n${n ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(n)}</span>${CTX2.kbar(pool(d.id), items, 4, 'cm')}${tn ? html`<span class="cm-tmp${tl.some(DL.late) ? ' late' : ''}">${UI.icon('clock')} ${fmtNum(tn)} مستخدمة مؤقتاً</span>` : ''}${p ? html`<span class="cm-pend">+${fmtNum(p)}</span>` : ''}</div>`; };
+  const trow = (u, depth) => { const kids = T.kids(st.dep, u.id), n = T.total(u.id), ws = wsList.filter((w) => w.unitId === u.id), p = pendAt(`u:${u.id}`); return html`<div class="cm-row tone-${CML(u).tone}" style="--d:${depth}" data-cdrop="u:${u.id}" data-cnode="u:${u.id}" tabindex="0"><span class="cm-ric">${UI.icon(CML(u).icon)}</span><div class="grow"><b>${u.name}</b><small>${UT(u).label}</small>${ws.length ? html`<div class="cm-wsrow">${ws.map(wsChip)}</div>` : ''}</div>${CTX2.kbar(T.itemsOf(u.id), items, 4, 'cm')}${tmpBadge(u.id)}<span class="cm-n${n ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(n)}</span>${p ? html`<span class="cm-pend">+${fmtNum(p)}</span>` : ''}${kids.length ? CMF.btn(u.id, CMF.is(st.dep, u.id), CMF.count(T, st.dep, u.id)) : ''}</div>${kids.length && !CMF.is(st.dep, u.id) ? kids.map((k) => trow(k, depth + 1)) : ''}`; };
   const seg = (name, cur, opts) => html`<div class="seg sm">${opts.map(([v, l, ic]) => html`<label><input type="radio" name="${name}" value="${v}"${cur === v ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>`;
   const crumbs = () => {
-    const d = depOf(st.dep), [k, id] = st.at.split(':'), w = k === 'w' ? wsOf(id) : null, u = k === 'u' ? unitOf(id) : w ? unitOf(w.unitId) : null, parts = [st.at ? html`<button type="button" data-cmat="">${UI.icon(d.icon || 'building')} ${d.name}</button>` : html`<b>${UI.icon(d.icon || 'building')} ${d.name}</b>`];
+    const d = depOf(st.dep), [k, id] = st.at.split(':'), w = k === 'w' ? wsOf(id) : null, u = k === 'u' ? unitOf(id) : w ? unitOf(w.unitId) : null, parts = [st.at ? html`<button type="button" data-cmat="">${UI.icon(CMD(d).icon)} ${d.name}</button>` : html`<b>${UI.icon(CMD(d).icon)} ${d.name}</b>`];
     if (st.at === 'g') parts.push(html`<b>العهدة العامة</b>`);
     if (u) T.path(u.id).forEach((x) => parts.push(x.id === u.id && !w ? html`<b>${x.name}</b>` : html`<button type="button" data-cmat="u:${x.id}" data-cdrop="u:${x.id}">${x.name}</button>`));
     if (w) parts.push(html`<b>${wsName(w)}</b>`);
@@ -21101,8 +21102,8 @@ Pages.custodyMap = async (ctx) => {
   /* الإدارة: مخطط أو شجرة، وأول فروعها «العهدة العامة» */
   const depView = () => {
     const d = depOf(st.dep), top = T.kids(d.id, ''); CMF.prep(st.dep, T);
-    if (st.view === 'tree') return html`<div class="cm-tree"><div class="cm-row dep tone-${d.tone || 'brass'}" data-cdrop="d:${d.id}" data-cnode="g" tabindex="0"><span class="cm-ric">${UI.icon(d.icon || 'building')}</span><div class="grow"><b>${d.name}</b><small>إدارة · العهدة العامة ${fmtNum(poolN(d.id))}</small></div><span class="cm-n">${UI.icon('box')} ${fmtNum(T.depQty.get(d.id) || 0)}</span>${pendAt(`d:${d.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`d:${d.id}`))}</span>` : ''}</div>${top.map((u) => trow(u, 1))}</div>`;
-    return html`<div class="oc-wrap cm-wrap ${st.dir}"><div class="oc ${st.dir}"><ul><li><div class="oc-box oc-dep cm-node tone-${d.tone || 'brass'}" data-cdrop="d:${d.id}" data-cnode="g" tabindex="0"><span class="oc-ic">${UI.icon(d.icon || 'building')}</span><em>إدارة</em><b>${d.name}</b><span class="cm-n">${UI.icon('box')} ${fmtNum(T.depQty.get(d.id) || 0)}</span>${top.length ? CMF.btn('__root', CMF.is(st.dep, '__root'), CMF.count(T, st.dep, '')) : ''}</div>${CMF.is(st.dep, '__root') && top.length ? '' : html`<ul><li>${genBox(d)}</li>${top.map(cnode)}</ul>`}</li></ul></div></div>${top.length ? '' : html`<p class="hint mt">لا فروع في هذه الإدارة بعد. ${OrgScope.covers(d.id) ? html`<button type="button" class="btn btn-ghost btn-sm" data-cmaddunit="${d.id}">${UI.icon('plus')} أضف أقسامها ومكاتبها</button>` : ''}</p>`}`;
+    if (st.view === 'tree') return html`<div class="cm-tree"><div class="cm-row dep tone-${CMD(d).tone}" data-cdrop="d:${d.id}" data-cnode="g" tabindex="0"><span class="cm-ric">${UI.icon(CMD(d).icon)}</span><div class="grow"><b>${d.name}</b><small>إدارة · العهدة العامة ${fmtNum(poolN(d.id))}</small></div>${CTX2.kbar(T.depItems.get(d.id), items, 5, 'cm')}<span class="cm-n">${UI.icon('box')} ${fmtNum(T.depQty.get(d.id) || 0)}</span>${pendAt(`d:${d.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`d:${d.id}`))}</span>` : ''}</div>${top.map((u) => trow(u, 1))}</div>`;
+    return html`<div class="oc-wrap cm-wrap ${st.dir}"><div class="oc ${st.dir}"><ul><li><div class="oc-box oc-dep cm-node tone-${CMD(d).tone}" data-cdrop="d:${d.id}" data-cnode="g" tabindex="0"><span class="oc-ic">${UI.icon(CMD(d).icon)}</span><em>إدارة</em><b>${d.name}</b><span class="cm-n">${UI.icon('box')} ${fmtNum(T.depQty.get(d.id) || 0)}</span>${CTX2.kbar(T.depItems.get(d.id), items, 5, 'cm')}${top.length ? CMF.btn('__root', CMF.is(st.dep, '__root'), CMF.count(T, st.dep, '')) : ''}</div>${CMF.is(st.dep, '__root') && top.length ? '' : html`<ul><li>${genBox(d)}</li>${top.map(cnode)}</ul>`}</li></ul></div></div>${top.length ? '' : html`<p class="hint mt">لا فروع في هذه الإدارة بعد. ${OrgScope.covers(d.id) ? html`<button type="button" class="btn btn-ghost btn-sm" data-cmaddunit="${d.id}">${UI.icon('plus')} أضف أقسامها ومكاتبها</button>` : ''}</p>`}`;
   };
   /* العهدة العامة: أجهزتها، وما خرج منها مؤقتاً */
   const genView = () => {
@@ -21121,21 +21122,21 @@ Pages.custodyMap = async (ctx) => {
     const wsBox = (w) => html`<div class="oc-box cm-node cm-wsbox tone-${w.tone || 'sky'}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}<span class="oc-ic">${UI.icon(w.icon || 'o3d:office')}</span><em>${UI.icon('monitor')} محطة عمل</em><b>${wsName(w)}</b>${holder(w)}${CMV.scene(wsLines(w), items, 'xs')}<span class="cm-n${WS.count(w) ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(WS.count(w))}</span>${pendAt(`w:${w.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`w:${w.id}`))}</span>` : ''}</div>`;
     const people = Data.list('users').filter((x) => x.active !== 0 && !isSysAccount(x) && x.unitId === u.id), noWs = people.filter((p) => !ws.some((w) => WS.has(w, p.id))).length;
     /* الجذر: المكتب نفسه بملخص سطر واحد (المحطات تحته، والمشتركة في رفّها) */
-    const rootBox = () => { const n = T.total(u.id), p = pendAt(`u:${u.id}`); return html`<div class="oc-box cm-node cm-root tone-${u.tone || UT(u).tone}" data-cdrop="u:${u.id}" tabindex="0"><span class="oc-ic">${UI.icon(u.icon || UT(u).icon)}</span><em>${UT(u).label}</em><b>${u.name}</b><span class="cm-n${n ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(n)}</span><small class="cm-rootsum">${fmtNum(ws.length)} محطة · ${fmtNum(shN)} مشترك${people.length ? ` · ${fmtNum(people.length)} موظف` : ''}</small>${tmpBadge(u.id)}${p ? html`<span class="cm-pend">+${fmtNum(p)}</span>` : ''}</div>`; };
+    const rootBox = () => { const n = T.total(u.id), p = pendAt(`u:${u.id}`); return html`<div class="oc-box cm-node cm-root tone-${CML(u).tone}" data-cdrop="u:${u.id}" tabindex="0"><span class="oc-ic">${UI.icon(CML(u).icon)}</span><em>${UT(u).label}</em><b>${u.name}</b><span class="cm-n${n ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(n)}</span>${CTX2.kbar(T.itemsOf(u.id), items, 5, 'cm')}<small class="cm-rootsum">${fmtNum(ws.length)} محطة · ${fmtNum(shN)} مشترك${people.length ? ` · ${fmtNum(people.length)} موظف` : ''}</small>${tmpBadge(u.id)}${p ? html`<span class="cm-pend">+${fmtNum(p)}</span>` : ''}</div>`; };
     /* رفّ الأجهزة المشتركة: شريط عريض مخطط بأيقونة طابعة، لا يُشبه المحطة: هو للمكتب كله */
-    const shelf = () => html`<div class="cm-shelf tone-${u.tone || UT(u).tone}" data-cdrop="u:${u.id}"><div class="cm-shelf-h"><span class="cm-shelf-ic">${UI.illu('printer', 'mini')}</span><div class="grow"><b>${UI.icon('users')} أجهزة مشتركة للمكتب كله</b><small>غير مخصصة لموظف بعينه${people.length ? ` — يستخدمها ${fmtNum(people.length)} موظف في «${u.name}»` : ''}. أفلت هنا الطابعة أو الماسح أو أي جهاز للجميع.</small></div><span class="cm-shelf-n"><b>${fmtNum(shN)}</b><small>مشترك</small></span>${pendAt(`u:${u.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`u:${u.id}`))}</span>` : ''}</div>${sh.size ? html`<div class="cm-shelf-items">${[...sh].filter(([id]) => items.get(id)).map(([id, q]) => { const it = items.get(id); return html`<button type="button" class="cm-shelf-it" data-dev="${id}" title="تفاصيل الجهاز">${UI.illu(cmIllu(it), 'mini')}<span>${it.name}</span>${q > 1 ? html`<i>×${fmtNum(q)}</i>` : ''}</button>`; })}</div>` : html`<div class="cm-shelf-empty">${UI.icon('info')} لا أجهزة مشتركة بعد</div>`}</div>`;
+    const shelf = () => html`<div class="cm-shelf tone-${CML(u).tone}" data-cdrop="u:${u.id}"><div class="cm-shelf-h"><span class="cm-shelf-ic">${UI.illu('printer', 'mini')}</span><div class="grow"><b>${UI.icon('users')} أجهزة مشتركة للمكتب كله</b><small>غير مخصصة لموظف بعينه${people.length ? ` — يستخدمها ${fmtNum(people.length)} موظف في «${u.name}»` : ''}. أفلت هنا الطابعة أو الماسح أو أي جهاز للجميع.</small></div><span class="cm-shelf-n"><b>${fmtNum(shN)}</b><small>مشترك</small></span>${pendAt(`u:${u.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`u:${u.id}`))}</span>` : ''}</div>${sh.size ? html`<div class="cm-shelf-items">${[...sh].filter(([id]) => items.get(id)).map(([id, q]) => { const it = items.get(id); return html`<button type="button" class="cm-shelf-it" data-dev="${id}" title="تفاصيل الجهاز">${UI.illu(cmIllu(it), 'mini')}<span>${it.name}</span>${q > 1 ? html`<i>×${fmtNum(q)}</i>` : ''}</button>`; })}</div>` : html`<div class="cm-shelf-empty">${UI.icon('info')} لا أجهزة مشتركة بعد</div>`}</div>`;
     /* الأجهزة المشتركة: خانة بحجم المحطة في صفها، بإطار متقطع وخلفية مخططة وشريط «مشتركة»، واسمها وأيقونتها ولونها قابلة للتعديل */
     const shBox = () => html`<div class="oc-box cm-node cm-shnode tone-${lk.tone || 'amber'}" data-cdrop="u:${u.id}" data-cshared="${u.id}" data-mord="sh:${u.id}"${drg('sh', u.id)} tabindex="0" role="button" title="${lk.note || 'أجهزة للمكتب كله، غير مخصصة لموظف بعينه'}">${canE ? html`<span class="org-acts"><button type="button" class="icon-btn" data-shed="${u.id}" title="الاسم والأيقونة واللون">${UI.icon('palette')}</button></span>` : ''}<i class="cm-shrib">${UI.icon('users')} مشتركة</i><span class="oc-ic cm-shic">${shIc(lk)}</span><em>للمكتب كله</em><b>${lk.name || 'أجهزة مشتركة'}</b>${lk.note ? html`<small class="cm-shnote">${lk.note}</small>` : ''}${minis([...sh]) || html`<small class="faint">أفلت هنا طابعة أو ماسحاً</small>`}<span class="cm-n${shN ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(shN)}</span>${pendAt(`u:${u.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`u:${u.id}`))}</span>` : ''}</div>`;
     const pstrip = () => (people.length || ws.some((w) => WS.holders(w).length) ? html`<div class="cm-people" data-cdrop="pu:${u.id}"><b class="cm-ptitle">${UI.icon('users')} موظفو المكتب <small>${fmtNum(people.length)}</small></b>${people.map((p) => { const mw = ws.find((w) => WS.has(w, p.id)); return html`<span class="cm-pchip${mw ? ' has' : ''}"${drg('p', p.id)} title="${canE ? 'اسحبه إلى محطة لتخصيصها له، أو إلى مكتب آخر لنقل حسابه' : p.name}">${UI.avatar(p, 'av-sm')}<span><b>${p.name}</b><small>${mw ? wsName(mw) : 'بلا محطة'}</small></span></span>`; })}${people.length ? '' : html`<small class="faint">لا موظفون مسجلون في هذا المكتب</small>`}${canE ? html`<small class="cm-phint">${UI.icon('info')} اسحب الموظف إلى محطة لتخصيصها له، أو أعده هنا لفك التخصيص، أو إلى مكتب آخر لنقل حسابه</small>` : ''}</div>` : '');
-    const tools = WS.canEdit() ? html`<button type="button" class="btn btn-soft btn-sm" data-wsnew="${u.id}">${UI.icon('plus')} محطة عمل</button>${noWs ? html`<button type="button" class="btn btn-ghost btn-sm" data-wspeople="${u.id}">${UI.icon('users')} محطة لكل موظف (${fmtNum(noWs)})</button>` : ''}` : '';
+    const tools = WS.canEdit() ? html`<button type="button" class="btn btn-soft btn-sm" data-wsnew="${u.id}">${UI.icon('plus')} محطة عمل</button>${noWs ? html`<button type="button" class="btn btn-ghost btn-sm" data-wspeople="${u.id}">${UI.icon('users')} محطة لكل موظف (${fmtNum(noWs)})</button>` : ''}${ws.length > 1 ? WSX.tbtn(u.id) : ''}` : '';
     if (st.uview === 'struct') return html`<div class="cm-zone" data-cdrop="u:${u.id}"><div class="cm-toolsrow">${tools}</div>${pstrip()}<div class="oc-wrap cm-wrap down"><div class="oc down"><ul><li>${rootBox()}<ul>${WS.row(u.id, ws).map((x) => html`<li>${x.sh ? shBox() : wsBox(x.w)}</li>`)}${kids.map((k) => html`<li>${nodeBox(k)}</li>`)}</ul></li></ul></div></div>${ws.length ? '' : html`<p class="hint" style="text-align:center">لا محطات بعد. ${WS.canEdit() ? 'أضف «محطة عمل» لكل موظف، أو «محطة لكل موظف» دفعة واحدة.' : ''}</p>`}${tl.length ? sec('clock', 'مستخدمة هنا مؤقتاً من العهدة العامة', tl.reduce((s, l) => s + l.qty, 0), lendRows(tl)) : ''}</div>`;
     const grid = st.uview === 'grid';
     const wsCards = ws.length ? (grid ? html`<div class="cm-wscards">${ws.map((w) => html`<div class="cm-wscard tone-${w.tone || 'sky'}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}<span class="cm-wsic">${UI.icon(w.icon || 'o3d:office')}</span><div class="grow"><b>${wsName(w)}</b>${w.holderId ? html`<small>${UI.icon('user')} ${Data.userName(w.holderId)}</small>` : ''}${minis(wsLines(w), 8) || html`<small class="faint">بلا أجهزة بعد</small>`}</div><span class="cm-n">${fmtNum(WS.count(w))}</span>${pendAt(`w:${w.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`w:${w.id}`))}</span>` : ''}</div>`)}</div>`
-      : html`<div class="cm-wslist">${ws.map((w) => html`<div class="cm-wsli tone-${w.tone || 'sky'}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}<span class="cm-wsic sm">${UI.icon(w.icon || 'o3d:office')}</span><b>${wsName(w)}</b><small>${w.holderId ? Data.userName(w.holderId) : ''}</small><span class="grow faint small">${(w.lines || []).map((l) => `${(items.get(l.itemId) || {}).name || ''}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join('، ') || 'بلا أجهزة'}</span><span class="cm-n">${fmtNum(WS.count(w))}</span></div>`)}</div>`) : html`<p class="hint">لا محطات بعد. المحطة تجمع أجهزة موظف أو مكان داخل المكتب، بلا شرط على ما تضمه.</p>`;
-    const kidCards = kids.length ? html`<div class="cm-kids">${kids.map((k) => html`<div class="cm-row tone-${k.tone || UT(k).tone}" data-cdrop="u:${k.id}" data-cnode="u:${k.id}" tabindex="0"><span class="cm-ric">${UI.icon(k.icon || UT(k).icon)}</span><div class="grow"><b>${k.name}</b><small>${UT(k).label}</small></div>${tmpBadge(k.id)}<span class="cm-n">${UI.icon('box')} ${fmtNum(T.total(k.id))}</span></div>`)}</div>` : '';
+      : html`<div class="cm-wslist">${ws.map((w) => html`<div class="cm-wsli tone-${w.tone || 'sky'}${WSX.isSel(w.id) ? ' wsx-on' : ''}${WSX.mode === w.unitId ? ' wsx-mode' : ''}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}${WSX.box(w)}<span class="cm-wsic sm">${UI.icon(w.icon || 'o3d:office')}</span><b>${wsName(w)}</b><small>${w.holderId ? Data.userName(w.holderId) : ''}</small><span class="grow faint small">${(w.lines || []).map((l) => `${(items.get(l.itemId) || {}).name || ''}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join('، ') || 'بلا أجهزة'}</span><span class="cm-n">${fmtNum(WS.count(w))}</span></div>`)}</div>`) : html`<p class="hint">لا محطات بعد. المحطة تجمع أجهزة موظف أو مكان داخل المكتب، بلا شرط على ما تضمه.</p>`;
+    const kidCards = kids.length ? html`<div class="cm-kids">${kids.map((k) => html`<div class="cm-row tone-${CML(k).tone}" data-cdrop="u:${k.id}" data-cnode="u:${k.id}" tabindex="0"><span class="cm-ric">${UI.icon(CML(k).icon)}</span><div class="grow"><b>${k.name}</b><small>${UT(k).label}</small></div>${CTX2.kbar(T.itemsOf(k.id), items, 4, 'cm')}${tmpBadge(k.id)}<span class="cm-n">${UI.icon('box')} ${fmtNum(T.total(k.id))}</span></div>`)}</div>` : '';
     if (grid) {
       const dv = CM.get('dview', 'scene');
-      const deskCard = (w) => html`<article class="dk-card tone-${w.tone || 'sky'}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}<header><span class="cm-wsic sm">${UI.icon(w.icon || 'o3d:office')}</span><div class="grow"><b>${wsName(w)}</b>${holder(w)}</div><span class="dk-n" title="عدد الأجهزة">${UI.icon('box')} ${fmtNum(WS.count(w))}</span>${pendAt(`w:${w.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`w:${w.id}`))}</span>` : ''}</header>${dv === 'tiles' ? CMV.tiles(wsLines(w), items) || html`<div class="dk-empty">${UI.icon('box')} لا أجهزة — اسحب نموذجاً إلى هنا</div>` : CMV.scene(wsLines(w), items, 'md')}${w.note ? html`<small class="dk-note">${UI.icon('info')} ${w.note}</small>` : ''}</article>`;
+      const deskCard = (w) => html`<article class="dk-card tone-${w.tone || 'sky'}${WSX.isSel(w.id) ? ' wsx-on' : ''}${WSX.mode === w.unitId ? ' wsx-mode' : ''}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}${WSX.box(w)}<header><span class="cm-wsic sm">${UI.icon(w.icon || 'o3d:office')}</span><div class="grow"><b>${wsName(w)}</b>${holder(w)}</div><span class="dk-n" title="عدد الأجهزة">${UI.icon('box')} ${fmtNum(WS.count(w))}</span>${pendAt(`w:${w.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`w:${w.id}`))}</span>` : ''}</header>${dv === 'tiles' ? CMV.tiles(wsLines(w), items) || html`<div class="dk-empty">${UI.icon('box')} لا أجهزة — اسحب نموذجاً إلى هنا</div>` : CMV.scene(wsLines(w), items, 'md')}${w.note ? html`<small class="dk-note">${UI.icon('info')} ${w.note}</small>` : ''}</article>`;
       const shCard = () => html`<article class="dk-card dk-shared tone-${lk.tone || 'amber'}" data-cdrop="u:${u.id}" data-cshared="${u.id}" data-mord="sh:${u.id}"${drg('sh', u.id)} tabindex="0" role="button">${canE ? html`<span class="org-acts"><button type="button" class="icon-btn" data-shed="${u.id}" title="الاسم والأيقونة واللون">${UI.icon('palette')}</button></span>` : ''}<header><span class="cm-shic">${shIc(lk)}</span><div class="grow"><b>${lk.name || 'أجهزة مشتركة'}</b><small>${lk.note || 'للمكتب كله، غير مخصصة لموظف'}</small></div><span class="dk-n">${UI.icon('box')} ${fmtNum(shN)}</span>${pendAt(`u:${u.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`u:${u.id}`))}</span>` : ''}</header>${CMV.tiles([...sh], items) || html`<div class="dk-empty">${UI.icon('info')} أفلت هنا طابعة أو ماسحاً للمكتب كله</div>`}<i class="cm-shrib">${UI.icon('users')} مشتركة</i></article>`;
       return html`<div class="cm-zone" data-cdrop="u:${u.id}"><div class="cm-toolsrow">${tools}</div>${pstrip()}<div class="dk-grid">${WS.row(u.id, ws).map((x) => (x.sh ? shCard() : deskCard(x.w)))}</div>${ws.length ? '' : html`<p class="hint" style="text-align:center">لا محطات بعد. ${canE ? 'أضف «محطة عمل» لكل موظف، أو «محطة لكل موظف» دفعة واحدة.' : ''}</p>`}
         ${tl.length ? sec('clock', 'مستخدمة هنا مؤقتاً من العهدة العامة', tl.reduce((s, l) => s + l.qty, 0), lendRows(tl)) : ''}
@@ -21172,7 +21173,7 @@ Pages.custodyMap = async (ctx) => {
     const tot = CM.pend.reduce((s, l) => s + l.qty, 0);
     return html`${UI.pageHead({ crumbs: html`<a href="#/inventory/departments">عهدة الإدارات</a>`, title: 'توزيع العهدة على الهيكل', sub: 'اختر الإدارة فيظهر هيكلها بعهدته. اضغط أي موضع لدخوله، واسحب نماذج الأجهزة إلى أي قسم أو وحدة أو مكتب أو محطة عمل أو إلى العهدة العامة، ثم عدّل العدد واحفظ', illu: 'network', actions: html`<button class="btn ${CM.pend.length ? 'btn-primary' : 'btn-ghost'}" data-cmjump>${UI.icon('clipboard')} قائمة التوزيع${CM.pend.length ? ` (${fmtNum(tot)})` : ''}</button><a class="btn btn-ghost" href="#/inventory/models">${UI.icon('layers')} نماذج الأجهزة</a>` })}
       ${cbar ? html`<div class="cm-cbar">${cbar}</div>` : ''}
-      <div class="cm-depbar"><b class="cm-depl">${UI.icon('building')} الإدارة <small>${fmtNum(T.deps.length)}</small></b><div class="search-box cm-depq">${UI.icon('search')}<input type="search" data-cmdq placeholder="ابحث عن إدارة…" aria-label="ابحث عن إدارة"></div><div class="cm-deps">${T.deps.map((d) => html`<button type="button" class="cm-dep tone-${d.tone || 'brass'}${st.dep === d.id ? ' on' : ''}" data-cmdep="${d.id}" data-cdrop="d:${d.id}">${UI.icon(d.icon || 'building')}<b>${d.name}</b><small>${fmtNum(T.depQty.get(d.id) || 0)}</small>${pendAt(`d:${d.id}`) ? html`<em class="cm-pend">+</em>` : ''}</button>`)}</div></div>
+      <div class="cm-depbar"><b class="cm-depl">${UI.icon('building')} الإدارة <small>${fmtNum(T.deps.length)}</small></b><div class="search-box cm-depq">${UI.icon('search')}<input type="search" data-cmdq placeholder="ابحث عن إدارة…" aria-label="ابحث عن إدارة"></div><div class="cm-deps">${T.deps.map((d) => html`<button type="button" class="cm-dep tone-${CMD(d).tone}${st.dep === d.id ? ' on' : ''}" data-cmdep="${d.id}" data-cdrop="d:${d.id}">${UI.icon(CMD(d).icon)}<b>${d.name}</b><small>${fmtNum(T.depQty.get(d.id) || 0)}</small>${pendAt(`d:${d.id}`) ? html`<em class="cm-pend">+</em>` : ''}</button>`)}</div></div>
       ${stores()}
       <section class="panel cm-panel">${panel()}</section>
       ${UI.panel({ cls: 'mt cm-traypanel', title: 'قائمة التوزيع', icon: 'clipboard', sub: 'لا يُسجَّل شيء حتى «حفظ التوزيع»، وتبقى القائمة إن تنقّلت بين الإدارات', body: html`<div data-cmtray>${tray()}</div>` })}`;
@@ -22803,7 +22804,7 @@ const CMV = {
     return s;
   },
   dev([id, q, it, k, nth = 1, of = 1], click) {
-    return html`<span class="dk-dev k-${k || 'other'}"${click ? raw(` data-dev="${esc(id)}" tabindex="0" role="button"`) : ''} title="${it.name}${q > 1 ? ` × ${fmtNum(q)}` : of > 1 ? ` (${fmtNum(nth)} من ${fmtNum(of)})` : ''}${click ? ' — اضغط للتفاصيل' : ''}">${UI.illu(cmIllu(it), 'dk-im')}${q > 1 ? html`<em>×${fmtNum(q)}</em>` : ''}</span>`;
+    return html`<span class="dk-dev k-${k || 'other'}"${click ? raw(` data-dev="${esc(id)}" tabindex="0" role="button"${WS.canEdit() ? ` draggable="true" data-wdrag="${esc(id)}"` : ''}`) : ''} title="${it.name}${q > 1 ? ` × ${fmtNum(q)}` : of > 1 ? ` (${fmtNum(nth)} من ${fmtNum(of)})` : ''}${click ? ' — اضغط للتفاصيل' : ''}">${UI.illu(cmIllu(it), 'dk-im')}${q > 1 ? html`<em>×${fmtNum(q)}</em>` : ''}</span>`;
   },
   scene(lines, items, size = 'md') {
     const s = CMV.slots(lines, items), n = s.back.length + s.front.length + s.side.length, click = size !== 'xs';
@@ -22813,7 +22814,7 @@ const CMV = {
   },
   tiles(lines, items) {
     const ls = lines.filter(([id, q]) => q > 0 && items.get(id)); if (!ls.length) return '';
-    return html`<div class="dk-tiles">${CMU.expand(ls).map(([id, q, i, tot]) => { const it = items.get(id); return html`<span class="dk-tile" data-dev="${id}" tabindex="0" role="button" title="${it.name} — اضغط للتفاصيل">${UI.illu(cmIllu(it), 'mini')}<span class="grow"><b dir="auto">${DNM.model(it)}</b>${DNM.brand(it) ? html`<small>${DNM.brand(it)}</small>` : ''}</span>${q > 1 ? html`<em>×${fmtNum(q)}</em>` : tot > 1 ? html`<em class="n">${fmtNum(i + 1)}/${fmtNum(tot)}</em>` : ''}${CACT.can() ? CACT.bar({ itemId: id }) : ''}</span>`; })}</div>`;
+    return html`<div class="dk-tiles">${CMU.expand(ls).map(([id, q, i, tot]) => { const it = items.get(id); return html`<span class="dk-tile" data-dev="${id}" tabindex="0" role="button"${WS.canEdit() ? raw(` draggable="true" data-wdrag="${esc(id)}"`) : ''} title="${it.name} — اضغط للتفاصيل${WS.canEdit() ? '، أو اسحبه إلى محطة أخرى' : ''}">${UI.illu(cmIllu(it), 'mini')}<span class="grow"><b dir="auto">${DNM.model(it)}</b>${DNM.brand(it) ? html`<small>${DNM.brand(it)}</small>` : ''}</span>${q > 1 ? html`<em>×${fmtNum(q)}</em>` : tot > 1 ? html`<em class="n">${fmtNum(i + 1)}/${fmtNum(tot)}</em>` : ''}${CACT.can() ? CACT.bar({ itemId: id }) : ''}</span>`; })}</div>`;
   }
 };
 /* مفتاح «مشهد المكتب / الأجهزة»، والبحث في شريط الإدارات وإبقاء المختارة ظاهرة فيه */
@@ -31517,7 +31518,8 @@ const CIMP = {
   },
   /* ما سيُستورد فعلاً بحسب الاختيارات الحالية */
   plan(A) {
-    const base = (d) => (d.locPick !== undefined ? d.locPick : A.LOC.get(d.lk).pick || ''), again = (d) => !d.serial && !d.tag && A.prevQ && A.prevQ.has(`${base(d)}|${A.MOD.get(d.mk).pick}`);
+    const WSM = new Map((A.WSL || []).map((w) => [w.id, w])), wpick = (d) => (d.wsPick && (d.wsPick === '@none' || WSM.has(d.wsPick)) ? d.wsPick : '');
+    const base = (d) => { const wp = wpick(d); if (wp && wp !== '@none') return WSM.get(wp).unitId; return d.locPick !== undefined ? d.locPick : A.LOC.get(d.lk).pick || ''; }, again = (d) => !d.serial && !d.tag && A.prevQ && A.prevQ.has(`${base(d)}|${A.MOD.get(d.mk).pick}`);
     const isOff = (d) => !!(d.off || d.dupe || A.LOC.get(d.lk).off);
     const inc = (d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick !== 'skip' && (A.addAgain || !again(d));
     const ds = A.B.devs.filter(inc), seen = new Set(), comps = [];
@@ -31539,10 +31541,22 @@ const CIMP = {
     const unitOf = (d) => over.get(d.id) || base(d);
     const kindOf = (d) => { const M = A.MOD.get(d.mk), it = M && A.byIt.get(M.pick); return (it && CMV.kind(it)) || CIMP.kindOf(`${d.type || ''} ${CIMP.itemText(d)}`); };
     const inComp = new Set(comps.flat().map((x) => x.id));
-    const solo = A.soloWs === false ? [] : ds.filter((d) => !inComp.has(d.id) && d.qty === 1 && unitOf(d) && kindOf(d) === 'pc');
+    const solo = A.soloWs === false ? [] : ds.filter((d) => !inComp.has(d.id) && d.qty === 1 && unitOf(d) && kindOf(d) === 'pc' && !wpick(d));
+    /* إلى محطات قائمة: الطقم الذي اختير لأحد أجهزته محطة يذهب كله إليها (إلا ما اختير له غيرها أو «بلا محطة») */
+    const into = new Map(), addInto = (id, d) => { if (!into.has(id)) into.set(id, []); into.get(id).push(d); }, wsKeep = [];
+    ws.forEach((c) => {
+      const picks = c.map(wpick).filter((x) => x && x !== '@none');
+      if (picks.length) {
+        const cnt = new Map(); picks.forEach((x) => cnt.set(x, (cnt.get(x) || 0) + 1)); const tg = [...cnt].sort((a, b) => b[1] - a[1])[0][0];
+        c.forEach((x) => { const p = wpick(x); if (p === '@none') return; const t2 = p || tg, u2 = WSM.get(t2).unitId; addInto(t2, x); if (base(x) !== u2) over.set(x.id, u2); else over.delete(x.id); });
+      } else { const keep = c.filter((x) => wpick(x) !== '@none'); if (keep.length) { keep.unit = c.unit; wsKeep.push(keep); } }
+    });
+    ds.filter((d) => !inComp.has(d.id)).forEach((d) => { const p = wpick(d); if (p && p !== '@none') addInto(p, d); });
+    ws.splice(0, ws.length, ...wsKeep);
+    { const intoIds = new Set([...into.values()].flat().map((d) => d.id)); const mv = moved.filter((x) => !intoIds.has(x.id)); moved.splice(0, moved.length, ...mv); }
     const sum = (list) => list.reduce((t, d) => t + d.qty, 0);
     const gen = ds.filter((d) => !unitOf(d)), placed = ds.filter((d) => unitOf(d));
-    return { ds, comps, ws, solo, moved, unitOf, kindOf, gen, placed, total: sum(ds), genQ: sum(gen), placedQ: sum(placed), exists: A.B.devs.filter((d) => d.exists), off: A.B.devs.filter((d) => !d.exists && isOff(d)), skip: A.B.devs.filter((d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick === 'skip'), again: A.B.devs.filter((d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick !== 'skip' && again(d)), shared: ds.filter((d) => kindOf(d) !== 'pc' && ds.filter((x) => d.links.has(x.id)).length > 1).length, units: new Set(placed.map(unitOf)).size };
+    return { ds, comps, ws, solo, moved, into, unitOf, kindOf, gen, placed, total: sum(ds), genQ: sum(gen), placedQ: sum(placed), exists: A.B.devs.filter((d) => d.exists), off: A.B.devs.filter((d) => !d.exists && isOff(d)), skip: A.B.devs.filter((d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick === 'skip'), again: A.B.devs.filter((d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick !== 'skip' && again(d)), shared: ds.filter((d) => kindOf(d) !== 'pc' && ds.filter((x) => d.links.has(x.id)).length > 1).length, units: new Set(placed.map(unitOf)).size };
   },
   cat(type, text) {
     let best = null, bs = 0;
@@ -31599,15 +31613,20 @@ const CIMP = {
       try {
         const pairs = [];
         comp.forEach((a) => { if (kd(a) !== 'pc') return; a.links.forEach((j) => { const b = A.B.devs[j]; if (comp.includes(b) && kd(b) === 'monitor') pairs.push({ id: uid('wp'), pc: itemOf(a), scr: itemOf(b), pcSn: a.serial || a.tag || '', scrSn: b.serial || b.tag || '', note: '', at: now(), by: Auth.user.id }); }); });
-        await CIMP.wsPut({ unitId: u, name, holderId: hs.length === 1 ? hs[0] : '', lines: [...lines].map(([itemId, qty]) => ({ itemId, qty })), pairs, note: (() => { const ns = [...new Set(comp.map((d) => d.note).filter(Boolean))]; return `من استيراد Excel${ns.length ? ` — ${ns.join('؛ ')}` : ''}`.slice(0, 300); })() });
-        wsN++;
+        const nw = await CIMP.wsPut({ unitId: u, name, holderId: hs.length === 1 ? hs[0] : '', lines: [...lines].map(([itemId, qty]) => ({ itemId, qty })), pairs, note: (() => { const ns = [...new Set(comp.map((d) => d.note).filter(Boolean))]; return `من استيراد Excel${ns.length ? ` — ${ns.join('؛ ')}` : ''}`.slice(0, 300); })() });
+        await CIMP.linkAssets(nw, comp); wsN++;
       } catch (e) { fails.push(`محطة ${name || 'عمل'}: ${e.message || e}`); }
     }
     for (const d of P.solo) {
       if (!done.has(d.id)) continue;
       step(`محطات العمل ${fmtNum(wsN + 1)} من ${fmtNum(P.ws.length + P.solo.length)}`);
-      try { await CIMP.wsPut({ unitId: P.unitOf(d), name: d.host || '', holderId: d.holderId || '', lines: [{ itemId: itemOf(d), qty: 1 }], pairs: [], note: `من استيراد Excel${d.note ? ` — ${d.note}` : ''}`.slice(0, 300) }); wsN++; }
+      try { const nw = await CIMP.wsPut({ unitId: P.unitOf(d), name: d.host || '', holderId: d.holderId || '', lines: [{ itemId: itemOf(d), qty: 1 }], pairs: [], note: `من استيراد Excel${d.note ? ` — ${d.note}` : ''}`.slice(0, 300) }); await CIMP.linkAssets(nw, [d]); wsN++; }
       catch (e) { fails.push(`محطة ${d.host || 'عمل'}: ${e.message || e}`); }
+    }
+    for (const [wid, list] of P.into) {
+      const ok2 = list.filter((d) => done.has(d.id) && itemOf(d)); if (!ok2.length) continue;
+      step(`إضافة الأجهزة إلى المحطات القائمة ${fmtNum(wsN + 1)}`);
+      try { await CIMP.wsInto(wid, ok2, A, itemOf, kd); wsN++; } catch (e) { fails.push(`محطة قائمة: ${e.message || e}`); }
     }
     const gen = new Map(); P.gen.forEach((d) => { if (!done.has(d.id) || A.LOC.get(d.lk).auto.status === 'dept') return; const it = itemOf(d); if (it) gen.set(it, (gen.get(it) || 0) + d.qty); });
     const okQ = P.ds.filter((d) => done.has(d.id)).reduce((s, d) => s + d.qty, 0), pendQ = [...gen.values()].reduce((s, q) => s + q, 0), genQ = P.gen.filter((d) => done.has(d.id)).reduce((s, d) => s + d.qty, 0);
@@ -31699,11 +31718,24 @@ Pages.custodyImport = async (ctx) => {
     const X = st.A.X, cur = d ? (d.locPick === undefined ? '@inh' : d.locPick) : '@none', o = (id, label) => html`<option value="${id}"${cur === id ? raw(' selected') : ''}>${label}</option>`;
     return html`${d ? o('@inh', `كموقعه في الملف — ${L.pick ? X.byId.get(L.pick).label : 'العام'}`) : o('@none', 'انقل المحدد إلى…')}${o('', 'العام — قيد الفرز')}<optgroup label="مواقع الإدارة">${X.T.map((t) => o(t.unitId, t.label))}</optgroup>${CIMP.canOrg() ? o('@new', '+ إضافة قسم أو مكتب جديد…') : ''}`;
   };
+  /* محطات الإدارة القائمة، مجمعة حسب المكتب، ومكتب الجهاز أولاً */
+  const wsOptsH = (cur, hint) => {
+    const WL = st.A.WSL || []; if (!WL.length) return '';
+    const by = new Map(); WL.forEach((w) => { if (!by.has(w.unitId)) by.set(w.unitId, []); by.get(w.unitId).push(w); });
+    const lab = (u) => (st.A.X.byId.get(u) || {}).label || orgLabel(st.A.dep, u, Data.list('deptUnits')) || 'مكتب';
+    return html`${[...by].sort((a, b) => (a[0] === hint ? -1 : b[0] === hint ? 1 : 0)).map(([u, ws]) => html`<optgroup label="${lab(u)}">${ws.map((w) => html`<option value="${w.id}"${cur === w.id ? raw(' selected') : ''}>${CIMP.wsName(w, WL)}</option>`)}</optgroup>`)}`;
+  };
+  const hintOf = (d) => (d.locPick !== undefined ? d.locPick : (st.A.LOC.get(d.lk) || {}).pick || '');
+  const wsCell = (d) => {
+    if (d.off || d.exists) return '';
+    const cur = d.wsPick || '', ok = !cur || cur === '@none' || (st.A.WSL || []).some((w) => w.id === cur);
+    return html`<select class="input input-sm cimp-ws${cur && cur !== '@none' ? ' on' : ''}" data-cimp-dws="${d.id}" title="محطة العمل التي يوضع فيها الجهاز"><option value=""${!cur || !ok ? raw(' selected') : ''}>تلقائي</option><option value="@none"${cur === '@none' ? raw(' selected') : ''}>بلا محطة (مشترك للمكتب)</option>${wsOptsH(cur, hintOf(d))}</select>`;
+  };
   const devTable = (L, ds) => {
     const sel = st.sel || (st.sel = new Set()), mine = ds.filter((d) => sel.has(d.id));
-    return html`<div class="cimp-devs"><div class="cimp-bulk">${mine.length ? html`<b>${fmtNum(mine.length)} محدد</b><select class="input input-sm" data-cimp-bulkloc="${L.i}">${devLocOpts(null, L)}</select><button type="button" class="btn btn-sm btn-ghost" data-cimp-bulkoff="${L.i}">${UI.icon('trash')} حذف المحدد من الاستيراد</button>` : html`<span class="faint small">غيّر موقع أي جهاز وحده، أو حدّد عدة أجهزة لنقلها أو حذفها معاً. الحذف هنا من الاستيراد فقط.</span>`}</div>
-      <div class="table-wrap"><table class="table cimp-dtbl"><thead><tr><th><input type="checkbox" data-cimp-selall="${L.i}"${ds.length && mine.length === ds.length ? raw(' checked') : ''}></th><th>السطر</th><th>الجهاز</th><th>الأرقام واسم الجهاز</th><th>الملاحظة</th><th>الموقع</th><th></th></tr></thead><tbody>
-      ${ds.map((d) => html`<tr class="${d.off || d.exists ? 'cimp-off' : ''}"><td><input type="checkbox" data-cimp-dsel="${d.id}"${sel.has(d.id) ? raw(' checked') : ''}></td><td>${fmtNum(d.line)}</td><td><b dir="auto">${CIMP.itemText(d) || '—'}</b>${d.virt ? html` <span class="chip tone-sky">مرتبط</span>` : ''}${d.exists ? html` <span class="chip tone-slate">مسجّل مسبقاً</span>` : ''}${d.dupe ? html` <span class="chip tone-red">رقم مكرر</span>` : ''}</td><td dir="ltr" class="cimp-nums">${[d.serial, d.tag, d.host].filter(Boolean).join(' · ') || '—'}</td><td dir="auto" class="cimp-note">${d.note || ''}</td><td>${d.off ? html`<span class="chip tone-slate">محذوف من الاستيراد</span>` : html`<select class="input input-sm" data-cimp-dloc="${d.id}">${devLocOpts(d, L)}</select>`}</td><td class="cimp-acts2"><button type="button" class="btn btn-ghost btn-sm" data-cimp-dedit="${d.id}" title="تعديل التفاصيل">${UI.icon('edit')}</button><button type="button" class="btn btn-ghost btn-sm" data-cimp-doff="${d.id}" title="${d.off ? 'استعادة' : 'حذف من الاستيراد'}">${UI.icon(d.off ? 'undo' : 'trash')}</button></td></tr>`)}</tbody></table></div></div>`;
+    return html`<div class="cimp-devs"><div class="cimp-bulk">${mine.length ? html`<b>${fmtNum(mine.length)} محدد</b><select class="input input-sm" data-cimp-bulkloc="${L.i}">${devLocOpts(null, L)}</select><select class="input input-sm cimp-ws" data-cimp-bulkws="${L.i}"><option value="@x">محطة العمل للمحدد…</option><option value="">تلقائي</option><option value="@none">بلا محطة (مشترك للمكتب)</option>${wsOptsH('', L.pick)}</select><button type="button" class="btn btn-sm btn-ghost" data-cimp-bulkoff="${L.i}">${UI.icon('trash')} حذف المحدد من الاستيراد</button>` : html`<span class="faint small">غيّر موقع أي جهاز وحده، أو حدّد عدة أجهزة لنقلها أو حذفها معاً. الحذف هنا من الاستيراد فقط.</span>`}</div>
+      <div class="table-wrap"><table class="table cimp-dtbl"><thead><tr><th><input type="checkbox" data-cimp-selall="${L.i}"${ds.length && mine.length === ds.length ? raw(' checked') : ''}></th><th>السطر</th><th>الجهاز</th><th>الأرقام واسم الجهاز</th><th>الملاحظة</th><th>الموقع</th><th>محطة العمل</th><th></th></tr></thead><tbody>
+      ${ds.map((d) => html`<tr class="${d.off || d.exists ? 'cimp-off' : ''}"><td><input type="checkbox" data-cimp-dsel="${d.id}"${sel.has(d.id) ? raw(' checked') : ''}></td><td>${fmtNum(d.line)}</td><td><b dir="auto">${CIMP.itemText(d) || '—'}</b>${d.virt ? html` <span class="chip tone-sky">مرتبط</span>` : ''}${d.exists ? html` <span class="chip tone-slate">مسجّل مسبقاً</span>` : ''}${d.dupe ? html` <span class="chip tone-red">رقم مكرر</span>` : ''}</td><td dir="ltr" class="cimp-nums">${[d.serial, d.tag, d.host].filter(Boolean).join(' · ') || '—'}</td><td dir="auto" class="cimp-note">${d.note || ''}</td><td>${d.off ? html`<span class="chip tone-slate">محذوف من الاستيراد</span>` : html`<select class="input input-sm" data-cimp-dloc="${d.id}">${devLocOpts(d, L)}</select>`}</td><td>${wsCell(d)}</td><td class="cimp-acts2"><button type="button" class="btn btn-ghost btn-sm" data-cimp-dedit="${d.id}" title="تعديل التفاصيل">${UI.icon('edit')}</button><button type="button" class="btn btn-ghost btn-sm" data-cimp-doff="${d.id}" title="${d.off ? 'استعادة' : 'حذف من الاستيراد'}">${UI.icon(d.off ? 'undo' : 'trash')}</button></td></tr>`)}</tbody></table></div></div>`;
   };
   const locRow = (L, chip) => {
     const ds = st.A.B.devs.filter((d) => d.lk === L.key), act = ds.filter((d) => !d.off && !d.exists).reduce((t, d) => t + d.qty, 0);
@@ -31726,7 +31758,7 @@ Pages.custodyImport = async (ctx) => {
         ${card(P.total, 'جهاز سيُسجَّل', 'violet', 'box', `من ${fmtNum(A.B.rows)} سطر${nNotes ? ` · ${fmtNum(nNotes)} بملاحظات` : ''}`)}
         ${card(P.placedQ, 'في أماكنها', 'green', 'pin', `${fmtNum(P.units)} موقع`)}
         ${card(P.genQ, 'إلى عام الإدارة', P.genQ ? 'amber' : 'slate', 'inbox', pendQ ? `${fmtNum(pendQ)} قيد الفرز` : P.genQ ? 'عهدة الإدارة العامة' : '')}
-        ${card(P.ws.length + P.solo.length, 'محطة عمل', 'sky', 'monitor', [P.ws.length ? `${fmtNum(P.ws.length)} بشاشاتها` : '', P.shared ? `${fmtNum(P.shared)} شاشة مشتركة` : '', P.solo.length ? `${fmtNum(P.solo.length)} حاسوب منفرد` : ''].filter(Boolean).join(' · '))}
+        ${card(P.ws.length + P.solo.length + P.into.size, 'محطة عمل', 'sky', 'monitor', [P.into.size ? `${fmtNum([...P.into.values()].reduce((t, l) => t + l.length, 0))} جهاز إلى ${fmtNum(P.into.size)} محطة قائمة` : '', P.ws.length ? `${fmtNum(P.ws.length)} بشاشاتها` : '', P.shared ? `${fmtNum(P.shared)} شاشة مشتركة` : '', P.solo.length ? `${fmtNum(P.solo.length)} حاسوب منفرد` : ''].filter(Boolean).join(' · '))}
         ${card(nq(ex) + nq(P.skip) + nq(P.off) + (A.addAgain ? 0 : nq(P.again)), 'لن يُستورد', nq(ex) + nq(P.skip) + nq(P.off) + (A.addAgain ? 0 : nq(P.again)) ? 'red' : 'slate', 'x', ex.length ? `${fmtNum(ex.length)} مسجّل مسبقاً` : '')}
       </div>
       ${pv ? html`<div class="live-bar tone-sky cimp-prev">${UI.icon('info')}<div class="grow"><b>سبق استيراد عهدة لهذه الإدارة: «${pv.file || 'ملف'}» في ${fmtDate(pv.at)}${A.prev.length > 1 ? ` (و${fmtNum(A.prev.length - 1)} قبله)` : ''}</b><span>الأجهزة ذات الأرقام التسلسلية لا تتكرر. ${agQ ? `أما الأصناف بلا أرقام (${fmtNum(agQ)}) التي سبق تسجيلها في المكان نفسه فلا تُضاف ثانية إلا إن اخترت.` : ''}</span></div>${agQ ? html`<label class="row" style="gap:6px"><input type="checkbox" data-cimp-again-q${A.addAgain ? raw(' checked') : ''}> أضفها مرة أخرى</label>` : ''}</div>` : ''}
@@ -31795,12 +31827,14 @@ Pages.custodyImport = async (ctx) => {
   UI.on(v, 'change', '[data-cimp-loc]', async (e, s) => { const L = findL(s.dataset.cimpLoc); if (!L) return; const u = await pickUnit(s.value, L.parts[L.parts.length - 1] || ''); if (u !== null) L.pick = u; draw(); });
   UI.on(v, 'click', '[data-cimp-lx]', (e, b) => { const L = findL(b.dataset.cimpLx); if (L) { L.open = !L.open; draw(); } });
   UI.on(v, 'click', '[data-cimp-loff]', (e, b) => { const L = findL(b.dataset.cimpLoff); if (L) { L.off = !L.off; draw(); } });
-  UI.on(v, 'change', '[data-cimp-dloc]', async (e, s) => { const d = dev(s.dataset.cimpDloc); if (!d) return; if (s.value === '@inh') delete d.locPick; else { const u = await pickUnit(s.value, d.loc[d.loc.length - 1] || ''); if (u !== null) d.locPick = u; } draw(); });
+  UI.on(v, 'change', '[data-cimp-dloc]', async (e, s) => { const d = dev(s.dataset.cimpDloc); if (!d) return; if (s.value === '@inh') delete d.locPick; else { const u = await pickUnit(s.value, d.loc[d.loc.length - 1] || ''); if (u !== null) { d.locPick = u; CIMP.fixWs(st.A, d); } } draw(); });
   UI.on(v, 'click', '[data-cimp-doff]', (e, b) => { const d = dev(b.dataset.cimpDoff); if (d) { d.off = !d.off; draw(); } });
   UI.on(v, 'click', '[data-cimp-dedit]', async (e, b) => { const d = dev(b.dataset.cimpDedit); if (d && (await CIMP.editDev(st.A, d))) draw(); });
   UI.on(v, 'change', '[data-cimp-dsel]', (e, c) => { const sel = st.sel || (st.sel = new Set()), id = Number(c.dataset.cimpDsel); if (c.checked) sel.add(id); else sel.delete(id); draw(); });
   UI.on(v, 'change', '[data-cimp-selall]', (e, c) => { const L = findL(c.dataset.cimpSelall), sel = st.sel || (st.sel = new Set()); if (!L) return; st.A.B.devs.filter((d) => d.lk === L.key).forEach((d) => (c.checked ? sel.add(d.id) : sel.delete(d.id))); draw(); });
-  UI.on(v, 'change', '[data-cimp-bulkloc]', async (e, s) => { const L = findL(s.dataset.cimpBulkloc), sel = st.sel || new Set(); if (!L || s.value === '@none') return; const u = await pickUnit(s.value, L.parts[L.parts.length - 1] || ''); if (u !== null) st.A.B.devs.filter((d) => d.lk === L.key && sel.has(d.id)).forEach((d) => { d.locPick = u; sel.delete(d.id); }); draw(); });
+  UI.on(v, 'change', '[data-cimp-bulkloc]', async (e, s) => { const L = findL(s.dataset.cimpBulkloc), sel = st.sel || new Set(); if (!L || s.value === '@none') return; const u = await pickUnit(s.value, L.parts[L.parts.length - 1] || ''); if (u !== null) st.A.B.devs.filter((d) => d.lk === L.key && sel.has(d.id)).forEach((d) => { d.locPick = u; CIMP.fixWs(st.A, d); sel.delete(d.id); }); draw(); });
+  UI.on(v, 'change', '[data-cimp-dws]', (e, s2) => { const d = dev(s2.dataset.cimpDws); if (!d) return; CIMP.setWs(st.A, d, s2.value); draw(); });
+  UI.on(v, 'change', '[data-cimp-bulkws]', (e, s2) => { const L = findL(s2.dataset.cimpBulkws), sel = st.sel || new Set(); if (!L || s2.value === '@x') return; st.A.B.devs.filter((d) => d.lk === L.key && sel.has(d.id) && !d.off && !d.exists).forEach((d) => { CIMP.setWs(st.A, d, s2.value); sel.delete(d.id); }); draw(); });
   UI.on(v, 'click', '[data-cimp-bulkoff]', (e, b) => { const L = findL(b.dataset.cimpBulkoff), sel = st.sel || new Set(); if (!L) return; st.A.B.devs.filter((d) => d.lk === L.key && sel.has(d.id)).forEach((d) => { d.off = true; sel.delete(d.id); }); draw(); });
   UI.on(v, 'change', '[data-cimp-mod]', (e, s) => { const M = [...st.A.MOD.values()].find((x) => String(x.i) === s.dataset.cimpMod); if (M) { M.pick = s.value; draw(); } });
   UI.on(v, 'click', '[data-cimp-w]', () => { st.showW = !st.showW; draw(); });
@@ -31810,7 +31844,7 @@ Pages.custodyImport = async (ctx) => {
   UI.on(v, 'click', '[data-cimp-again]', () => { Object.assign(st, { step: 1, file: null, sheets: null, A: null, res: null, sel: new Set() }); draw(); });
   UI.on(v, 'click', '[data-cimp-run]', async (e, b) => {
     const P = CIMP.plan(st.A);
-    const ok = await UI.confirm(`تسجيل ${arCount(P.total, AR_DEVICE)} في عهدة «${depName()}»: ${fmtNum(P.placedQ)} في ${fmtNum(P.units)} موقع${P.genQ ? `، و${fmtNum(P.genQ)} في العام «قيد الفرز»` : ''}${P.ws.length + P.solo.length ? `، و${fmtNum(P.ws.length + P.solo.length)} محطة عمل` : ''}. لا يُخصم شيء من المخزن.`, { title: 'تأكيد الاستيراد', ok: 'تسجيل', icon: 'upload' });
+    const ok = await UI.confirm(`تسجيل ${arCount(P.total, AR_DEVICE)} في عهدة «${depName()}»: ${fmtNum(P.placedQ)} في ${fmtNum(P.units)} موقع${P.genQ ? `، و${fmtNum(P.genQ)} في العام «قيد الفرز»` : ''}${P.ws.length + P.solo.length ? `، و${fmtNum(P.ws.length + P.solo.length)} محطة عمل جديدة` : ''}${P.into.size ? `، وإضافة أجهزة إلى ${fmtNum(P.into.size)} محطة قائمة` : ''}. لا يُخصم شيء من المخزن.`, { title: 'تأكيد الاستيراد', ok: 'تسجيل', icon: 'upload' });
     if (!ok) return;
     UI.busy(b, true); const t0 = b.innerHTML;
     try { st.res = await CIMP.commit(st.A, (m) => { b.textContent = m; }); st.step = 4; window.scrollTo(0, 0); draw(); UI.toast(`سُجّل ${arCount(st.res.n, AR_DEVICE)} في عهدة ${depName()}`); }
@@ -31997,6 +32031,219 @@ document.addEventListener('click', (e) => {
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
 
+/* ══════════ الجولة 77: محطات العمل — سحب الأجهزة بينها، والدمج، والحذف الجماعي، والتسمية باسم جهاز فيها ══════════
+   - اسحب أي جهاز من مشهد المحطة وأفلته على محطة أخرى في المكتب نفسه فينتقل (وحدة واحدة في كل سحب)،
+     أو على «الأجهزة المشتركة» أو شريط «إخراج من المحطة» فيبقى في عهدة المكتب بلا محطة. ومن المشتركة إلى محطة يُربط بها.
+   - «تحديد للدمج أو الحذف»: حدّد محطتين أو أكثر ثم «دمج» (اسم المحطة الناتجة: أحد أسماء الأجهزة فيها، أو اسم إحدى المحطات، أو اسم تكتبه)، أو «حذف».
+   - نافذة تسمية المحطة تقترح أسماء الأجهزة الموجودة فيها (اسم الجهاز في المجال). */
+const WSX = {
+  sel: new Set(), mode: '',
+  isSel: (id) => WSX.sel.has(id),
+  box: (w) => (WSX.mode && WSX.mode === w.unitId ? html`<label class="wsx-box" title="تحديد المحطة"><input type="checkbox" data-wsxsel="${w.id}"${WSX.sel.has(w.id) ? raw(' checked') : ''} aria-label="تحديد ${WS.label(w)}"><i>${UI.icon('check')}</i></label>` : ''),
+  tbtn: (unitId) => html`<button type="button" class="btn btn-sm ${WSX.mode === unitId ? 'btn-primary' : 'btn-ghost'}" data-wsxmode="${unitId}" aria-pressed="${WSX.mode === unitId ? 'true' : 'false'}">${UI.icon(WSX.mode === unitId ? 'x' : 'layers')} ${WSX.mode === unitId ? 'إنهاء التحديد' : 'تحديد للدمج أو الحذف'}</button>`,
+  order: (a, b) => (Number(a.order) || 0) - (Number(b.order) || 0) || (a.createdAt || 0) - (b.createdAt || 0),
+  /* نقل وحدة واحدة من جهاز بين محطتين في المكتب نفسه، أو من/إلى الأجهزة المشتركة (k: 'w' محطة، 'sh' مشتركة) */
+  async move(from, to, itemId) {
+    WS.guard();
+    const fw = from.k === 'w' ? await DB.get('workstations', from.id) : null, tw = to.k === 'w' ? await DB.get('workstations', to.id) : null;
+    if ((from.k === 'w' && !fw) || (to.k === 'w' && !tw)) throw new AppError('المحطة لم تعد موجودة، حدّث الصفحة');
+    if (!fw && !tw) return '';
+    if (fw && tw && fw.unitId !== tw.unitId) throw new AppError('النقل بين المكاتب من زر «نقل» في المحطة');
+    const unitId = (fw || tw).unitId, it = await DB.get('items', itemId), name = it ? CTX2.name(it) : 'الجهاز';
+    if (!fw) { const free = await WS.free(unitId); if (!((free.get(itemId) || 0) > 0)) throw new AppError(`لا توجد وحدة حرة من «${name}» في الأجهزة المشتركة للمكتب`); }
+    let asset = null;
+    if (fw) {
+      const l = (fw.lines || []).find((x) => x.itemId === itemId); if (!l || !(Number(l.qty) > 0)) throw new AppError('الجهاز لم يعد في المحطة، حدّث الصفحة');
+      const left = Number(l.qty) - 1;
+      fw.lines = (fw.lines || []).map((x) => (x.itemId === itemId ? { ...x, qty: left } : x)).filter((x) => Number(x.qty) > 0);
+      /* الأطقم: إن لم تبق وحدة حرة من الجهاز يُخرج من آخر طقم يضمه (والطقم الذي يبقى فيه جهاز واحد يُفك) */
+      const sets = JSON.parse(JSON.stringify(WSS.sets(fw))); let inSets = 0, mem = null;
+      sets.forEach((x) => (x.members || []).forEach((m) => { if (m.itemId === itemId) inSets++; }));
+      if (inSets > left) for (let i = sets.length - 1; i >= 0 && !mem; i--) { const mi = sets[i].members.findIndex((m) => m.itemId === itemId); if (mi >= 0) { mem = sets[i].members[mi]; sets[i].members.splice(mi, 1); } }
+      if (mem || !Array.isArray(fw.sets)) { fw.sets = sets.filter((x) => x.members.length > 1); delete fw.pairs; }
+      /* الوحدة المسلسلة: رقم الجهاز الذي خرج من الطقم، وإلا وحدة لا يذكرها طقم إن زاد المرتبط بالمحطة على ما بقي */
+      const as = (await Data.assets.byItem(itemId)).filter((a) => a.wsId === fw.id && a.status !== 'retired'), keep = new Set(fw.sets.flatMap((x) => x.members.map((m) => WSS.norm(m.sn)).filter(Boolean)));
+      if (mem && mem.sn) { asset = as.find((a) => WSS.norm(a.serial) === WSS.norm(mem.sn)) || null; if (!asset) { const a2 = await Data.assets.bySerial(mem.sn); if (a2 && a2.itemId === itemId && a2.status !== 'retired') asset = a2; } }
+      if (!asset && as.length > left) asset = as.find((a) => !keep.has(WSS.norm(a.serial))) || as[as.length - 1];
+    }
+    if (tw) { const has = (tw.lines || []).some((x) => x.itemId === itemId); tw.lines = has ? tw.lines.map((x) => (x.itemId === itemId ? { ...x, qty: (Number(x.qty) || 0) + 1 } : x)) : [...(tw.lines || []), { itemId, qty: 1 }]; }
+    const t = now();
+    if (fw) await DB.put('workstations', { ...fw, updatedAt: t });
+    if (tw) await DB.put('workstations', { ...tw, updatedAt: t });
+    if (asset) await DB.put('assets', { ...asset, wsId: tw ? tw.id : '', updatedAt: t });
+    WSS.assets = null;
+    const where = `${fw ? `من «${WS.label(fw)}»` : 'من الأجهزة المشتركة'} إلى ${tw ? `«${WS.label(tw)}»` : 'الأجهزة المشتركة للمكتب'}`;
+    await Data.log('update', 'inventory', (tw || fw).id, `نقل ${name}${asset && asset.serial ? ` (${asset.serial})` : ''} ${where}`);
+    Bus.emit('inventory', {});
+    return `نُقل ${name} ${where}`;
+  },
+  /* أسماء الأجهزة في محطات (اسم الجهاز في المجال) */
+  async hosts(ids) {
+    const set = new Set(ids), out = new Map(ids.map((id) => [id, []]));
+    const [as, ws] = await Promise.all([DB.getAll('assets'), Promise.all(ids.map((id) => DB.get('workstations', id)))]);
+    as.filter((a) => set.has(a.wsId) && a.status !== 'retired' && String(a.host || '').trim()).forEach((a) => out.get(a.wsId).push(String(a.host).trim()));
+    ws.filter(Boolean).forEach((w) => WSS.sets(w).forEach((x) => (x.members || []).forEach((m) => { if (String(m.host || '').trim()) out.get(w.id).push(String(m.host).trim()); })));
+    out.forEach((l, k) => out.set(k, [...new Set(l)]));
+    return out;
+  },
+  async merge(ids, name) {
+    WS.guard();
+    const list = (await Promise.all(ids.map((id) => DB.get('workstations', id)))).filter(Boolean).sort(WSX.order);
+    if (list.length < 2) throw new AppError('حدّد محطتين على الأقل');
+    if (new Set(list.map((w) => w.unitId)).size > 1) throw new AppError('الدمج لمحطات المكتب الواحد');
+    const [keep, ...rest] = list, lines = new Map(), sets = [];
+    list.forEach((w) => (w.lines || []).forEach((l) => { const q = Number(l.qty) || 0; if (q > 0) lines.set(l.itemId, (lines.get(l.itemId) || 0) + q); }));
+    list.forEach((w) => WSS.sets(w).forEach((x) => { if ((x.members || []).length > 1) sets.push({ ...JSON.parse(JSON.stringify(x)), id: uid('wst'), color: WSS.nextColor(sets) }); }));
+    const notes = [...new Set(list.map((w) => String(w.note || '').trim()).filter(Boolean))].join('؛ ').slice(0, 300), t = now();
+    const out = { ...keep, name: String(name || '').trim().slice(0, 60), ...WS.of(list.flatMap((w) => WS.holders(w))), lines: [...lines].map(([itemId, qty]) => ({ itemId, qty })), sets, note: notes, updatedAt: t };
+    delete out.pairs;
+    await DB.put('workstations', out);
+    const gone = new Set(rest.map((w) => w.id));
+    for (const a of (await DB.getAll('assets')).filter((x) => gone.has(x.wsId))) await DB.put('assets', { ...a, wsId: keep.id, updatedAt: t });
+    for (const w of rest) await DB.del('workstations', w.id);
+    WSS.assets = null; WSX.sel.clear();
+    await Data.log('update', 'inventory', keep.id, `دمج ${fmtNum(list.length)} محطات عمل (${list.map((w) => WS.label(w)).join('، ')}) في «${WS.label(out)}»`);
+    Bus.emit('inventory', {}); return out;
+  },
+  async mergeModal(ids) {
+    const list = (await Promise.all(ids.map((id) => DB.get('workstations', id)))).filter(Boolean).sort(WSX.order);
+    if (list.length < 2) { UI.toast('حدّد محطتين على الأقل للدمج', 'warn'); return false; }
+    if (new Set(list.map((w) => w.unitId)).size > 1) { UI.toast('الدمج لمحطات المكتب الواحد', 'warn'); return false; }
+    const H = await WSX.hosts(list.map((w) => w.id)), items = new Map((await DB.getAll('items')).map((i) => [i.id, i]));
+    const hosts = [...new Set(list.flatMap((w) => H.get(w.id) || []))], names = [...new Set(list.map((w) => String(w.name || '').trim()).filter(Boolean))].filter((n) => !hosts.includes(n));
+    const opts = [...hosts.map((h) => [h, 'اسم جهاز فيها', 'monitor']), ...names.map((n) => [n, 'اسم إحدى المحطات', 'tag'])];
+    const total = new Map(); list.forEach((w) => (w.lines || []).forEach((l) => total.set(l.itemId, (total.get(l.itemId) || 0) + (Number(l.qty) || 0))));
+    const holders = [...new Set(list.flatMap((w) => WS.holders(w)))], lines = new Map([...total].filter(([, q]) => q > 0));
+    return UI.modal({
+      title: `دمج ${fmtNum(list.length)} محطات في محطة واحدة`, icon: 'layers', size: 'md',
+      body: html`<div class="wsx-mlist">${list.map((w) => html`<span class="wsx-mi tone-${w.tone || 'sky'}">${UI.icon(w.icon || 'o3d:office')}<b dir="auto">${WS.label(w)}</b><small>${fmtNum(WS.count(w))} جهاز</small></span>`)}</div>
+        <div class="wsx-sum">${UI.icon('box')}<div><b>المحطة الناتجة</b>${lines.size ? CTX2.kbar(lines, items, 6) : html`<small class="faint">بلا أجهزة</small>`}<small class="faint">${[...lines].map(([id, q]) => `${q > 1 ? `${fmtNum(q)}× ` : ''}${CTX2.name(items.get(id))}`).join('، ')}${holders.length ? ` · ${holders.map((x) => Data.userName(x)).join('، ')}` : ''}</small></div></div>
+        <div class="field mt"><label>اسم المحطة بعد الدمج</label>${opts.length ? html`<div class="wsx-names">${opts.map(([v, l, ic], i) => html`<label class="wsx-nm"><input type="radio" name="pick" value="${v}"${i === 0 ? raw(' checked') : ''}><span>${UI.icon(ic)}<b dir="auto">${v}</b><small>${l}</small></span></label>`)}<label class="wsx-nm"><input type="radio" name="pick" value="@custom"><span>${UI.icon('edit')}<b>اسم آخر</b><small>تكتبه بنفسك</small></span></label></div>` : ''}<input class="input mt" name="name" placeholder="اكتب اسم المحطة، أو اتركه فارغاً ليُسمّى تلقائياً" maxlength="60" autocomplete="off"></div>
+        <p class="hint">${UI.icon('info')} تُجمع الأجهزة وأطقمها والموظفون في «${WS.label(list[0])}»، وتُحذف بقية المحطات. لا تتغير عهدة المكتب.</p>`,
+      onMount: (form) => { const inp = form.querySelector('[name="name"]'), sync = () => { const v = (form.querySelector('[name="pick"]:checked') || {}).value; inp.hidden = !!opts.length && v !== '@custom'; if (!inp.hidden && opts.length) inp.focus(); }; form.addEventListener('change', (e) => { if (e.target.name === 'pick') sync(); }); sync(); },
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'دمج', kind: 'primary', icon: 'layers', submit: true, handler: async (form) => {
+        const v = UI.formValues(form), name = v.pick && v.pick !== '@custom' ? v.pick : String(v.name || '').trim();
+        const r = await WSX.merge(list.map((w) => w.id), name); UI.toast(`دُمجت ${fmtNum(list.length)} محطات في «${WS.label(r)}»`); return true;
+      } }]
+    });
+  },
+  /* شريط التحديد العائم */
+  bar(o) {
+    let b = document.getElementById('wsxBar');
+    if (!WSX.mode) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'wsxBar'; b.className = 'wsx-bar'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'المحطات المحددة'); document.body.appendChild(b); }
+    const n = WSX.sel.size;
+    b.innerHTML = String(html`<b>${UI.icon('layers')} ${n ? `${fmtNum(n)} محطة محددة` : 'اضغط المحطات لتحديدها'}</b><button type="button" class="btn btn-sm btn-primary" data-wsxmerge${n < 2 ? raw(' disabled') : ''}>${UI.icon('layers')} دمج</button><button type="button" class="btn btn-sm btn-soft danger" data-wsxdel${n ? '' : raw(' disabled')}>${UI.icon('trash')} حذف</button><button type="button" class="btn btn-sm btn-ghost" data-wsxend>${UI.icon('x')} إنهاء</button>`);
+    b._o = o;
+  },
+  paint(V) { V.querySelectorAll('[data-wsxsel]').forEach((c) => { c.checked = WSX.sel.has(c.dataset.wsxsel); const card = c.closest('.dk-card,.cm-wsli,.cm-wscard'); if (card) card.classList.toggle('wsx-on', c.checked); }); },
+  bind(o) {
+    const { ctx } = o, V = ctx.view, S = () => o.get();
+    const wsUnit = (id) => (S().wsList.find((w) => w.id === id) || {}).unitId || '';
+    /* ── سحب الأجهزة بين المحطات ── */
+    let wd = null;
+    const place = (el) => {
+      if (!el) return null;
+      const out = el.closest('[data-wsxout]'); if (out) return wd ? { k: 'sh', id: wd.from.unitId, unitId: wd.from.unitId, el: out } : null;
+      const c = el.closest('[data-cdrop^="w:"],[data-cshared]'); if (!c || !V.contains(c)) return null;
+      return c.dataset.cshared ? { k: 'sh', id: c.dataset.cshared, unitId: c.dataset.cshared, el: c } : { k: 'w', id: c.dataset.cdrop.slice(2), unitId: wsUnit(c.dataset.cdrop.slice(2)), el: c };
+    };
+    const clear = () => $$('.wsx-over,.wsx-bad', document).forEach((x) => x.classList.remove('wsx-over', 'wsx-bad'));
+    const end = () => { wd = null; clear(); $$('.wsx-src', V).forEach((x) => x.classList.remove('wsx-src')); document.body.classList.remove('wsx-dragging'); const z = document.getElementById('wsxOut'); if (z) z.remove(); };
+    const target = (e) => { if (!wd) return null; const t = place(e.target); if (!t) return null; if (t.k === wd.from.k && t.id === wd.from.id) return null; if (t.k === 'sh' && wd.from.k === 'sh') return null; return t.unitId && t.unitId !== wd.from.unitId ? { ...t, bad: true } : t; };
+    const over = (e) => { if (!wd) return; e.stopPropagation(); const t = target(e); clear(); if (!t) return; t.el.classList.add(t.bad ? 'wsx-bad' : 'wsx-over'); if (t.bad) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (_) { /* تجاهل */ } };
+    const drop = async (e) => {
+      if (!wd) return; e.stopPropagation(); e.preventDefault();
+      const t = target(e), m = wd; end(); if (!t) return;
+      if (t.bad) { UI.toast('النقل إلى مكتب آخر من زر «نقل» في المحطة', 'warn'); return; }
+      try { const r = await WSX.move(m.from, t, m.itemId); if (r) { UI.toast(r, 'ok', 2600); o.draw(); } } catch (ex) { UI.error(ex); }
+    };
+    V.addEventListener('dragstart', (e) => {
+      const dv = e.target.closest && e.target.closest('[data-wdrag]'); if (!dv || !V.contains(dv)) return;
+      const src = place(dv); if (!src || !WS.canEdit() || !src.unitId) return;
+      e.stopPropagation();
+      wd = { from: src, itemId: dv.dataset.wdrag };
+      try { e.dataTransfer.setData('text/plain', `wd:${wd.itemId}`); e.dataTransfer.effectAllowed = 'move'; } catch (_) { /* تجاهل */ }
+      dv.classList.add('wsx-src'); document.body.classList.add('wsx-dragging');
+      if (src.k === 'w') { const z = document.createElement('div'); z.id = 'wsxOut'; z.className = 'wsx-out'; z.dataset.wsxout = '1'; z.innerHTML = String(html`${UI.icon('undo')} أفلته هنا لإخراجه من المحطة — يبقى في عهدة المكتب مشتركاً`); z.addEventListener('dragover', over); z.addEventListener('drop', drop); document.body.appendChild(z); }
+    }, true);
+    V.addEventListener('dragover', over, true); V.addEventListener('drop', drop, true);
+    V.addEventListener('dragend', end, true);
+    /* ── التحديد والدمج والحذف ── */
+    const refresh = () => { WSX.paint(V); WSX.bar(o); };
+    V.addEventListener('click', (e) => {
+      const mb = e.target.closest && e.target.closest('[data-wsxmode]');
+      if (mb) { e.preventDefault(); e.stopPropagation(); WSX.mode = WSX.mode === mb.dataset.wsxmode ? '' : mb.dataset.wsxmode; WSX.sel.clear(); WSX.bar(o); o.draw(); return; }
+      if (!WSX.mode) return;
+      const card = e.target.closest && e.target.closest('.dk-card[data-cdrop^="w:"],.cm-wsli[data-cdrop^="w:"],.cm-wscard[data-cdrop^="w:"]');
+      if (!card || e.target.closest('.org-acts,button:not([data-wsxsel]),a')) return;
+      e.preventDefault(); e.stopPropagation();
+      const id = card.dataset.cdrop.slice(2); if (WSX.sel.has(id)) WSX.sel.delete(id); else WSX.sel.add(id);
+      refresh();
+    }, true);
+    const onBar = async (e) => {
+      const b = e.target.closest && e.target.closest('#wsxBar button'); if (!b) return;
+      e.preventDefault();
+      try {
+        if (b.matches('[data-wsxend]')) { WSX.mode = ''; WSX.sel.clear(); WSX.bar(o); o.draw(); return; }
+        if (b.matches('[data-wsxmerge]')) { if (await WSX.mergeModal([...WSX.sel])) { WSX.sel.clear(); WSX.bar(o); o.draw(); } return; }
+        if (b.matches('[data-wsxdel]')) {
+          const list = S().wsList.filter((w) => WSX.sel.has(w.id)); if (!list.length) return;
+          const n = list.reduce((t, w) => t + WS.count(w), 0);
+          if (!(await UI.confirm(`حذف ${arCount(list.length, ['محطة واحدة', 'محطتين', 'محطات', 'محطة', 'محطة'])}: ${list.map((w) => o.wsName(w)).join('، ')}؟${n ? ` تبقى أجهزتها (${fmtNum(n)}) في عهدة المكتب مشتركة.` : ''}`, { danger: true, ok: 'حذف' }))) return;
+          for (const w of list) await WS.remove(w.id);
+          WSX.sel.clear(); UI.toast(`حُذفت ${fmtNum(list.length)} محطة`); WSX.bar(o); o.draw();
+        }
+      } catch (ex) { UI.error(ex); }
+    };
+    document.addEventListener('click', onBar);
+    const onKey = (e) => { if (e.key === 'Escape' && WSX.mode && !document.querySelector('dialog[open]')) { WSX.mode = ''; WSX.sel.clear(); WSX.bar(o); o.draw(); } };
+    document.addEventListener('keydown', onKey);
+    ctx.onCleanup(() => { document.removeEventListener('click', onBar); document.removeEventListener('keydown', onKey); WSX.mode = ''; WSX.sel.clear(); WSX.bar(o); end(); });
+  }
+};
+{
+  const cmX = Pages.cmMore;
+  Pages.cmMore = (o) => { if (cmX) cmX(o); WSX.bind(o); };
+}
+/* تسمية المحطة: تقترح أيضاً أسماء الأجهزة الموجودة فيها */
+WSX.hostCache = new Map();
+{
+  const ns0 = WS.nameSug;
+  WS.nameSug = (unit, w, sibs = 0) => {
+    const base = ns0(unit, w, sibs), hs = (w && WSX.hostCache.get(w.id)) || [];
+    return hs.length ? html`${base}<div class="ws-sug"><span class="faint small">${UI.icon('monitor')} باسم جهاز فيها:</span>${hs.map((h) => html`<button type="button" class="ws-sugb" data-wsname="${h}" title="اسم الجهاز في المجال" dir="ltr">${h}</button>`)}</div>` : base;
+  };
+  const rn0 = Pages.wsRename;
+  Pages.wsRename = async (id) => { try { const m = await WSX.hosts([id]); WSX.hostCache.set(id, m.get(id) || []); } catch (_) { /* تجاهل */ } return rn0(id); };
+}
+/* ── استيراد Excel: محطات العمل القائمة في المكاتب تُختار لكل جهاز أو للمحدد دفعة واحدة ── */
+CIMP.wsName = (w, list) => { const nm = String(w.name || '').trim(); if (nm) return nm; if (WS.holders(w).length) return WS.label(w); const sib = list.filter((x) => x.unitId === w.unitId).sort(WSX.order); return `المحطة ${fmtNum(sib.indexOf(w) + 1)}`; };
+CIMP.setWs = (A, d, v) => { if (!v) delete d.wsPick; else d.wsPick = v; if (v && v !== '@none') { const w = (A.WSL || []).find((x) => x.id === v); if (w) d.locPick = w.unitId; } };
+/* تغيير موقع الجهاز إلى مكتب آخر يلغي اختيار محطة في مكتبه السابق */
+CIMP.fixWs = (A, d) => { if (!d.wsPick || d.wsPick === '@none') return; const w = (A.WSL || []).find((x) => x.id === d.wsPick); if (!w || w.unitId !== d.locPick) delete d.wsPick; };
+CIMP.linkAssets = async (w, ds) => { const out = []; for (const d of ds) { if (!d.assetId) continue; const a = await DB.get('assets', d.assetId); if (a && a.wsId !== w.id) out.push({ ...a, wsId: w.id, updatedAt: now() }); } if (out.length) await DB.bulkPut('assets', out); };
+/* إضافة أجهزة من الملف إلى محطة قائمة: تُجمع الكميات، ويصير كل حاسوب مع شاشته المرتبطة به طقماً، وتُربط الوحدات المسلسلة بالمحطة */
+CIMP.wsInto = async (wid, ds, A, itemOf, kd) => {
+  WS.guard();
+  const w = await DB.get('workstations', wid); if (!w) throw new AppError('المحطة لم تعد موجودة');
+  const lines = new Map((w.lines || []).map((l) => [l.itemId, Number(l.qty) || 0]));
+  ds.forEach((d) => { const it = itemOf(d); if (it) lines.set(it, (lines.get(it) || 0) + d.qty); });
+  const sets = JSON.parse(JSON.stringify(WSS.sets(w)));
+  ds.forEach((a) => { if (kd(a) !== 'pc') return; a.links.forEach((j) => { const b = A.B.devs[j]; if (ds.includes(b) && kd(b) === 'monitor' && itemOf(a) && itemOf(b)) sets.push({ id: uid('wst'), name: '', color: WSS.nextColor(sets), members: [{ id: uid('wm'), itemId: itemOf(a), sn: a.serial || a.tag || '', tag: a.tag || '', host: a.host || '' }, { id: uid('wm'), itemId: itemOf(b), sn: b.serial || b.tag || '', tag: b.tag || '' }], at: now() }); }); });
+  const notes = [...new Set([String(w.note || '').trim(), ...ds.map((d) => String(d.note || '').trim())].filter(Boolean))].join('؛ ').slice(0, 300);
+  const out = { ...w, lines: [...lines].filter(([, q]) => q > 0).map(([itemId, qty]) => ({ itemId, qty })), sets: sets.filter((x) => (x.members || []).length > 1), note: notes, updatedAt: now() };
+  delete out.pairs;
+  if (!String(w.name || '').trim()) { const h = (ds.find((d) => kd(d) === 'pc' && d.host) || ds.find((d) => d.host) || {}).host; if (h) out.name = String(h).slice(0, 60); }
+  if (!WS.holders(w).length) { const hs = [...new Set(ds.map((d) => d.holderId).filter(Boolean))]; if (hs.length) Object.assign(out, WS.of(hs)); }
+  await DB.put('workstations', out); await CIMP.linkAssets(out, ds);
+  return out;
+};
+{
+  const an0 = CIMP.analyze;
+  CIMP.analyze = async function (st) { const A = await an0.call(this, st); if (A) { try { A.WSL = (await DB.getAll('workstations')).filter((w) => w.departmentId === A.dep && w.kind !== 'shared').sort(WSX.order); } catch (_) { A.WSL = []; } } return A; };
+}
+
 /* ══════════ الجولة 76: عهدة الإدارات — شبكة أو قائمة، لون وأيقونة مجسمة لكل إدارة، شريط مسار للتنقل، صور الأجهزة حسب نوعها ══════════
    - لكل إدارة وقسم ومكتب لون وأيقونة ثلاثية الأبعاد: المحفوظة في الهيكل إن اختيرت، وإلا تُشتق تلقائياً (الأيقونة من الاسم، واللون من لوحة متباينة).
    - التنقل بين المستويات في مكانه دون إعادة تحميل الصفحة أو القفز لأعلاها، مع شريط مسار يفتح الإخوة في كل مستوى، وبحث «انتقل إلى».
@@ -32041,6 +32288,15 @@ const CTX2 = {
     if (/\bups\b|بطاري/i.test(txt)) return 'ups';
     if (/بصمه|بصمة|fingerprint/i.test(txt)) return 'fingerprint';
     return 'box';
+  },
+  kmemo: new Map(),
+  kindOfM(it) { if (!it) return 'box'; const key = `${it.id}:${it.updatedAt || 0}`; let v = CTX2.kmemo.get(key); if (!v) { v = CTX2.kindOf(it); CTX2.kmemo.set(key, v); } return v; },
+  kcount(map, items) { const by = new Map(); (map || new Map()).forEach((q, id) => { if (!(q > 0)) return; const k = CTX2.kindOfM(items.get(id)); by.set(k, (by.get(k) || 0) + q); }); const KO = CTX2.KINDS.map((x) => x[0]); return [...by].sort((a, b) => KO.indexOf(a[0]) - KO.indexOf(b[0]) || b[1] - a[1]); },
+  /* الموجود في المستوى حسب النوع: «40 حاسب · 33 شاشة · 8 طابعات»، وما زاد يُجمع في «+N» */
+  kbar(map, items, max = 4, cls = '') {
+    const ks = CTX2.kcount(map, items); if (!ks.length) return '';
+    const show = ks.length > max ? ks.slice(0, max - 1) : ks, rest = ks.slice(show.length), rn = rest.reduce((t, x) => t + x[1], 0);
+    return html`<span class="ct3-kb ${cls}" aria-label="${ks.map(([k, n]) => `${fmtNum(n)} ${CTX2.kind(k).many}`).join('، ')}">${show.map(([k, n]) => { const K = CTX2.kind(k); return html`<span class="ct3-kbi tone-${K.tone}" title="${fmtNum(n)} ${n === 1 ? K.one : K.many}">${CTX2.img(k)}<b>${fmtNum(n)}</b></span>`; })}${rn ? html`<span class="ct3-kbi more" title="${rest.map(([k, n]) => `${fmtNum(n)} ${CTX2.kind(k).many}`).join('، ')}">+${fmtNum(rn)}</span>` : ''}</span>`;
   },
   kind(k) { const r = CTX2.KINDS.find((x) => x[0] === k) || CTX2.KINDS[CTX2.KINDS.length - 1]; return { k: r[0], many: r[1], one: r[2], tone: r[3] }; },
   IMG: { computer: 'tower' },
@@ -32111,10 +32367,12 @@ Pages.custodyExplorer = async (ctx, T) => {
   const seg = html`<div class="seg sm ct3-vm" role="radiogroup" aria-label="طريقة العرض">${[['grid', 'شبكة', 'grid'], ['list', 'قائمة', 'menu']].map(([k, l, ic]) => html`<label title="عرض ${l}"><input type="radio" name="ct3vm" data-vkey="/inventory/departments" value="${k}"${vm === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>`;
   /* بطاقة إدارة أو فرع: تميل مع المؤشر، وأيقونتها مجسمة بلونها */
   let ci = 0;
-  const card = (a, name, sub, n, kids, lk, models) => html`<a class="ct3-card tilt tone-${lk.tone}${n ? '' : ' zero'}" href="${href(a)}" style="--i:${ci++}">
+  const allItems = new Map((await DB.getAll('items')).map((i) => [i.id, i]));
+  const card = (a, name, sub, n, kids, lk, models, map) => html`<a class="ct3-card tilt tone-${lk.tone}${n ? '' : ' zero'}" href="${href(a)}" style="--i:${ci++}">
     <span class="ct3-ic">${UI.icon(lk.icon)}</span>
     <span class="ct3-tx"><b>${name}</b><small>${sub}</small></span>
     <span class="ct3-n">${n ? html`<b>${fmtNum(n)}</b><small>${CTX2.word(n)}</small>` : html`<small class="ct3-none">لا أجهزة</small>`}</span>
+    ${n ? CTX2.kbar(map, allItems, 5, 'card') : ''}
     <span class="ct3-meta">${kids.length ? html`<span>${UI.icon('layers')} ${CTX2.kidsLabel(kids)}</span>` : html`<span class="faint">بلا فروع</span>`}${n ? html`<span>${UI.icon('box')} ${arCount(models, CTX2.FORMS.model)}</span>` : ''}</span>
     <span class="ct3-go" aria-hidden="true">${UI.icon('chevron-left')}</span></a>`;
   /* شريط المسار: كل مستوى زر، وسهمه يفتح بقية الإخوة في المستوى نفسه للانتقال المباشر */
@@ -32131,14 +32389,14 @@ Pages.custodyExplorer = async (ctx, T) => {
   let body = '', side = '';
   if (!at) {
     const withC = T.deps.filter((d) => T.depQty.get(d.id)).length;
-    body = html`<div class="ct3-cards">${T.deps.map((d) => card(`d:${d.id}`, d.name, d.code || 'إدارة', T.depQty.get(d.id) || 0, T.kids(d.id, ''), dLook(d), (T.depItems.get(d.id) || new Map()).size))}</div><p class="faint small mt">${fmtNum(T.deps.length)} إدارة — ${fmtNum(withC)} لديها عهدة و${fmtNum(T.deps.length - withC)} بلا أجهزة بعد.</p>`;
+    body = html`<div class="ct3-cards">${T.deps.map((d) => card(`d:${d.id}`, d.name, d.code || 'إدارة', T.depQty.get(d.id) || 0, T.kids(d.id, ''), dLook(d), (T.depItems.get(d.id) || new Map()).size, T.depItems.get(d.id)))}</div><p class="faint small mt">${fmtNum(T.deps.length)} إدارة — ${fmtNum(withC)} لديها عهدة و${fmtNum(T.deps.length - withC)} بلا أجهزة بعد.</p>`;
   } else if (dep && (!unit || unit.departmentId === dep.id) && (kind !== 'u' || unit)) {
     const node = unit || dep, lk = unit ? uLook(unit) : dLook(dep), kids = T.kids(depId, unit ? unit.id : '');
     let rows;
     if (!unit) rows = [...(T.depItems.get(depId) || new Map()).entries()].map(([id, q]) => { let inU = 0; kids.forEach((u) => { inU += T.itemsOf(u.id).get(id) || 0; }); return { id, q, here: Math.max(0, q - inU) }; });
     else { const direct = T.uItems.get(unit.id) || new Map(); rows = [...T.itemsOf(unit.id).entries()].map(([id, q]) => ({ id, q, here: direct.get(id) || 0 })); }
     rows = rows.filter((r) => r.q > 0);
-    const items = new Map((await Promise.all(rows.map((r) => DB.get('items', r.id)))).filter(Boolean).map((i) => [i.id, i]));
+    const items = allItems;
     const KO = CTX2.KINDS.map((k) => k[0]);
     rows.forEach((r) => { r.it = items.get(r.id) || null; r.k = CTX2.kind(CTX2.kindOf(r.it)); r.m = CTX2.name(r.it); r.b = CTX2.brand(r.it); });
     rows.sort((a, b) => KO.indexOf(a.k.k) - KO.indexOf(b.k.k) || b.q - a.q || String(a.m).localeCompare(String(b.m), 'ar'));
@@ -32151,12 +32409,13 @@ Pages.custodyExplorer = async (ctx, T) => {
     const hero = html`<div class="ct3-hero tone-${lk.tone}">
       <span class="ct3-hic">${UI.icon(lk.icon)}</span>
       <div class="ct3-htx"><small>${unit ? html`${tl} في ${parent}` : dep.code || 'إدارة'}</small><h2>${node.name}</h2>
+        ${total ? CTX2.kbar(new Map(rows.map((r) => [r.id, r.q])), allItems, 8, 'hero') : ''}
         <div class="ct3-hchips"><span>${UI.icon('box')} <b>${fmtNum(total)}</b> ${CTX2.word(total)}</span>${rows.length ? html`<span>${UI.icon('layers')} ${arCount(rows.length, CTX2.FORMS.model)}</span>` : ''}${kids.length ? html`<span>${UI.icon('network')} ${CTX2.kidsLabel(kids)}</span>` : ''}${undist ? html`<span class="warn" title="أجهزة لدى ${unit ? tl : 'الإدارة'} مباشرة ولم تُوزّع على ${unit ? 'فروعه' : 'أقسامها'}">${UI.icon('alert')} غير موزّع <b>${fmtNum(undist)}</b></span>` : ''}</div></div>
       <div class="ct3-hact">
         ${pv || nx ? html`<div class="ct3-sibs">${pv ? html`<a class="btn btn-sm btn-ghost" href="${href(sibA(pv))}" title="السابق: ${pv.name}">${UI.icon('chevron-right')}<span>${pv.name}</span></a>` : ''}${nx ? html`<a class="btn btn-sm btn-ghost" href="${href(sibA(nx))}" title="التالي: ${nx.name}"><span>${nx.name}</span>${UI.icon('chevron-left')}</a>` : ''}</div>` : ''}
         <div class="ct3-hbtns">${canAdd ? html`<button type="button" class="btn btn-sm btn-primary" data-ctadd="${depId}|${unit ? unit.id : ''}">${UI.icon('plus')} إضافة وتعديل الأجهزة هنا</button>` : ''}${canLook ? html`<button type="button" class="btn btn-sm btn-soft" data-ctlook="${unit ? `u:${unit.id}` : `d:${depId}`}" title="لون ${tl} وأيقونته">${UI.icon('palette')}</button>` : ''}${unit ? '' : html`<a class="btn btn-sm btn-ghost" href="#/inventory/departments/${depId}" title="صفحة العهدة التفصيلية">${UI.icon('external')}</a>`}</div>
       </div></div>`;
-    const kidsSec = kids.length ? html`<div class="ct3-sec"><h3 class="ct-h">${UI.icon('layers')} ${unit ? 'الفروع التابعة' : 'الأقسام التابعة'} <span class="faint small">${CTX2.kidsLabel(kids)}</span></h3><div class="ct3-cards">${kids.map((u) => card(`u:${u.id}`, u.name, ORG_TYPE_LABEL[u.type] || 'قسم', T.total(u.id), T.kids(depId, u.id), uLook(u), T.itemsOf(u.id).size))}</div></div>` : unit ? '' : html`<p class="faint small">لا توجد أقسام لهذه الإدارة في الهيكل التنظيمي.${canOrg() ? html` <a href="#/settings?s=org">إضافة أقسام</a>` : ''}</p>`;
+    const kidsSec = kids.length ? html`<div class="ct3-sec"><h3 class="ct-h">${UI.icon('layers')} ${unit ? 'الفروع التابعة' : 'الأقسام التابعة'} <span class="faint small">${CTX2.kidsLabel(kids)}</span></h3><div class="ct3-cards">${kids.map((u) => card(`u:${u.id}`, u.name, ORG_TYPE_LABEL[u.type] || 'قسم', T.total(u.id), T.kids(depId, u.id), uLook(u), T.itemsOf(u.id).size, T.itemsOf(u.id)))}</div></div>` : unit ? '' : html`<p class="faint small">لا توجد أقسام لهذه الإدارة في الهيكل التنظيمي.${canOrg() ? html` <a href="#/settings?s=org">إضافة أقسام</a>` : ''}</p>`;
     /* الأجهزة: صورة مجسمة حسب النوع، واسم الموديل وتحته الماركة. التعديل والحذف لما هو في هذا المستوى مباشرة */
     const kindsUsed = []; rows.forEach((r) => { const x = kindsUsed.find((k) => k.k === r.k.k); if (x) x.n += r.q; else kindsUsed.push({ ...r.k, n: r.q }); });
     const dev = (r) => { const it = r.it || { name: 'صنف محذوف' }; return html`<div class="ct3-dev tone-${r.k.tone}" data-device="${r.id}" data-dep="${depId}"${unit ? raw(` data-unit="${unit.id}"`) : ''} data-ctk="${r.k.k}" data-cts="${normalizeAr(`${r.m} ${r.b} ${it.name || ''} ${r.k.one}`).toLowerCase()}" role="button" tabindex="0" title="${it.name || ''}">
