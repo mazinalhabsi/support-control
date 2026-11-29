@@ -1318,6 +1318,8 @@ const Img3D = (() => {
   };
   const D = {
     computer: () => { const s = mk('pc'); s.shadow(64, 114, 48); s.slab(40, 96, 48, 9, 4.5, 'silver', { d: 4 }).slab(57, 78, 14, 20, 3, 'silver', { d: 0, gloss: 0.3 }); s.slab(12, 14, 104, 70, 11, 'graphite', { d: 7, gloss: 0.18 }); s.screen(19, 21, 90, 54, 6, 'blue'); return s; },
+    /* صندوق حاسب مكتبي (برج): يميّز الحاسب عن الشاشة في العهدة */
+    tower: () => { const s = mk('tw'); s.shadow(64, 117, 38); s.slab(34, 8, 60, 102, 11, 'graphite', { d: 7, gloss: 0.2 }); s.raw('<rect x="34" y="8" width="11" height="102" rx="6" fill="#1D222B" opacity=".35"/><rect x="50" y="20" width="36" height="7" rx="3.5" fill="#5A6478"/><rect x="50" y="31" width="36" height="7" rx="3.5" fill="#5A6478"/><rect x="78" y="22.5" width="5" height="2" rx="1" fill="#23B866"/>'); s.circle(68, 60, 10, 'sky', { depth: 2 }); s.raw('<path d="M68 54.5v6.5M63 57.4a6.6 6.6 0 1 0 10 0" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/><rect x="54" y="80" width="10" height="5" rx="2" fill="#A8B2C1"/><rect x="70" y="80" width="10" height="5" rx="2" fill="#A8B2C1"/>' + [92, 97, 102].map((y) => `<rect x="50" y="${y}" width="36" height="2.4" rx="1.2" fill="#2A303C"/>`).join('')); return s; },
     laptop: () => { const s = mk('lt'); s.shadow(64, 112, 54); s.slab(26, 16, 76, 58, 9, 'graphite', { d: 0, gloss: 0.15 }).screen(32, 22, 64, 46, 5, 'violet'); s.shape('M14 80 H114 L104 100 Q103 103 99 103 H29 Q25 103 24 100 Z', 'silver', { depth: 5 }); s.raw('<rect x="46" y="86" width="36" height="4" rx="2" fill="#A8B2C1"/><rect x="54" y="93" width="20" height="5" rx="2.5" fill="#C9D1DD"/>'); return s; },
     printer: () => { const s = mk('pr'); s.shadow(64, 114, 50); s.slab(34, 10, 60, 40, 4, 'white', { d: 0, gloss: 0 }); s.raw('<rect x="42" y="20" width="36" height="3" rx="1.5" fill="#B8C3D4"/><rect x="42" y="28" width="44" height="3" rx="1.5" fill="#D2DAE6"/>'); s.slab(12, 40, 104, 50, 14, 'silver', { d: 8 }); s.raw('<rect x="26" y="62" width="76" height="7" rx="3.5" fill="#2E3B58"/><circle cx="98" cy="50" r="3.2" fill="#23B866"/><circle cx="88" cy="50" r="3.2" fill="#F3B33A"/>'); s.shape('M30 70 H98 L104 104 H24 Z', 'white', { depth: 0 }); s.raw('<rect x="38" y="80" width="38" height="3" rx="1.5" fill="#C3CCDA"/><rect x="38" y="88" width="50" height="3" rx="1.5" fill="#DDE3EC"/>'); return s; },
     network: () => { const s = mk('nw'); s.shadow(64, 114, 50); s.slab(26, 34, 8, 44, 4, 'graphite', { d: 0 }).slab(94, 34, 8, 44, 4, 'graphite', { d: 0 }); s.slab(14, 70, 100, 30, 13, 'white', { d: 8 }); s.raw([34, 46, 58, 70].map((x, i) => `<circle cx="${x}" cy="85" r="3.3" fill="${i < 3 ? '#19B9A6' : '#F3B33A'}"/>`).join('')); const g = s.lin([[0, '#8AF3E3'], [1, '#19B9A6']]); s.raw(`<g fill="none" stroke="${g}" stroke-linecap="round"><path d="M42 42a31 31 0 0 1 44 0" stroke-width="7"/><path d="M50 52a19 19 0 0 1 28 0" stroke-width="7"/></g><circle cx="64" cy="60" r="5.5" fill="#19B9A6"/>`); return s; },
@@ -1363,7 +1365,7 @@ const Img3D = (() => {
     battery: () => { const s = mk('bt'); s.shadow(64, 116, 50); s.slab(12, 36, 96, 60, 12, 'graphite', { d: 7, gloss: 0.18 }); s.slab(108, 54, 10, 24, 4, 'graphite', { d: 3 }); s.raw([0, 1, 2].map((i) => `<rect x="${22 + i * 27}" y="46" width="21" height="40" rx="5" fill="${i < 2 ? '#23B866' : '#566175'}"/>`).join('')); return s; },
     box: () => { const s = mk('bx'); s.shadow(64, 116, 50); s.raw(`<path d="M64 16 L112 38 L64 60 L16 38 Z" fill="${s.lin([[0, '#F7DDB0'], [1, '#D9A55B']])}"/><path d="M16 38 L64 60 V112 L16 90 Z" fill="${s.lin([[0, '#D9A55B'], [1, '#976525']])}"/><path d="M112 38 L64 60 V112 L112 90 Z" fill="${s.lin([[0, '#C28D45'], [1, '#7C521D']])}"/><path d="M40 27 L88 49 V64 L80 60 V52 L32 30 Z" fill="#F7DDB0" opacity=".85"/>`); return s; }
   };
-  const LABELS = { computer: 'حاسب مكتبي', laptop: 'حاسب محمول', printer: 'طابعة', network: 'شبكة وواي فاي', software: 'برامج وأنظمة', email: 'بريد إلكتروني', card: 'بطاقة دخول', passcode: 'رمز تحقق', archive: 'أرشفة وحفظ', ink: 'أحبار', scanner: 'ماسح ضوئي', bell: 'طلب خدمة', toolbox: 'صيانة وأدوات', server: 'خوادم', database: 'قواعد بيانات', shield: 'أمن المعلومات', headset: 'دعم فني', projector: 'جهاز عرض', cctv: 'كاميرات مراقبة', phone: 'هاتف', tablet: 'جهاز لوحي', keyboard: 'لوحة مفاتيح', mouse: 'ماوس', usb: 'فلاش USB', harddisk: 'قرص تخزين', globe: 'إنترنت', gear: 'إعدادات', fingerprint: 'بصمة', ups: 'طاقة احتياطية', cable: 'كابلات', display: 'شاشة', speaker: 'صوتيات', calendar: 'مواعيد', chart: 'تقارير', folder: 'مجلدات', bug: 'أعطال برمجية', cloud: 'سحابة ونسخ', lock: 'صلاحيات', key: 'مفاتيح ورموز', ticket: 'بلاغات', cpu: 'معالجات وقطع', webcam: 'كاميرا ويب', mic: 'مايكروفون', battery: 'بطارية', box: 'أخرى' };
+  const LABELS = { computer: 'حاسب مكتبي', tower: 'صندوق حاسب', laptop: 'حاسب محمول', printer: 'طابعة', network: 'شبكة وواي فاي', software: 'برامج وأنظمة', email: 'بريد إلكتروني', card: 'بطاقة دخول', passcode: 'رمز تحقق', archive: 'أرشفة وحفظ', ink: 'أحبار', scanner: 'ماسح ضوئي', bell: 'طلب خدمة', toolbox: 'صيانة وأدوات', server: 'خوادم', database: 'قواعد بيانات', shield: 'أمن المعلومات', headset: 'دعم فني', projector: 'جهاز عرض', cctv: 'كاميرات مراقبة', phone: 'هاتف', tablet: 'جهاز لوحي', keyboard: 'لوحة مفاتيح', mouse: 'ماوس', usb: 'فلاش USB', harddisk: 'قرص تخزين', globe: 'إنترنت', gear: 'إعدادات', fingerprint: 'بصمة', ups: 'طاقة احتياطية', cable: 'كابلات', display: 'شاشة', speaker: 'صوتيات', calendar: 'مواعيد', chart: 'تقارير', folder: 'مجلدات', bug: 'أعطال برمجية', cloud: 'سحابة ونسخ', lock: 'صلاحيات', key: 'مفاتيح ورموز', ticket: 'بلاغات', cpu: 'معالجات وقطع', webcam: 'كاميرا ويب', mic: 'مايكروفون', battery: 'بطارية', box: 'أخرى' };
   const cache = new Map();
   /* كل نسخة بمعرّفات تدرّج خاصة بها: المعرّفات كانت ثابتة لكل أيقونة، فإن كانت أول نسخة في الصفحة داخل عنصر مخفي (قائمة الإشعارات المغلقة مثلاً)
      فقدت النسخ الظاهرة تدرّجها وظهرت باهتة مسطحة */
@@ -31994,6 +31996,266 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 76: عهدة الإدارات — شبكة أو قائمة، لون وأيقونة مجسمة لكل إدارة، شريط مسار للتنقل، صور الأجهزة حسب نوعها ══════════
+   - لكل إدارة وقسم ومكتب لون وأيقونة ثلاثية الأبعاد: المحفوظة في الهيكل إن اختيرت، وإلا تُشتق تلقائياً (الأيقونة من الاسم، واللون من لوحة متباينة).
+   - التنقل بين المستويات في مكانه دون إعادة تحميل الصفحة أو القفز لأعلاها، مع شريط مسار يفتح الإخوة في كل مستوى، وبحث «انتقل إلى».
+   - داخل الإدارة لا تظهر أرقام الإدارات الأخرى ولا فروعها: الشجرة الجانبية لهيكل الإدارة الحالية فقط وبلا أرقام، ولا تظهر مؤشرات الصفحة العامة.
+   - الجهاز يظهر باسم الموديل فقط وتحته الماركة بخط رفيع، مع صورة مجسمة لنوعه (حاسب، شاشة، طابعة، حبر...) وتصفية حسب النوع. */
+const CTX2 = {
+  live: null, seq: 0,
+  FORMS: {
+    section: ['قسم واحد', 'قسمان', 'أقسام', 'قسماً', 'قسم'], office: ['مكتب واحد', 'مكتبان', 'مكاتب', 'مكتباً', 'مكتب'],
+    branch: ['شعبة واحدة', 'شعبتان', 'شعب', 'شعبة', 'شعبة'], unit: ['وحدة واحدة', 'وحدتان', 'وحدات', 'وحدة', 'وحدة'],
+    model: ['موديل واحد', 'موديلان', 'موديلات', 'موديلاً', 'موديل']
+  },
+  /* نوع الجهاز: [المفتاح، الجمع، المفرد، اللون] والمفتاح اسم صورته المجسمة */
+  KINDS: [
+    ['computer', 'حواسب مكتبية', 'حاسب مكتبي', 'sky'], ['laptop', 'حواسب محمولة', 'حاسب محمول', 'indigo'], ['display', 'شاشات', 'شاشة', 'violet'],
+    ['printer', 'طابعات', 'طابعة', 'teal'], ['ink', 'أحبار', 'حبر', 'orange'], ['scanner', 'ماسحات ضوئية', 'ماسح ضوئي', 'cyan'],
+    ['network', 'أجهزة شبكة', 'جهاز شبكة', 'ocean'], ['server', 'خوادم', 'خادم', 'navy'], ['phone', 'هواتف', 'هاتف', 'green'],
+    ['ups', 'طاقة احتياطية', 'طاقة احتياطية', 'amber'], ['projector', 'أجهزة عرض', 'جهاز عرض', 'fuchsia'], ['cctv', 'كاميرات', 'كاميرا', 'rose'],
+    ['tablet', 'أجهزة لوحية', 'جهاز لوحي', 'mint'], ['keyboard', 'لوحات مفاتيح', 'لوحة مفاتيح', 'slate'], ['mouse', 'فأرات', 'ماوس', 'slate'],
+    ['headset', 'سماعات', 'سماعة', 'plum'], ['webcam', 'كاميرات ويب', 'كاميرا ويب', 'crimson'], ['speaker', 'صوتيات', 'صوتيات', 'brown'],
+    ['fingerprint', 'أجهزة بصمة', 'جهاز بصمة', 'emerald'], ['harddisk', 'وسائط تخزين', 'وسيط تخزين', 'olive'], ['cable', 'كابلات', 'كابل', 'slate'],
+    ['box', 'أصناف أخرى', 'صنف', 'slate']
+  ],
+  ISO: { toner: 'ink', ink: 'ink', netswitch: 'network', router: 'network', wifi: 'network', patchpanel: 'network', network: 'network', drive: 'harddisk', usb: 'harddisk', harddisk: 'harddisk', camera: 'cctv', cctv: 'cctv', monitor: 'display', display: 'display', computer: 'computer', laptop: 'laptop', printer: 'printer', scanner: 'scanner', ups: 'ups', battery: 'ups', powerstrip: 'ups', phone: 'phone', server: 'server', projector: 'projector', tablet: 'tablet', keyboard: 'keyboard', mouse: 'mouse', headset: 'headset', webcam: 'webcam', mic: 'speaker', speaker: 'speaker', fingerprint: 'fingerprint', cable: 'cable' },
+  kindOf(it) {
+    if (!it || !it.id) return 'box';
+    const txt = `${it.name || ''} ${it.model || ''}`.trim();
+    let chain = []; try { chain = IC.chain(it.categoryId).map((c) => c.id); } catch (_) { chain = []; }
+    if (chain.includes('ic_ink') || /^(حبر|احبار|أحبار|خرطوش)|toner|cartridge/i.test(txt)) return 'ink';
+    let k = ''; try { k = CTX2.ISO[cmIllu(it)] || ''; } catch (_) { k = ''; }
+    if (k) return k;
+    if (/محمول|laptop|notebook|thinkpad|elitebook|latitude|probook/i.test(txt)) return 'laptop';
+    if (/حاسب|كمبيوتر|desktop|optiplex|prodesk|elitedesk|thinkcentre|vostro|\bm\d{2,3}[a-z]?\b|\bmini\b|tower/i.test(txt)) return 'computer';
+    if (/شاش|monitor|display|"\s*\d{2}\b|\b\d{2}\s*"|بوصه|بوصة/i.test(txt)) return 'display';
+    if (/طابع|printer|laserjet|deskjet|officejet|imagerunner/i.test(txt)) return 'printer';
+    if (/ماسح|scanner|scanjet/i.test(txt)) return 'scanner';
+    if (/سويتش|راوتر|switch|router|access point|شبك/i.test(txt)) return 'network';
+    if (/خادم|سيرفر|server/i.test(txt)) return 'server';
+    if (/هاتف|تلفون|phone/i.test(txt)) return 'phone';
+    if (/بروجكتر|جهاز عرض|projector/i.test(txt)) return 'projector';
+    if (/كاميرا|camera|cctv/i.test(txt)) return 'cctv';
+    if (/\bups\b|بطاري/i.test(txt)) return 'ups';
+    if (/بصمه|بصمة|fingerprint/i.test(txt)) return 'fingerprint';
+    return 'box';
+  },
+  kind(k) { const r = CTX2.KINDS.find((x) => x[0] === k) || CTX2.KINDS[CTX2.KINDS.length - 1]; return { k: r[0], many: r[1], one: r[2], tone: r[3] }; },
+  IMG: { computer: 'tower' },
+  img: (k, cls = '') => { const n = CTX2.IMG[k] || k; return raw(Img3D.get(Img3D.names.includes(n) ? n : 'box', cls)); },
+  /* اسم الموديل وحده: بلا الماركة المكررة، والمقاس «"27» يُكتب «27"» */
+  name(it) {
+    if (!it || !it.id) return (it && it.name) || 'صنف محذوف';
+    return String(DNM.model(it) || '').replace(/^["“”″]\s*(\d{2}(?:\.\d)?)\s*$/, '$1"').replace(/^(\d{2}(?:\.\d)?)\s*(?:بوصه|بوصة|inch|in)$/i, '$1"').trim() || it.name;
+  },
+  brand: (it) => (it && it.id ? String(DNM.brand(it) || '').trim() : ''),
+  dir: (s) => (/[؀-ۿ]/.test(String(s)) ? 'auto' : 'ltr'),
+  word: (n) => { const r = n % 100; return n === 2 ? 'جهازان' : r >= 3 && r <= 10 ? 'أجهزة' : 'جهاز'; },
+  /* المظهر: المحفوظ إن اختير، وإلا أيقونة من الاسم ولون من لوحة متباينة.
+     «مبنى/نحاسي» للإدارة و«افتراضي النوع» للفرع تُعدّ غير مختارة. اللون التلقائي لا يكرر لوناً اختير لإدارة أخرى أو لأخ في المستوى نفسه، ولا لون الأب */
+  exTone(rec, defIcon, defTone) { const plain = !rec.icon || rec.icon === defIcon; return rec.tone && ORG_TONES.includes(rec.tone) && !(plain && rec.tone === defTone) ? rec.tone : ''; },
+  lookers(T) {
+    if (T._lk) return T._lk;
+    const pidOf = (u) => (u.parentId && T.byId.has(u.parentId) && T.byId.get(u.parentId).departmentId === u.departmentId ? u.parentId : '');
+    const pick = (list, ex, avoid, off) => { const used = new Set([...list.map(ex).filter(Boolean), ...avoid]); let pool = ORG_VARY.filter((t) => !used.has(t)); if (!pool.length) pool = ORG_VARY; const m = new Map(); let k = off; list.forEach((x) => { if (!ex(x)) m.set(x.id, pool[k++ % pool.length]); }); return m; };
+    const dEx = (d) => CTX2.exTone(d, 'building', 'brass'), uT = (u) => UNIT_TYPES[u.type] || UNIT_TYPES.section || {}, uEx = (u) => CTX2.exTone(u, uT(u).icon, uT(u).tone);
+    const dm = pick(T.deps, dEx, [], 0), depIdx = new Map(T.deps.map((d, i) => [d.id, i])), groups = new Map(), memo = new Map();
+    const dep = (d) => { if (!d) return { icon: 'o3d:building', tone: 'slate' }; const plain = !d.icon || d.icon === 'building'; return { icon: plain ? orgSmartIcon(d.name, 'dept') : d.icon, tone: dEx(d) || dm.get(d.id) || 'sky' }; };
+    const unit = (u) => {
+      if (memo.has(u.id)) return memo.get(u.id);
+      const pid = pidOf(u), key = `${u.departmentId}|${pid}`;
+      let m = groups.get(key);
+      if (!m) { const par = pid ? unit(T.byId.get(pid)).tone : dep(Data.c.departments.get(u.departmentId)).tone; m = pick(T.kids(u.departmentId, pid), uEx, [par], ((depIdx.get(u.departmentId) || 0) * 3) % 7); groups.set(key, m); }
+      const plain = !u.icon || u.icon === uT(u).icon, lk = { icon: plain ? orgSmartIcon(u.name, u.type) : u.icon, tone: uEx(u) || m.get(u.id) || 'sky' };
+      memo.set(u.id, lk); return lk;
+    };
+    return (T._lk = { dep, unit, pidOf });
+  },
+  kidsLabel(list) {
+    const by = {}; list.forEach((u) => { const t = CTX2.FORMS[u.type] ? u.type : 'section'; by[t] = (by[t] || 0) + 1; });
+    return ['section', 'branch', 'unit', 'office'].filter((t) => by[t]).map((t) => arCount(by[t], CTX2.FORMS[t])).join(' · ');
+  },
+  depth: (at) => { const [k, id] = String(at || '').split(':'); if (!k) return 0; if (k === 'd') return 1; const T = CTX2._T; return T && T.byId.get(id) ? 1 + T.path(id).length : 2; },
+  /* إظهار مؤشرات الصفحة العامة في المستوى الأعلى فقط */
+  top(ctx) {
+    const inner = !!ctx.query.at, kp = ctx.view.querySelector('.kpis'), ch = kp && kp.nextElementSibling && kp.nextElementSibling.classList.contains('g-2') ? kp.nextElementSibling : null;
+    if (kp) kp.classList.toggle('ct3-hide', inner); if (ch) ch.classList.toggle('ct3-hide', inner);
+  },
+  async go(ctx, q) {
+    const sec = ctx.view.querySelector('section.ct3'); if (!sec) return false;
+    const seq = ++CTX2.seq, prev = String(ctx.query.at || ''), at = String((q && q.at) || '');
+    if (at) ctx.query.at = at; else delete ctx.query.at;
+    const T = await Data.custodyTree(); if (!ctx.alive() || seq !== CTX2.seq) return true;
+    const h = String(await Pages.custodyExplorer(ctx, T)); if (!ctx.alive() || seq !== CTX2.seq) return true;
+    const box = document.createElement('div'); box.innerHTML = h; const nu = box.firstElementChild; if (!nu) return false;
+    if (prev !== at) nu.classList.add(CTX2.depth(at) >= CTX2.depth(prev) ? 'ct3-fwd' : 'ct3-back');
+    const cur = ctx.view.querySelector('section.ct3'); if (!cur) return false;
+    cur.replaceWith(nu); CTX2.top(ctx); UI.hydrate(nu);
+    const y = nu.getBoundingClientRect().top + scrollY - 74;
+    if (at ? Math.abs(scrollY - y) > 24 : scrollY > y) window.scrollTo({ top: Math.max(0, y), behavior: UI.reduced() ? 'auto' : 'smooth' });
+    return true;
+  }
+};
+
+Pages.custodyExplorer = async (ctx, T) => {
+  CTX2._T = T;
+  const canAdd = await Custody.allowed(), delLock = await InvLock.locked(), canLook = canOrg();
+  const at = String(ctx.query.at || ''), [kind, nid] = at.includes(':') ? at.split(':') : ['', ''];
+  const unit = kind === 'u' ? T.byId.get(nid) || null : null, depId = kind === 'd' ? nid : unit ? unit.departmentId : '';
+  const dep = depId ? Data.c.departments.get(depId) : null;
+  const href = (a) => `#/inventory/departments${a ? `?at=${a}` : ''}`;
+  const LK = CTX2.lookers(T), pidOf = LK.pidOf, dLook = LK.dep, uLook = LK.unit;
+  const vm = UI.vmode('/inventory/departments', 'grid');
+  const seg = html`<div class="seg sm ct3-vm" role="radiogroup" aria-label="طريقة العرض">${[['grid', 'شبكة', 'grid'], ['list', 'قائمة', 'menu']].map(([k, l, ic]) => html`<label title="عرض ${l}"><input type="radio" name="ct3vm" data-vkey="/inventory/departments" value="${k}"${vm === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>`;
+  /* بطاقة إدارة أو فرع: تميل مع المؤشر، وأيقونتها مجسمة بلونها */
+  let ci = 0;
+  const card = (a, name, sub, n, kids, lk, models) => html`<a class="ct3-card tilt tone-${lk.tone}${n ? '' : ' zero'}" href="${href(a)}" style="--i:${ci++}">
+    <span class="ct3-ic">${UI.icon(lk.icon)}</span>
+    <span class="ct3-tx"><b>${name}</b><small>${sub}</small></span>
+    <span class="ct3-n">${n ? html`<b>${fmtNum(n)}</b><small>${CTX2.word(n)}</small>` : html`<small class="ct3-none">لا أجهزة</small>`}</span>
+    <span class="ct3-meta">${kids.length ? html`<span>${UI.icon('layers')} ${CTX2.kidsLabel(kids)}</span>` : html`<span class="faint">بلا فروع</span>`}${n ? html`<span>${UI.icon('box')} ${arCount(models, CTX2.FORMS.model)}</span>` : ''}</span>
+    <span class="ct3-go" aria-hidden="true">${UI.icon('chevron-left')}</span></a>`;
+  /* شريط المسار: كل مستوى زر، وسهمه يفتح بقية الإخوة في المستوى نفسه للانتقال المباشر */
+  const crumb = (a, name, icon, tone, sibs, cur, what) => html`<span class="ct3-pc tone-${tone}${cur ? ' cur' : ''}"><a href="${href(a)}"${cur ? raw(' aria-current="page"') : ''}>${UI.icon(icon)}<span>${name}</span></a>${sibs && sibs.length > 1 ? html`<button type="button" class="ct3-pcb" data-ctsib aria-haspopup="true" aria-expanded="false" title="الانتقال إلى ${what} أخرى" aria-label="الانتقال إلى ${what} أخرى">${UI.icon('chevron-down')}</button><div class="ct3-pop" hidden>${sibs.map((s) => html`<a href="${href(s.a)}" class="tone-${s.tone}${s.a === a ? ' on' : ''}">${UI.icon(s.icon)}<span>${s.name}</span></a>`)}</div>` : ''}</span>`;
+  const sep = html`<i class="ct3-sep" aria-hidden="true">${UI.icon('chevron-left')}</i>`;
+  let path = html`<span class="ct3-pc tone-slate${at ? '' : ' cur'}"><a href="${href('')}">${UI.icon('grid')}<span>كل الإدارات</span></a></span>`;
+  if (dep) {
+    const lk = dLook(dep);
+    path = html`${path}${sep}${crumb(`d:${dep.id}`, dep.name, lk.icon, lk.tone, T.deps.map((d) => ({ a: `d:${d.id}`, name: d.name, ...dLook(d) })), !unit, 'إدارة')}`;
+    if (unit) T.path(unit.id).forEach((u) => { const l2 = uLook(u), sibs = T.kids(depId, pidOf(u)).map((x) => ({ a: `u:${x.id}`, name: x.name, ...uLook(x) })); path = html`${path}${sep}${crumb(`u:${u.id}`, u.name, l2.icon, l2.tone, sibs, u.id === unit.id, ORG_TYPE_LABEL[u.type] || 'قسم')}`; });
+  }
+  const lookAt = !at ? 'deps' : unit ? `k:u:${unit.id}` : `k:d:${depId}`;
+  const tools = html`<div class="ct3-tools"><div class="ct3-find"><span class="ct3-fic">${UI.icon('search')}</span><input class="input" type="search" data-ctq placeholder="انتقل إلى إدارة أو قسم أو مكتب..." autocomplete="off" aria-label="انتقل إلى إدارة أو قسم أو مكتب"><div class="ct3-res" hidden role="listbox"></div></div>${canLook ? html`<button type="button" class="btn btn-sm btn-soft" data-ctlook="${lookAt}" title="${at ? 'ألوان وأيقونات الفروع التابعة' : 'ألوان وأيقونات الإدارات'}">${UI.icon('palette')} الألوان والأيقونات</button>` : ''}${seg}</div>`;
+  let body = '', side = '';
+  if (!at) {
+    const withC = T.deps.filter((d) => T.depQty.get(d.id)).length;
+    body = html`<div class="ct3-cards">${T.deps.map((d) => card(`d:${d.id}`, d.name, d.code || 'إدارة', T.depQty.get(d.id) || 0, T.kids(d.id, ''), dLook(d), (T.depItems.get(d.id) || new Map()).size))}</div><p class="faint small mt">${fmtNum(T.deps.length)} إدارة — ${fmtNum(withC)} لديها عهدة و${fmtNum(T.deps.length - withC)} بلا أجهزة بعد.</p>`;
+  } else if (dep && (!unit || unit.departmentId === dep.id) && (kind !== 'u' || unit)) {
+    const node = unit || dep, lk = unit ? uLook(unit) : dLook(dep), kids = T.kids(depId, unit ? unit.id : '');
+    let rows;
+    if (!unit) rows = [...(T.depItems.get(depId) || new Map()).entries()].map(([id, q]) => { let inU = 0; kids.forEach((u) => { inU += T.itemsOf(u.id).get(id) || 0; }); return { id, q, here: Math.max(0, q - inU) }; });
+    else { const direct = T.uItems.get(unit.id) || new Map(); rows = [...T.itemsOf(unit.id).entries()].map(([id, q]) => ({ id, q, here: direct.get(id) || 0 })); }
+    rows = rows.filter((r) => r.q > 0);
+    const items = new Map((await Promise.all(rows.map((r) => DB.get('items', r.id)))).filter(Boolean).map((i) => [i.id, i]));
+    const KO = CTX2.KINDS.map((k) => k[0]);
+    rows.forEach((r) => { r.it = items.get(r.id) || null; r.k = CTX2.kind(CTX2.kindOf(r.it)); r.m = CTX2.name(r.it); r.b = CTX2.brand(r.it); });
+    rows.sort((a, b) => KO.indexOf(a.k.k) - KO.indexOf(b.k.k) || b.q - a.q || String(a.m).localeCompare(String(b.m), 'ar'));
+    const total = rows.reduce((s, r) => s + r.q, 0), undist = kids.length ? rows.reduce((s, r) => s + r.here, 0) : 0;
+    const lvl = unit ? `u:${unit.id}` : `d:${depId}`;
+    /* الإخوة: السابق والتالي في المستوى نفسه */
+    const sibs = unit ? T.kids(depId, pidOf(unit)) : T.deps, si = sibs.findIndex((x) => x.id === node.id), pv = si > 0 ? sibs[si - 1] : null, nx = si >= 0 && si < sibs.length - 1 ? sibs[si + 1] : null;
+    const sibA = (x) => (unit ? `u:${x.id}` : `d:${x.id}`), tl = unit ? ORG_TYPE_LABEL[unit.type] || 'القسم' : 'إدارة';
+    const parent = unit ? (pidOf(unit) ? T.byId.get(pidOf(unit)).name : dep.name) : '';
+    const hero = html`<div class="ct3-hero tone-${lk.tone}">
+      <span class="ct3-hic">${UI.icon(lk.icon)}</span>
+      <div class="ct3-htx"><small>${unit ? html`${tl} في ${parent}` : dep.code || 'إدارة'}</small><h2>${node.name}</h2>
+        <div class="ct3-hchips"><span>${UI.icon('box')} <b>${fmtNum(total)}</b> ${CTX2.word(total)}</span>${rows.length ? html`<span>${UI.icon('layers')} ${arCount(rows.length, CTX2.FORMS.model)}</span>` : ''}${kids.length ? html`<span>${UI.icon('network')} ${CTX2.kidsLabel(kids)}</span>` : ''}${undist ? html`<span class="warn" title="أجهزة لدى ${unit ? tl : 'الإدارة'} مباشرة ولم تُوزّع على ${unit ? 'فروعه' : 'أقسامها'}">${UI.icon('alert')} غير موزّع <b>${fmtNum(undist)}</b></span>` : ''}</div></div>
+      <div class="ct3-hact">
+        ${pv || nx ? html`<div class="ct3-sibs">${pv ? html`<a class="btn btn-sm btn-ghost" href="${href(sibA(pv))}" title="السابق: ${pv.name}">${UI.icon('chevron-right')}<span>${pv.name}</span></a>` : ''}${nx ? html`<a class="btn btn-sm btn-ghost" href="${href(sibA(nx))}" title="التالي: ${nx.name}"><span>${nx.name}</span>${UI.icon('chevron-left')}</a>` : ''}</div>` : ''}
+        <div class="ct3-hbtns">${canAdd ? html`<button type="button" class="btn btn-sm btn-primary" data-ctadd="${depId}|${unit ? unit.id : ''}">${UI.icon('plus')} إضافة وتعديل الأجهزة هنا</button>` : ''}${canLook ? html`<button type="button" class="btn btn-sm btn-soft" data-ctlook="${unit ? `u:${unit.id}` : `d:${depId}`}" title="لون ${tl} وأيقونته">${UI.icon('palette')}</button>` : ''}${unit ? '' : html`<a class="btn btn-sm btn-ghost" href="#/inventory/departments/${depId}" title="صفحة العهدة التفصيلية">${UI.icon('external')}</a>`}</div>
+      </div></div>`;
+    const kidsSec = kids.length ? html`<div class="ct3-sec"><h3 class="ct-h">${UI.icon('layers')} ${unit ? 'الفروع التابعة' : 'الأقسام التابعة'} <span class="faint small">${CTX2.kidsLabel(kids)}</span></h3><div class="ct3-cards">${kids.map((u) => card(`u:${u.id}`, u.name, ORG_TYPE_LABEL[u.type] || 'قسم', T.total(u.id), T.kids(depId, u.id), uLook(u), T.itemsOf(u.id).size))}</div></div>` : unit ? '' : html`<p class="faint small">لا توجد أقسام لهذه الإدارة في الهيكل التنظيمي.${canOrg() ? html` <a href="#/settings?s=org">إضافة أقسام</a>` : ''}</p>`;
+    /* الأجهزة: صورة مجسمة حسب النوع، واسم الموديل وتحته الماركة. التعديل والحذف لما هو في هذا المستوى مباشرة */
+    const kindsUsed = []; rows.forEach((r) => { const x = kindsUsed.find((k) => k.k === r.k.k); if (x) x.n += r.q; else kindsUsed.push({ ...r.k, n: r.q }); });
+    const dev = (r) => { const it = r.it || { name: 'صنف محذوف' }; return html`<div class="ct3-dev tone-${r.k.tone}" data-device="${r.id}" data-dep="${depId}"${unit ? raw(` data-unit="${unit.id}"`) : ''} data-ctk="${r.k.k}" data-cts="${normalizeAr(`${r.m} ${r.b} ${it.name || ''} ${r.k.one}`).toLowerCase()}" role="button" tabindex="0" title="${it.name || ''}">
+      <span class="ct3-dimg">${CTX2.img(r.k.k)}</span>
+      <span class="ct3-dtx"><b><bdi dir="${CTX2.dir(r.m)}">${r.m}</bdi></b>${r.b ? html`<small><bdi dir="auto">${r.b}</bdi></small>` : html`<small class="faint">بلا ماركة</small>`}</span>
+      <span class="ct3-dk">${r.k.one}</span>
+      <span class="ct3-dn"><b>${fmtNum(r.q)}</b></span>
+      <span class="ct3-dact"><button type="button" class="btn btn-sm btn-ghost" data-ctinfo title="التفاصيل والمواصفات وأين يوجد" aria-label="التفاصيل">${UI.icon('eye')}</button>${CACT.can() ? CACT.bar({ itemId: r.id, dep: depId, at: unit ? `u:${unit.id}` : '' }, true) : ''}${XM.on() && XM.canManage() ? html`<button type="button" class="btn btn-sm btn-ghost" data-ctxm="${r.id}" data-lvl="${lvl}" title="إرسال إلى ${XM.name()}">${UI.icon('external')}</button>` : ''}${canAdd && r.here > 0 ? html`<button type="button" class="btn btn-sm btn-ghost" data-ctfix="${r.id}" data-lvl="${lvl}" title="تعديل الكمية هنا">${UI.icon('edit')}</button>${delLock ? '' : html`<button type="button" class="btn btn-sm btn-ghost danger" data-ctdel="${r.id}" data-lvl="${lvl}" title="حذف من العهدة هنا">${UI.icon('trash')}</button>`}` : ''}</span></div>`; };
+    const devSec = html`<div class="ct3-sec ct3-devsec" data-ctdevs>
+      <div class="ct3-dhead"><h3 class="ct-h">${UI.icon('box')} أجهزة ${node.name}</h3>${rows.length > 5 ? html`<input class="input ct3-dq" type="search" data-ctdq placeholder="ابحث بالموديل أو الماركة" autocomplete="off" aria-label="ابحث في الأجهزة">` : ''}</div>
+      ${kindsUsed.length > 1 ? html`<div class="ct3-kinds" role="toolbar" aria-label="تصفية حسب النوع"><button type="button" class="ct3-kc tone-slate on" data-ctkf="" aria-pressed="true">${UI.icon('grid')}<span>الكل</span><b>${fmtNum(total)}</b></button>${kindsUsed.map((k) => html`<button type="button" class="ct3-kc tone-${k.tone}" data-ctkf="${k.k}" aria-pressed="false">${CTX2.img(k.k)}<span>${k.many}</span><b>${fmtNum(k.n)}</b></button>`)}</div>` : ''}
+      ${rows.length ? html`<div class="ct3-dhd" aria-hidden="true"><span></span><span>الموديل والماركة</span><span>النوع</span><span>العدد</span><span></span></div><div class="ct3-devs">${rows.map(dev)}</div><p class="ct3-dnone faint" hidden>${UI.icon('search')} لا أجهزة مطابقة</p>` : html`<div class="ct3-empty">${UI.empty({ illu: 'box', title: 'لا توجد أجهزة في هذا المستوى', text: canAdd ? 'أضف الأجهزة الموجودة فعلاً بزر «إضافة وتعديل الأجهزة هنا» أعلاه، أو تظهر عند صرفها أو توزيعها.' : 'تظهر الأجهزة هنا عند صرفها أو توزيعها على هذا المستوى.' })}</div>`}
+    </div>`;
+    body = html`${hero}${kidsSec}${devSec}`;
+    /* الشجرة الجانبية: هيكل هذه الإدارة وحدها، بلا أرقام */
+    const open = new Set(unit ? [...T.path(unit.id).map((u) => u.id)] : []);
+    const li = (u, lv) => { const k = T.kids(depId, u.id), l2 = uLook(u), on = unit && unit.id === u.id; return html`<li class="${open.has(u.id) ? 'open' : ''}"><div class="ct3-tn${on ? ' on' : ''}">${k.length && lv < ORG_MAX_DEPTH ? html`<button type="button" class="ct3-tg" data-cttg aria-label="فتح أو طي">${UI.icon('chevron-left')}</button>` : html`<i class="ct3-tsp"></i>`}<a href="${href(`u:${u.id}`)}" class="tone-${l2.tone}"${on ? raw(' aria-current="page"') : ''}>${UI.icon(l2.icon)}<span>${u.name}</span></a></div>${k.length && lv < ORG_MAX_DEPTH ? html`<ul>${k.map((x) => li(x, lv + 1))}</ul>` : ''}</li>`; };
+    const top = T.kids(depId, '');
+    if (top.length) side = html`<aside class="ct3-side"><nav class="ct3-tree" aria-label="هيكل ${dep.name}"><div class="ct3-tn ct3-troot${unit ? '' : ' on'}"><a href="${href(`d:${depId}`)}" class="tone-${dLook(dep).tone}">${UI.icon(dLook(dep).icon)}<span>${dep.name}</span></a></div><ul>${top.map((u) => li(u, 1))}</ul></nav></aside>`;
+  } else body = UI.empty({ illu: 'box', title: 'هذا المستوى غير موجود', text: 'ربما حُذف من الهيكل التنظيمي.', action: html`<a class="btn btn-primary" href="${href('')}">كل الإدارات</a>` });
+  return html`<section class="panel mt ct ct3"><div class="ct3-top"><nav class="ct3-path" aria-label="المسار">${path}</nav>${tools}</div><div class="ct3-grid${side ? '' : ' wide'}">${side}<div class="ct3-main">${body}</div></div><p class="ct3-foot faint small">${UI.icon('info')} Backspace للرجوع مستوى واحداً · السهم بجانب كل مستوى في المسار ينقلك إلى نظرائه مباشرة</p></section>`;
+};
+
+Pages.ctInject = async (ctx) => {
+  const T = await Data.custodyTree(); if (!ctx.alive()) return;
+  const h = String(await Pages.custodyExplorer(ctx, T)); if (!ctx.alive()) return;
+  const kp = ctx.view.querySelector('.kpis'); if (!kp) return;
+  /* تبقى المؤشرات والرسوم في الصفحة لكنها تظهر في المستوى الأعلى فقط، وتُستبدل بطاقات الإدارات القديمة بالمستعرض */
+  const ch = kp.nextElementSibling && kp.nextElementSibling.classList.contains('g-2') ? kp.nextElementSibling : null;
+  let n = (ch || kp).nextElementSibling; while (n) { const nx = n.nextElementSibling; n.remove(); n = nx; }
+  (ch || kp).insertAdjacentHTML('afterend', h);
+  CTX2.top(ctx);
+  CTX2.live = { ctx };
+  if (ctx._ct3) return; ctx._ct3 = 1;
+  const V = ctx.view;
+  UI.on(V, 'click', '.ct3 [data-device]', async (e, el) => { if (e.target.closest('a,button:not([data-ctinfo]),input')) return; e.preventDefault(); await Pages.deviceModal(el.dataset.device, el.dataset.dep ? { departmentId: el.dataset.dep, ...(el.dataset.unit ? { unitId: el.dataset.unit } : {}) } : {}); });
+  V.addEventListener('keydown', (e) => { const el = e.target.closest && e.target.closest('.ct3 .ct3-dev[data-device]'); if (el && e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } });
+  /* فتح الإخوة من شريط المسار */
+  UI.on(V, 'click', '.ct3 [data-ctsib]', (e, b) => { e.preventDefault(); const pop = b.nextElementSibling, was = !pop.hidden; V.querySelectorAll('.ct3-pop').forEach((p) => { p.hidden = true; }); V.querySelectorAll('[data-ctsib]').forEach((x) => x.setAttribute('aria-expanded', 'false')); if (!was) { pop.hidden = false; b.setAttribute('aria-expanded', 'true'); const on = pop.querySelector('a.on'); if (on) on.scrollIntoView({ block: 'nearest' }); } });
+  UI.on(V, 'click', '.ct3 [data-cttg]', (e, b) => { e.preventDefault(); b.closest('li').classList.toggle('open'); });
+  /* تصفية الأجهزة حسب النوع والبحث */
+  const filt = (sec) => { const k = (sec.querySelector('[data-ctkf].on') || {}).dataset, kk = k ? k.ctkf : '', q = sec.querySelector('[data-ctdq]'), ws = q ? normalizeAr(q.value.trim()).toLowerCase().split(/\s+/).filter(Boolean) : []; let n2 = 0; sec.querySelectorAll('.ct3-dev').forEach((d) => { const ok = (!kk || d.dataset.ctk === kk) && ws.every((w) => d.dataset.cts.includes(w)); d.hidden = !ok; if (ok) n2++; }); const none = sec.querySelector('.ct3-dnone'); if (none) none.hidden = n2 > 0; };
+  UI.on(V, 'click', '.ct3 [data-ctkf]', (e, b) => { const sec = b.closest('[data-ctdevs]'); sec.querySelectorAll('[data-ctkf]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); filt(sec); });
+  V.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('.ct3 [data-ctdq]')) filt(e.target.closest('[data-ctdevs]')); });
+  /* «انتقل إلى»: بحث في أسماء الإدارات والأقسام والمكاتب كلها */
+  const findIn = (inp) => {
+    const T2 = CTX2._T, res = inp.parentElement.querySelector('.ct3-res'), ws = normalizeAr(inp.value.trim()).split(/\s+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/^ال/, '') : w));
+    if (!T2 || !ws.length) { res.hidden = true; res.innerHTML = ''; return; }
+    const LK = CTX2.lookers(T2), out = [];
+    T2.deps.forEach((d) => out.push({ a: `d:${d.id}`, name: d.name, path: 'إدارة', ...LK.dep(d) }));
+    T2.units.forEach((u) => { const d = Data.c.departments.get(u.departmentId); if (!d) return; const pp = T2.path(u.id).slice(0, -1).map((x) => x.name); out.push({ a: `u:${u.id}`, name: u.name, path: [d.name, ...pp].join(' › '), ...LK.unit(u) }); });
+    const hit = out.filter((x) => { const s = normalizeAr(`${x.name} ${x.path}`); return ws.every((w) => s.includes(w)); }).slice(0, 12);
+    res.innerHTML = String(hit.length ? html`${hit.map((x, i) => html`<a href="#/inventory/departments?at=${x.a}" class="tone-${x.tone}${i ? '' : ' on'}" role="option">${UI.icon(x.icon)}<span><b>${x.name}</b><small>${x.path}</small></span></a>`)}` : html`<p class="faint small">لا نتائج</p>`);
+    res.hidden = false;
+  };
+  V.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('.ct3 [data-ctq]')) findIn(e.target); });
+  V.addEventListener('keydown', (e) => {
+    if (!e.target.matches || !e.target.matches('.ct3 [data-ctq]')) return;
+    const res = e.target.parentElement.querySelector('.ct3-res'), as = [...res.querySelectorAll('a')]; if (res.hidden || !as.length) return;
+    let i = as.findIndex((a) => a.classList.contains('on'));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + as.length) % as.length; as.forEach((a, j) => a.classList.toggle('on', j === i)); as[i].scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'Enter') { e.preventDefault(); location.hash = as[Math.max(0, i)].getAttribute('href').slice(1); }
+    else if (e.key === 'Escape') { res.hidden = true; }
+  });
+  /* الألوان والأيقونات: للإدارات كلها، أو لفروع المستوى الحالي، أو للمستوى نفسه */
+  UI.on(V, 'click', '.ct3 [data-ctlook]', async (e, b) => {
+    e.preventDefault(); const v = b.dataset.ctlook, T2 = CTX2._T; let ids = [], deps = [];
+    if (v === 'deps') deps = T2.deps.map((d) => d.id);
+    else if (v.startsWith('k:')) { const [, k2, id] = v.split(':'), dep2 = k2 === 'd' ? id : (T2.byId.get(id) || {}).departmentId; ids = T2.kids(dep2, k2 === 'd' ? '' : id).map((u) => u.id); if (!ids.length) { UI.toast('لا توجد فروع تابعة لهذا المستوى', 'warn'); return; } }
+    else { const [k2, id] = v.split(':'); if (k2 === 'd') deps = [id]; else ids = [id]; }
+    try { if (await Pages.orgLookMany(ids, deps)) await CTX2.go(ctx, { at: ctx.query.at || '' }); } catch (ex) { UI.error(ex); }
+  });
+  /* مزامنة زري الشبكة والقائمة في رأس الصفحة وفي المستعرض */
+  V.addEventListener('change', (e) => { const r = e.target.closest && e.target.closest('input[data-vkey="/inventory/departments"]'); if (!r) return; V.querySelectorAll('input[data-vkey="/inventory/departments"]').forEach((x) => { if (x.value === r.value) x.checked = true; }); });
+};
+/* إغلاق القوائم المنبثقة عند النقر خارجها أو Escape */
+document.addEventListener('click', (e) => {
+  if (!e.target.closest) return;
+  if (!e.target.closest('.ct3-pc')) document.querySelectorAll('.ct3-pop').forEach((p) => { if (!p.hidden) { p.hidden = true; const b = p.previousElementSibling; if (b) b.setAttribute('aria-expanded', 'false'); } });
+  if (!e.target.closest('.ct3-find')) document.querySelectorAll('.ct3-res').forEach((r) => { r.hidden = true; });
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.ct3-pop').forEach((p) => { p.hidden = true; }); });
+/* التنقل داخل عهدة الإدارات في مكانه: تغيّر المستوى يرسم المستعرض وحده دون إعادة الصفحة أو القفز لأعلاها.
+   الرابط والرجوع (Backspace وزر المتصفح) يعملان كما هما لأن العنوان يتغير فعلاً */
+{
+  const rs = Router.resolve;
+  Router.resolve = async function () {
+    const L = CTX2.live, hash = location.hash.slice(1) || '/', qi = hash.indexOf('?'), path = decodeURIComponent(qi < 0 ? hash : hash.slice(0, qi));
+    if (L && Auth.user && path === '/inventory/departments' && L.ctx.alive() && L.ctx.view.isConnected && L.ctx.view.querySelector('section.ct3')) {
+      const q = Object.fromEntries(new URLSearchParams(qi < 0 ? '' : hash.slice(qi + 1)));
+      const hs = history.state && history.state.sqi;
+      if (hs) this.idx = hs; else { this.idx = this._rep ? this.idx || 1 : (this.idx || 0) + 1; try { history.replaceState({ ...(history.state || {}), sqi: this.idx }, ''); } catch (_) { /* تجاهل */ } }
+      this._rep = false;
+      try { Shell.closeMenu(); Shell.closePops(); } catch (_) { /* تجاهل */ }
+      try { if (await CTX2.go(L.ctx, q)) return; } catch (e) { console.warn('ct3 nav', e); }
+    }
+    return rs.apply(this, arguments);
+  };
+}
 
 boot();
 })();
