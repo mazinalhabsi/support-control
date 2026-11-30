@@ -1133,6 +1133,81 @@ const Iso = (() => {
     tools() { return scene().box(1, 2.5, 0, 12, 7, 4.2, PAL.red, { t: 0.24 }).box(3.4, 4, 4.2, 7.2, 3.4, 0.5, PAL.graphite).box(6.2, 5.2, 4.7, 1.8, 0.7, 2.4, PAL.graphite).face('left', 1, 2.5, 0, 12, 7, 4.2, `<rect x="1" y="1.1" width="10" height="2" rx=".4" fill="rgba(255,255,255,.2)"/>`); },
     shelf() { const s = scene(); s.box(0, 0, 0, 1, 9, 15, PAL.steel).box(13, 0, 0, 1, 9, 15, PAL.steel); for (let l = 0; l < 3; l++) { const z = l * 5; s.box(0, 0, z, 14, 9, 0.7, PAL.silver, { t: 0.34 }); s.box(2, 2, z + 0.7, 4.2, 5, 3.2, PAL.card).box(7, 2.6, z + 0.7, 4, 4.4, 2.8, PAL.brass); } return s; },
     pallet() { const s = scene(); for (let i = 0; i < 3; i++) s.box(0, i * 3.6, 0, 14, 2.4, 0.9, PAL.card, { t: 0.24 }); return s.box(1.5, 1.5, 0.9, 5.6, 6, 5, PAL.card).box(7.6, 2.4, 0.9, 5, 5.4, 4, PAL.brass).box(3, 3, 5.9, 4.6, 4.6, 3.4, PAL.card); },
+    /* ── الجولة 82: رسوم تطابق عناوين صفحاتها، وصندوق الحاسب وحده ── */
+    tower() {
+      return scene().box(3, 1.5, 0, 6.5, 11, 0.6, PAL.steel, { t: 0.3 })
+        .box(3.5, 2, 0.6, 5.5, 10, 13.5, PAL.graphite, { t: 0.22 })
+        .face('left', 3.5, 2, 0.6, 5.5, 10, 13.5, `<rect x=".8" y="1" width="3.9" height="1.3" rx=".25" fill="${PAL.ink}"/><rect x="1.1" y="1.45" width="2" height=".4" rx=".2" fill="#62738b"/><rect x=".8" y="2.8" width="3.9" height="1.3" rx=".25" fill="${PAL.ink}"/><rect x="1.1" y="3.25" width="2" height=".4" rx=".2" fill="#62738b"/>${[0, 1, 2, 3, 4].map((i) => `<rect x="1" y="${6.6 + i * 0.85}" width="3.5" height=".35" rx=".17" fill="rgba(255,255,255,.12)"/>`).join('')}<circle cx="2.75" cy="11.6" r=".75" fill="${PAL.teal}"/><circle cx="2.75" cy="11.6" r=".35" fill="#c9fff7"/>`)
+        .face('right', 3.5, 2, 0.6, 5.5, 10, 13.5, `<rect x="1" y="1" width="8" height="11.5" rx=".5" fill="rgba(255,255,255,.05)"/>`);
+    },
+    clipboard() {
+      const s = scene().box(2, 1.5, 0, 10, 12.5, 0.8, PAL.card, { t: 0.2 }).box(2.6, 2.2, 0.8, 8.8, 11.2, 0.3, PAL.white, { t: 0.3 });
+      s.face('top', 2.6, 2.2, 0.8, 8.8, 11.2, 0.3, [0, 1, 2, 3].map((r) => `<circle cx="1.6" cy="${3 + r * 2}" r=".55" fill="${r < 2 ? PAL.teal : 'none'}" stroke="${r < 2 ? PAL.teal : PAL.steel}" stroke-width=".22"/>${r < 2 ? `<path d="M1.3 ${3 + r * 2} l.25 .25 l.45 -.5" fill="none" stroke="#fff" stroke-width=".2"/>` : ''}<rect x="2.8" y="${2.75 + r * 2}" width="${[4.6, 3.6, 4.2, 3][r]}" height=".5" rx=".25" fill="${PAL.steel}"/>`).join(''));
+      return s.box(4.6, 1.3, 1.1, 4.8, 2, 0.9, PAL.steel, { t: 0.32 }).box(6, 1, 1.4, 2, 1, 1, PAL.graphite, { t: 0.3 });
+    },
+    building() {
+      const s = scene().box(0.5, 0.5, 0, 13, 13, 0.6, PAL.silver, { t: 0.32 }).box(3, 3, 0.6, 8, 8, 13, PAL.navy, { t: 0.24 });
+      const win = (w) => [0, 1, 2, 3].map((r) => [0, 1, 2].map((c) => `<rect x="${1 + c * 2.25}" y="${1.1 + r * 2.4}" width="1.4" height="1.5" rx=".15" fill="${(r + c) % 3 ? PAL.cyan : PAL.brass}" opacity="${(r + c) % 3 ? 0.75 : 0.95}"/>`).join('')).join('') + (w ? `<rect x="3" y="10.6" width="2" height="2.4" rx=".2" fill="${PAL.ink}"/>` : '');
+      s.face('left', 3, 3, 0.6, 8, 8, 13, win(true)).face('right', 3, 3, 0.6, 8, 8, 13, win(false));
+      return s.box(4.2, 4.2, 13.6, 5.6, 5.6, 1, PAL.steel, { t: 0.3 }).box(6.6, 6.6, 14.6, 0.4, 0.4, 3, PAL.graphite).box(7, 6.6, 16.6, 2.2, 0.2, 1.2, PAL.teal);
+    },
+    chart() {
+      const s = scene().box(0, 0, 0, 14, 10, 0.8, PAL.white, { t: 0.3 });
+      s.face('top', 0, 0, 0, 14, 10, 0.8, `<path d="M1 8.6 H13" stroke="${PAL.silver}" stroke-width=".25"/><path d="M1 6.6 H13 M1 4.6 H13" stroke="${PAL.paper}" stroke-width=".2"/>`);
+      [[1.4, 3.5, PAL.teal], [4.6, 6.5, PAL.sky], [7.8, 4.5, PAL.brass], [11, 8.5, PAL.teal]].forEach(([x, h, c]) => s.box(x, 3.8, 0.8, 2.2, 2.2, h, c, { t: 0.28 }));
+      return s;
+    },
+    handover() {
+      const s = scene();
+      s.box(6, -5, 0, 9, 6.5, 0.6, PAL.silver).face('top', 6, -5, 0, 9, 6.5, 0.6, keys(8, 2, 9, 3.4).replace(/y="([\d.]+)"/g, (_, v) => `y="${(Number(v) + 2.6).toFixed(2)}"`))
+        .box(6, -5.4, 0.6, 9, 0.5, 6.4, PAL.ink).face('left', 6, -5.4, 0.6, 9, 0.5, 6.4, screen(9, 6.4));
+      s.box(0, 2, 0, 9.5, 12, 0.5, PAL.white, { t: 0.3 }).face('top', 0, 2, 0, 9.5, 12, 0.5, `<rect x="1" y="1" width="5" height=".7" rx=".3" fill="${PAL.navy}"/>${[2.6, 3.8, 5, 6.2].map((y, i) => `<rect x="1" y="${y}" width="${[7, 5.5, 6.4, 4.6][i]}" height=".38" rx=".19" fill="${PAL.silver}"/>`).join('')}<path d="M1.2 10 q1 -1.6 2 -.2 t2 -.4 t1.8 .3" fill="none" stroke="${PAL.sky}" stroke-width=".35" stroke-linecap="round"/><path d="M1 10.8 H8.4" stroke="${PAL.steel}" stroke-width=".18"/>`);
+      return s.box(10.5, 7, 0, 4.6, 4.6, 0.7, PAL.brass, { t: 0.26 }).face('top', 10.5, 7, 0, 4.6, 4.6, 0.7, `<circle cx="2.3" cy="2.3" r="1.6" fill="#fff8e6"/><path d="M2.3 1.3 V2.3 L3 2.9" fill="none" stroke="${PAL.ink}" stroke-width=".28" stroke-linecap="round"/>`);
+    },
+    moves() {
+      const s = scene().box(0, 0, 0, 14, 10, 0.8, PAL.silver, { t: 0.32 });
+      s.face('top', 0, 0, 0, 14, 10, 0.8, `<path d="M6.8 2.2 H12.2" stroke="${PAL.teal}" stroke-width=".6" stroke-linecap="round"/><path d="M11.2 1.2 L12.6 2.2 L11.2 3.2" fill="none" stroke="${PAL.teal}" stroke-width=".6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.4 8.3 H1.8" stroke="${PAL.amber}" stroke-width=".6" stroke-linecap="round"/><path d="M2.8 7.3 L1.4 8.3 L2.8 9.3" fill="none" stroke="${PAL.amber}" stroke-width=".6" stroke-linecap="round" stroke-linejoin="round"/>`);
+      s.box(1, 0.6, 0.8, 4.4, 4.4, 4.2, PAL.card, { t: 0.22 }).face('top', 1, 0.6, 0.8, 4.4, 4.4, 4.2, `<rect x="1.9" y="0" width=".6" height="4.4" fill="rgba(255,255,255,.35)"/>`);
+      return s.box(8.8, 5.2, 0.8, 4.2, 4.2, 3.8, PAL.brass, { t: 0.22 }).face('top', 8.8, 5.2, 0.8, 4.2, 4.2, 3.8, `<rect x="2" y="0" width=".6" height="4.6" fill="rgba(255,255,255,.35)"/>`);
+    },
+    orgtree() {
+      const s = scene().box(0, 0, 0, 15, 15, 0.6, PAL.silver, { t: 0.32 });
+      const c = (x, y) => [x + 1.5, y + 1.5];
+      const R = [1, 1], M = [[7, 1.5], [1.5, 7]], L = [[12, 3], [7.5, 7.5], [3, 12]];
+      const ln = (a, b) => `<path d="M${c(...a)[0]} ${c(...a)[1]} L${c(...b)[0]} ${c(...b)[1]}" stroke="${PAL.steel}" stroke-width=".35" stroke-dasharray=".8 .5"/>`;
+      s.face('top', 0, 0, 0, 15, 15, 0.6, `${ln(R, M[0])}${ln(R, M[1])}${ln(M[0], L[0])}${ln(M[0], L[1])}${ln(M[1], L[1])}${ln(M[1], L[2])}`);
+      s.box(R[0], R[1], 0.6, 3, 3, 6, PAL.navy, { t: 0.26 }).face('left', R[0], R[1], 0.6, 3, 3, 6, `<rect x=".7" y=".8" width="1.6" height="1" rx=".2" fill="${PAL.brass}"/><rect x=".7" y="2.4" width="1.6" height="1" rx=".2" fill="${PAL.cyan}" opacity=".7"/>`);
+      M.forEach(([x, y]) => s.box(x, y, 0.6, 3, 3, 3.8, PAL.teal, { t: 0.26 }));
+      L.forEach(([x, y], i) => s.box(x, y, 0.6, 3, 3, 0.5, PAL.steel).box(x + 0.3, y + 1.6, 1.1, 2.4, 0.4, 2, PAL.ink).face('left', x + 0.3, y + 1.6, 1.1, 2.4, 0.4, 2, `<rect x=".25" y=".25" width="1.9" height="1.4" rx=".2" fill="${[PAL.cyan, PAL.brass, PAL.sky][i]}" opacity=".85"/>`));
+      return s;
+    },
+    controls() {
+      const s = scene().box(1, 1, 0, 12, 11, 1.6, PAL.graphite, { t: 0.22 });
+      s.face('top', 1, 1, 0, 12, 11, 1.6, `${[0, 1, 2].map((i) => `<rect x="1.4" y="${1.6 + i * 2.6}" width="6.2" height=".5" rx=".25" fill="${PAL.ink}"/><circle cx="${[5.6, 2.8, 4.4][i]}" cy="${1.85 + i * 2.6}" r=".85" fill="${[PAL.teal, PAL.brass, PAL.sky][i]}"/>`).join('')}<rect x="8.6" y="1.2" width="2" height="1.1" rx=".55" fill="${PAL.teal}"/><circle cx="10.05" cy="1.75" r=".42" fill="#fff"/><rect x="8.6" y="3.4" width="2" height="1.1" rx=".55" fill="#62738b"/><circle cx="9.15" cy="3.95" r=".42" fill="#fff"/><circle cx="9.6" cy="7.6" r="1.4" fill="${PAL.ink}"/><path d="M9.6 7.6 L10.4 6.8" stroke="${PAL.amber}" stroke-width=".35" stroke-linecap="round"/>`);
+      return s.box(1, 1, 1.6, 12, 0.6, 1.2, PAL.steel, { t: 0.3 });
+    },
+    sticky() {
+      const s = scene();
+      [[1, 3.5, PAL.sky], [2.6, 2, PAL.teal], [4.2, 0.6, PAL.yellow]].forEach(([x, y, col], i) => s.box(x, y, i * 0.45, 9, 9, 0.45, col, { t: 0.22 }));
+      s.face('top', 4.2, 0.6, 0.9, 9, 9, 0.45, `${[2, 3.4, 4.8].map((y, i) => `<rect x="1.2" y="${y}" width="${[6, 4.6, 5.4][i]}" height=".45" rx=".22" fill="rgba(22,38,59,.35)"/>`).join('')}`);
+      return s.box(10.2, 6.6, 1.35, 2.6, 1.6, 2, PAL.brass, { t: 0.24 }).box(10.8, 7, 3.35, 1.4, 0.8, 1.2, PAL.graphite, { t: 0.2 });
+    },
+    search() {
+      const s = scene().box(1, 1.5, 0, 12, 11, 5.5, PAL.card, { t: 0.22 }).face('left', 1, 1.5, 0, 12, 11, 5.5, `<rect x="5.2" y="0" width="1.6" height="5.5" fill="rgba(255,255,255,.18)"/>`);
+      return s.face('top', 1, 1.5, 0, 12, 11, 5.5, `<rect x="5.2" y="0" width="1.6" height="11" fill="rgba(255,255,255,.28)"/><circle cx="5.2" cy="5" r="3.4" fill="#e7f6ff" opacity=".92"/><circle cx="5.2" cy="5" r="3.4" fill="none" stroke="${PAL.ink}" stroke-width=".7"/><path d="M3.7 3.6 q1.2 -1.2 2.9 -.5" fill="none" stroke="#fff" stroke-width=".45" stroke-linecap="round"/><path d="M7.6 7.4 L10.6 10.4" stroke="${PAL.ink}" stroke-width="1.3" stroke-linecap="round"/><path d="M7.6 7.4 L8.4 8.2" stroke="${PAL.brass}" stroke-width="1.3" stroke-linecap="round"/>`);
+    },
+    podium() {
+      const s = scene().box(0, 0, 0, 14, 6, 0.5, PAL.silver, { t: 0.32 });
+      s.box(0.6, 1, 0.5, 4, 4, 4, PAL.steel, { t: 0.28 }).face('left', 0.6, 1, 0.5, 4, 4, 4, `<text x="2" y="2.9" font-size="2.2" font-weight="800" text-anchor="middle" fill="#fff">2</text>`);
+      s.box(4.8, 1, 0.5, 4.2, 4, 6.5, PAL.brass, { t: 0.26 }).face('left', 4.8, 1, 0.5, 4.2, 4, 6.5, `<text x="2.1" y="3" font-size="2.4" font-weight="800" text-anchor="middle" fill="#fff">1</text>`);
+      s.box(9.2, 1, 0.5, 4, 4, 2.8, PAL.card, { t: 0.26 }).face('left', 9.2, 1, 0.5, 4, 4, 2.8, `<text x="2" y="2.3" font-size="2" font-weight="800" text-anchor="middle" fill="#fff">3</text>`);
+      return s.box(5.9, 2.1, 7, 2, 2, 0.4, PAL.amber, { t: 0.3 }).face('top', 5.9, 2.1, 7, 2, 2, 0.4, `<path d="M1 .15 L1.28 .75 L1.9 .8 L1.42 1.2 L1.58 1.82 L1 1.5 L.42 1.82 L.58 1.2 L.1 .8 L.72 .75 Z" fill="#fff6cf"/>`);
+    },
+    sheet() {
+      const s = scene().box(1, 1.5, 0, 11, 12, 0.5, PAL.white, { t: 0.3 });
+      s.face('top', 1, 1.5, 0, 11, 12, 0.5, `<rect x=".8" y=".8" width="9.4" height="1.6" rx=".2" fill="#1f8a4c"/>${[0, 1, 2, 3, 4].map((r) => `<path d="M.8 ${3.6 + r * 1.6} H10.2" stroke="${PAL.silver}" stroke-width=".18"/>`).join('')}${[3.6, 6.4].map((x) => `<path d="M${x} 2.4 V10.6" stroke="${PAL.silver}" stroke-width=".18"/>`).join('')}${[0, 1, 2, 3].map((r) => `<rect x="1.2" y="${2.8 + r * 1.6}" width="1.8" height=".5" rx=".2" fill="${PAL.steel}"/><rect x="4" y="${2.8 + r * 1.6}" width="1.6" height=".5" rx=".2" fill="${PAL.silver}"/>`).join('')}`);
+      return s.box(9, 9.5, 0.5, 4.4, 4.4, 1.4, '#1f8a4c', { t: 0.24 }).face('top', 9, 9.5, 0.5, 4.4, 4.4, 1.4, `<path d="M1.2 1.2 L3.2 3.2 M3.2 1.2 L1.2 3.2" stroke="#fff" stroke-width=".55" stroke-linecap="round"/>`);
+    },
     computer() {
       return scene()
         .box(9, -3, 0, 5, 9, 12, PAL.graphite).face('left', 9, -3, 0, 5, 9, 12, `<rect x="1" y="1.2" width="3" height=".5" rx=".2" fill="#62738b"/><rect x="1" y="2.2" width="3" height=".5" rx=".2" fill="#62738b"/><circle cx="2.5" cy="9.6" r=".7" fill="${PAL.teal}"/>`)
@@ -2192,7 +2267,7 @@ Pages.dashUser = (ctx) => Pages.live(ctx, async () => {
 /* ── البلاغات: القائمة ───────────────────────────────────────── */
 /* علامة آخر ملاحظة على البلاغ: لمقدم البلاغ «ملاحظة من الفني» تنتظر رده، وللفنيين «ردّ الموظف». تختفي حين يرد الطرف الآخر أو يُغلق البلاغ */
 Pages.notePending = (t) => {
-  const me = Auth.user; if (!me || !t.noteAt || ['closed', 'cancelled'].includes(t.status)) return '';
+  const me = Auth.user; if (!me || !t || !t.noteAt || ['closed', 'cancelled'].includes(t.status)) return '';
   if (me.id === t.requesterId) return t.noteFrom === 'staff' ? 'staff' : '';
   return t.noteFrom === 'requester' && canUser(me, 'tickets.work') ? 'requester' : '';
 };
@@ -2508,12 +2583,13 @@ Pages.ticket = async (ctx) => {
       <div class="grid g-side">
         <div class="stack">
           ${UI.panel({ title: 'مسار البلاغ', icon: 'layers', body: Pages.stepper(t) })}
-          ${UI.panel({ title: 'وصف المشكلة', icon: 'file', tools: staff || mine ? html`<button class="btn btn-ghost btn-sm" data-act="attach">${UI.icon('clip')} إضافة مرفق</button>` : '', body: html`<p class="article" style="font-size:14.5px;line-height:1.9">${t.description || 'لم يُكتب وصف.'}</p>${Forms.summary(t)}${atts.length ? html`<div class="files mt">${gallery}</div>` : ''}` })}
+          ${UI.panel({ title: 'وصف المشكلة', icon: 'file', tools: staff || mine ? html`<button class="btn btn-ghost btn-sm" data-act="attach">${UI.icon('clip')} إضافة مرفق</button>` : '', body: html`<p class="article" style="font-size:14.5px;line-height:1.9">${t.description || 'لم يُكتب وصف.'}</p>${Forms.summaryNT(t)}${atts.length ? html`<div class="files mt">${gallery}</div>` : ''}` })}
           ${UI.panel({ title: 'المحادثة والسجل', icon: 'pulse', body: html`<div class="timeline">${tl}</div>${!['closed', 'cancelled'].includes(t.status) || staff ? html`<div class="mt${rlock ? ' composer-lock' : ''}" id="composer">${rlock ? TRPLY.banner(t, me) : ''}<div class="field">${staff && !rlock ? UI.replyTools('ticket', 'cmt') : ''}<textarea id="cmt" rows="3" aria-label="${rlock ? 'ملاحظة داخلية' : 'نص الرد'}" placeholder="${rlock ? 'ملاحظة داخلية للفنيين فقط — الرد على المستفيد بعد استلام البلاغ' : staff ? 'اكتب رداً للمستفيد أو ملاحظة داخلية...' : 'أضف معلومة أو استفساراً للفني...'}"></textarea></div><div class="row" style="margin-top:10px">${staff && !rlock && templates.length ? html`<select id="tpl" class="input" style="width:auto;height:36px" aria-label="رد جاهز"><option value="">ردود جاهزة</option>${templates.map((x) => html`<option value="${x.id}">${x.name}</option>`)}</select>` : ''}${staff ? html`<label class="switch"${rlock ? raw(' title="قبل الاستلام تُكتب ملاحظات داخلية فقط"') : ''}><input type="checkbox" id="internal"${rlock ? raw(' checked disabled') : ''}><i></i><span class="small">ملاحظة داخلية</span></label>` : ''}<button class="btn btn-primary" data-act="send" style="margin-inline-start:auto">${UI.icon('send')} إرسال</button></div></div>` : ''}` })}
         </div>
         <div class="stack">
           ${UI.panel({ title: 'اتفاقية الخدمة', icon: 'clock', body: html`<div id="dial">${slaDial(t)}</div><dl class="kv mt"><dt>الموعد النهائي</dt><dd>${fmtDateTime(t.dueAt)}</dd><dt>أول استجابة</dt><dd>${t.firstResponseAt ? fmtDuration(t.firstResponseAt - t.createdAt) : 'لم تتم بعد'}</dd>${t.resolvedAt ? html`<dt>تاريخ الحل</dt><dd>${fmtDateTime(t.resolvedAt)}</dd>` : ''}</dl>` })}
           ${UI.panel({ title: 'التفاصيل', icon: 'info', body: html`<div class="row" style="flex-wrap:nowrap;margin-bottom:14px">${UI.avatar(req, 'av-lg')}<div><b>${Data.userName(t.requesterId)}</b><div class="t-sub">${Data.nameOf('departments', t.departmentId)}${t.unitPath ? ` ← ${t.unitPath}` : ''}</div></div></div><dl class="kv"><dt>${UI.icon('tag')} الفئة</dt><dd>${c.name}</dd><dt>${UI.icon('layers')} الموضع</dt><dd>${[Data.nameOf('departments', t.departmentId, ''), t.unitPath].filter(Boolean).join(' ← ') || t.location || '—'}</dd><dt>${UI.icon('phone')} التواصل</dt><dd><span class="ltr">${t.contact || '—'}</span></dd>${TINK.rows(t)}<dt>${UI.icon('calendar')} الإنشاء</dt><dd>${fmtDateTime(t.createdAt)}</dd><dt>${UI.icon('refresh')} آخر تحديث</dt><dd>${timeAgo(t.updatedAt)}</dd>${t.resolveMethod ? html`<dt>${UI.icon('tools')} طريقة الحل</dt><dd>${RESOLVE_LABEL[t.resolveMethod] || t.resolveMethod}</dd>` : ''}${t.rating ? html`<dt>${UI.icon('star')} التقييم</dt><dd>${UI.stars(t.rating)}${t.ratingComment ? html`<div class="t-sub">${t.ratingComment}</div>` : ''}</dd>` : ''}</dl>` })}
+          ${Pages.benefPanel(t)}
           ${staff && VAULT.on() && VAULT.canRead() ? html`<div data-tknotes="${t.id}"></div>` : ''}
           ${staff ? UI.panel({ title: 'الإسناد والأولوية', icon: 'user-plus', body: html`<div class="stack" style="gap:12px"><div class="row" style="flex-wrap:nowrap">${t.assigneeId ? html`${UI.avatar(t.assigneeId, 'av-lg')}<div><b>${Data.userName(t.assigneeId)}</b><div class="t-sub">الفني المسؤول</div></div>` : html`<span class="faint">لم يُسند إلى فني بعد</span>`}</div>${mgr && OPEN.includes(t.status) ? html`${UI.field({ name: 'assign', label: 'إسناد إلى', type: 'select', options: UI.userOpts(['technician', 'support_manager', 'supervisor']) }, t.assigneeId)}${UI.field({ name: 'prio', label: 'الأولوية', type: 'select', placeholder: false, options: Object.entries(PRIORITY).map(([k, p]) => ({ value: k, label: p.label })) }, t.priority)}` : ''}</div>` }) : ''}
           ${staff ? Pages.ticketFlow(t) : ''}
@@ -2583,7 +2659,7 @@ Pages.ticket = async (ctx) => {
 
 /* ── المخازن والعهد ─────────────────────────────────────────── */
 /* أيقونة الصنف: رسمة مجلده، فإن لم تكن (صندوق) تُستنتج من نوعه (حاسب، شاشة، طابعة…) أو من أقرب مجلد أعلى له رسمة */
-const itemIllu = (it) => { const v = (Data.c.itemCategories.get(it && it.categoryId) || {}).illustration; if (v && v !== 'box') return v; try { return it ? cmIllu(it) : 'box'; } catch (_) { return 'box'; } };
+const itemIllu = (it) => { { let r = '', wk = false; try { r = DIC.ref(it); wk = !!(it && WS_KINDS.some((x) => { try { return x.is(it); } catch (_) { return false; } })); } catch (_) { r = ''; } if (r) return r; if (wk) return cmIllu0(it); } const v = (Data.c.itemCategories.get(it && it.categoryId) || {}).illustration; if (v && v !== 'box') return v; try { return it ? cmIllu(it) : 'box'; } catch (_) { return 'box'; } };
 const MOVE_TONE = { receive: 'teal', issue: 'amber', transfer_out: 'violet', transfer_in: 'sky', adjust: 'slate', loan_out: 'pink', loan_return: 'green' };
 Data.inv.summary = async () => {
   let units = 0, low = 0, out = 0, skus = 0, overdue = 0, active = 0; const t = now();
@@ -2633,7 +2709,7 @@ Pages.inventory = async (ctx) => {
     const due = loans.filter((l) => l.dueAt).sort((a, b) => a.dueAt - b.dueAt).slice(0, 6), totalUnits = Math.max(1, s.units);
     if (!ctx.alive()) return;
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ title: 'المخازن والعهد', sub: 'أرصدة لحظية، حركات موثقة، وعهد لا تضيع', illu: 'box', actions: Pages.invActions() })}
+      ${UI.pageHead({ title: 'المخازن والعهد', sub: 'أرصدة لحظية، حركات موثقة، وعهد لا تضيع', illu: 'shelf', actions: Pages.invActions() })}
       <div class="kpis">
         ${UI.kpi({ label: 'الأصناف المسجلة', icon: 'box', tone: 'sky', value: s.skus })}
         ${UI.kpi({ label: 'إجمالي الوحدات', icon: 'layers', tone: 'teal', value: s.units, spark: inD.map((v, i) => v - outD[i]).slice(-14).map((v, i, a) => a.slice(0, i + 1).reduce((x, y) => x + y, 0) + 1000) })}
@@ -2760,7 +2836,7 @@ Pages.item = async (ctx) => {
 /* ── سجل الحركات ── */
 Pages.movements = async (ctx) => {
   const st = { type: '', warehouseId: '', from: '', to: '', offset: 0, limit: 30 };
-  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'حركات المخزون', sub: 'سجل موثق لكل عملية استلام وصرف وتحويل وجرد', illu: 'network', actions: html`${Pages.invActions()}<button class="btn btn-ghost" data-act="csv">${UI.icon('download')} تصدير</button>` })}
+  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'حركات المخزون', sub: 'سجل موثق لكل عملية استلام وصرف وتحويل وجرد', illu: 'moves', actions: html`${Pages.invActions()}<button class="btn btn-ghost" data-act="csv">${UI.icon('download')} تصدير</button>` })}
     <section class="panel"><div class="toolbar"><select id="mtype" aria-label="نوع الحركة"><option value="">كل الحركات</option>${Object.entries(MOVES).map(([k, v]) => html`<option value="${k}">${v.label}</option>`)}</select><select id="mwh" aria-label="المخزن"><option value="">كل المخازن</option>${UI.opts('warehouses').map((o) => html`<option value="${o.value}">${o.label}</option>`)}</select><input type="date" id="mfrom" aria-label="من تاريخ"><input type="date" id="mto" aria-label="إلى تاريخ"></div><div id="mbody"></div></section>`);
   const f = () => ({ type: st.type, warehouseId: st.warehouseId, from: fromDateInput(st.from), to: st.to ? fromDateInput(st.to, true) : 0, offset: st.offset, limit: st.limit });
   const load = async () => { const res = await Data.inv.movements(f()); if (!ctx.alive()) return; $('#mbody', ctx.view).innerHTML = String(html`${await Pages.moveTable(res.rows)}${res.rows.length ? UI.pager({ offset: st.offset, limit: st.limit, count: res.rows.length, hasMore: res.hasMore }) : ''}`); };
@@ -2775,12 +2851,13 @@ Pages.movements = async (ctx) => {
 /* ── العهد والإعارات ── */
 Pages.loans = async (ctx) => {
   const st = { tab: ctx.query.tab || 'active', q: '', offset: 0, limit: 25 };
-  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'العهد والإعارات', sub: 'من استلم ماذا، ومتى يعيده، بسند موقّع', illu: 'card', actions: Auth.can('loans.manage') ? html`<button class="btn btn-primary" data-act="lend">${UI.icon('plus')} تسليم عهدة جديدة</button>` : '' })}<div class="tabs" id="ltabs"></div><section class="panel"><div class="toolbar"><div class="search-box">${UI.icon('search')}<input id="lq" type="search" placeholder="رقم العهدة أو الصنف أو اسم المستلم أو القسم"></div></div><div id="lbody"></div></section>`);
+  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'العهد والإعارات', sub: 'من استلم ماذا، ومتى يعيده، بسند موقّع', illu: 'handover', actions: Auth.can('loans.manage') ? html`<button class="btn btn-primary" data-act="lend">${UI.icon('plus')} تسليم عهدة جديدة</button>` : '' })}<div class="tabs" id="ltabs"></div><section class="panel"><div class="toolbar"><div class="search-box">${UI.icon('search')}<input id="lq" type="search" placeholder="رقم العهدة أو الصنف أو اسم المستلم أو القسم"></div></div><div id="lbody"></div></section>`);
   const tabs = async () => { const all = await DB.getAll('loans', 'status', KR('active')), t = now(); const c = { active: all.length, overdue: all.filter((l) => l.dueAt && l.dueAt < t).length, returned: await DB.count('loans', 'status', KR('returned')), all: await DB.count('loans') }; if (!ctx.alive()) return; $('#ltabs', ctx.view).innerHTML = String(html`${[['active', 'النشطة', 'clipboard'], ['overdue', 'المتأخرة', 'alert'], ['returned', 'المرتجعة', 'check'], ['all', 'الكل', 'database']].map(([k, l, ic]) => html`<button class="tab ${st.tab === k ? 'active' : ''}" data-tab="${k}">${UI.icon(ic)}${l}<span class="count">${fmtNum(c[k])}</span></button>`)}`); };
   const load = async () => {
     const res = await Data.inv.loans({ status: st.tab === 'returned' ? 'returned' : st.tab === 'active' ? 'active' : '', overdue: st.tab === 'overdue', q: st.q, offset: st.offset, limit: st.limit }); if (!ctx.alive()) return;
+    const LIT = await LNM.items(res.rows); if (!ctx.alive()) return;
     const t = now(), manage = Auth.can('loans.manage');
-    $('#lbody', ctx.view).innerHTML = String(res.rows.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>العهدة</th><th>الصنف</th><th>المستلم</th><th>الكمية</th><th>تاريخ التسليم</th><th>موعد الإرجاع</th><th>الحالة</th><th></th></tr></thead><tbody class="stagger">${res.rows.map((l) => { const late = l.status === 'active' && l.dueAt && l.dueAt < t; return html`<tr class="op-row" data-loanopen="${l.id}" title="عرض التفاصيل ومعاينة السند"><td class="t-num"><span class="op-eye">${UI.icon('eye')}</span>${l.number}</td><td><b>${l.itemName}</b></td><td><div>${l.borrower}</div><div class="t-sub">${Data.nameOf('departments', l.departmentId, '')}</div></td><td><div class="nowrap">${fmtNum(l.returnedQty)} / ${fmtNum(l.qty)}</div><div class="progress tone-${l.status === 'returned' ? 'teal' : 'sky'}" style="width:80px;height:5px;margin-top:4px"><i style="width:${Math.round((l.returnedQty / l.qty) * 100)}%"></i></div></td><td class="nowrap faint">${fmtDate(l.issuedAt)}</td><td class="nowrap">${l.dueAt ? html`${fmtDate(l.dueAt)}${late ? html`<div class="t-sub" style="color:rgb(var(--red-ink))">متأخرة ${fmtDuration(t - l.dueAt)}</div>` : ''}` : html`<span class="faint">عهدة دائمة</span>`}</td><td>${l.status === 'returned' ? UI.chip('teal', 'مرتجعة', 'check') : late ? UI.chip('red', 'متأخرة', 'alert') : UI.chip('sky', 'نشطة')}</td><td class="nowrap">${manage && l.status === 'active' ? html`<button class="btn btn-ok btn-sm" data-ret="${l.id}">${UI.icon('undo')} إرجاع</button>` : ''}<button class="icon-btn" style="width:32px;height:32px" data-print="${l.id}" title="طباعة السند" aria-label="طباعة السند">${UI.icon('print')}</button></td></tr>`; })}</tbody></table></div>${UI.pager({ offset: st.offset, limit: st.limit, count: res.rows.length, hasMore: res.hasMore })}` : UI.empty({ illu: 'card', title: 'لا توجد عهد في هذا القسم', text: 'سجّل تسليم أي جهاز أو صنف لموظف لتتبعه حتى إرجاعه.' }));
+    $('#lbody', ctx.view).innerHTML = String(res.rows.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>العهدة</th><th>الصنف</th><th>المستلم</th><th>الكمية</th><th>تاريخ التسليم</th><th>موعد الإرجاع</th><th>الحالة</th><th></th></tr></thead><tbody class="stagger">${res.rows.map((l) => { const late = l.status === 'active' && l.dueAt && l.dueAt < t; return html`<tr class="op-row" data-loanopen="${l.id}" title="عرض التفاصيل ومعاينة السند"><td class="t-num"><span class="op-eye">${UI.icon('eye')}</span>${l.number}</td><td>${LNM.cell(l, LIT)}</td><td><div>${l.borrower}</div><div class="t-sub">${Data.nameOf('departments', l.departmentId, '')}</div></td><td><div class="nowrap">${fmtNum(l.returnedQty)} / ${fmtNum(l.qty)}</div><div class="progress tone-${l.status === 'returned' ? 'teal' : 'sky'}" style="width:80px;height:5px;margin-top:4px"><i style="width:${Math.round((l.returnedQty / l.qty) * 100)}%"></i></div></td><td class="nowrap faint">${fmtDate(l.issuedAt)}</td><td class="nowrap">${l.dueAt ? html`${fmtDate(l.dueAt)}${late ? html`<div class="t-sub" style="color:rgb(var(--red-ink))">متأخرة ${fmtDuration(t - l.dueAt)}</div>` : ''}` : html`<span class="faint">عهدة دائمة</span>`}</td><td>${l.status === 'returned' ? UI.chip('teal', 'مرتجعة', 'check') : late ? UI.chip('red', 'متأخرة', 'alert') : UI.chip('sky', 'نشطة')}</td><td class="nowrap">${manage && l.status === 'active' ? html`<button class="btn btn-ok btn-sm" data-ret="${l.id}">${UI.icon('undo')} إرجاع</button>` : ''}<button class="icon-btn" style="width:32px;height:32px" data-print="${l.id}" title="طباعة السند" aria-label="طباعة السند">${UI.icon('print')}</button></td></tr>`; })}</tbody></table></div>${UI.pager({ offset: st.offset, limit: st.limit, count: res.rows.length, hasMore: res.hasMore })}` : UI.empty({ illu: 'card', title: 'لا توجد عهد في هذا القسم', text: 'سجّل تسليم أي جهاز أو صنف لموظف لتتبعه حتى إرجاعه.' }));
   };
   UI.on(ctx.view, 'click', '[data-tab]', (e, el) => { st.tab = el.dataset.tab; st.offset = 0; $$('[data-tab]', ctx.view).forEach((b) => b.classList.toggle('active', b === el)); load(); });
   $('#lq', ctx.view).addEventListener('input', debounce((e) => { st.q = e.target.value.trim(); st.offset = 0; load(); }, 300));
@@ -2809,7 +2886,7 @@ Pages.reports = async (ctx) => {
     const statusData = Object.keys(STATUS).map((k) => ({ label: STATUS[k].label, value: win.created.filter((t) => t.status === k).length, tone: STATUS[k].tone }));
     if (!ctx.alive()) return;
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ title: 'التقارير والتحليلات', sub: st.from && st.to ? `الفترة من ${fmtDate(from)} إلى ${fmtDate(to)} (${arCount(days, AR.day)})` : `أداء الدعم الفني والمخازن خلال آخر ${days} يوماً مقارنة بالفترة السابقة`, illu: 'display', actions: html`<div class="seg" role="radiogroup" aria-label="الفترة">${[[7, 'أسبوع'], [30, 'شهر'], [90, 'ربع سنة'], [365, 'سنة']].map(([d, l]) => html`<label><input type="radio" name="period" value="${d}"${!st.from && !st.to && d === days ? raw(' checked') : ''}><span>${l}</span></label>`)}</div><div class="range-bar"><span class="faint small">من</span><input type="date" id="rgFrom" dir="ltr" lang="en-GB" value="${st.from}" max="${dateInput(now())}"><span class="faint small">إلى</span><input type="date" id="rgTo" dir="ltr" lang="en-GB" value="${st.to}" max="${dateInput(now())}">${st.from || st.to ? html`<button class="btn btn-ghost btn-sm" data-range="clear">${UI.icon('refresh')} إلغاء التحديد</button>` : ''}</div><button class="btn" data-act="xlsx">${UI.icon('download')} تصدير Excel</button><button class="btn btn-soft" data-act="detailed">${UI.icon('file')} تقرير مفصّل</button><button class="btn btn-ghost" data-act="csv">${UI.icon('download')} CSV</button><button class="btn btn-ghost" data-act="print">${UI.icon('print')} طباعة</button>` })}
+      ${UI.pageHead({ title: 'التقارير والتحليلات', sub: st.from && st.to ? `الفترة من ${fmtDate(from)} إلى ${fmtDate(to)} (${arCount(days, AR.day)})` : `أداء الدعم الفني والمخازن خلال آخر ${days} يوماً مقارنة بالفترة السابقة`, illu: 'chart', actions: html`<div class="seg" role="radiogroup" aria-label="الفترة">${[[7, 'أسبوع'], [30, 'شهر'], [90, 'ربع سنة'], [365, 'سنة']].map(([d, l]) => html`<label><input type="radio" name="period" value="${d}"${!st.from && !st.to && d === days ? raw(' checked') : ''}><span>${l}</span></label>`)}</div><div class="range-bar"><span class="faint small">من</span><input type="date" id="rgFrom" dir="ltr" lang="en-GB" value="${st.from}" max="${dateInput(now())}"><span class="faint small">إلى</span><input type="date" id="rgTo" dir="ltr" lang="en-GB" value="${st.to}" max="${dateInput(now())}">${st.from || st.to ? html`<button class="btn btn-ghost btn-sm" data-range="clear">${UI.icon('refresh')} إلغاء التحديد</button>` : ''}</div><button class="btn" data-act="xlsx">${UI.icon('download')} تصدير Excel</button><button class="btn btn-soft" data-act="detailed">${UI.icon('file')} تقرير مفصّل</button><button class="btn btn-ghost" data-act="csv">${UI.icon('download')} CSV</button><button class="btn btn-ghost" data-act="print">${UI.icon('print')} طباعة</button>` })}
       <div class="kpis">
         ${UI.kpi({ label: 'بلاغات واردة', icon: 'download', tone: 'sky', value: win.created.length, foot: Stats.delta(win.created.length, prev.created.length, false), spark: series(win.created, 'createdAt').slice(-14) })}
         ${UI.kpi({ label: 'بلاغات محلولة', icon: 'check', tone: 'teal', value: win.resolved.length, foot: Stats.delta(win.resolved.length, prev.resolved.length), spark: series(win.resolved, 'resolvedAt').slice(-14) })}
@@ -3116,7 +3193,7 @@ async function boot() {
     if (Auth.user && !(await Auth.restore())) { UI.toast('انتهت الجلسة، يرجى تسجيل الدخول مجدداً', 'warn'); Shell.unmount(); Router.resolve(); }
   }, 60000);
   window.addEventListener('unhandledrejection', (e) => { if (e.reason instanceof AppError) { UI.toast(e.reason.message, 'error'); e.preventDefault(); } });
-  window.App = { get CIMP() { return CIMP; }, get WSP() { return WSP; }, get NT() { return NT; }, get MDB() { return MDB; }, get MDL() { return MDL; }, get VPV() { return VPV; }, get VFU() { return VFU; }, get SVX() { return SVX; }, get INVT() { return INVT; }, get INVR() { return INVR; }, get OPC() { return OPC; }, get VED() { return VED; }, get VL() { return VL; }, get html() { return html; }, get raw() { return raw; }, InvLock, DB, Data, Auth, Router, UI, Crypto, Pages, Fav, copyText, Snd, TvSound, Stats, Medals, XL, Forms, Spec, Escalate, AutoClose, Cart, Sync, ChatAutoClose, Presence, Custody, Handover, AnnTpl, Nav, NoteSweep, Surveys, Ratings, Engage, PrintCat, PP, VD, VTPL, XM, VAULT, FF, FEAT, XCFG, VL, VLS, OrgScope, OrgLog, PERM_KEYS };
+  window.App = { get DIC() { return DIC; }, get WSS() { return WSS; }, get CMV() { return CMV; }, get NIC() { return NIC; }, get LNM() { return LNM; }, get CIMP() { return CIMP; }, get WSP() { return WSP; }, get NT() { return NT; }, get MDB() { return MDB; }, get MDL() { return MDL; }, get VPV() { return VPV; }, get VFU() { return VFU; }, get SVX() { return SVX; }, get INVT() { return INVT; }, get INVR() { return INVR; }, get OPC() { return OPC; }, get VED() { return VED; }, get VL() { return VL; }, get html() { return html; }, get raw() { return raw; }, InvLock, DB, Data, Auth, Router, UI, Crypto, Pages, Fav, copyText, Snd, TvSound, Stats, Medals, XL, Forms, Spec, Escalate, AutoClose, Cart, Sync, ChatAutoClose, Presence, Custody, Handover, AnnTpl, Nav, NoteSweep, Surveys, Ratings, Engage, PrintCat, PP, VD, VTPL, XM, VAULT, FF, FEAT, XCFG, VL, VLS, OrgScope, OrgLog, PERM_KEYS };
   const b = $('#boot'); if (b) b.remove();
   window.__sqBooted = true; clearTimeout(window.__sqWatch); const slow = $('#bootSlow'); if (slow) slow.remove();
   await Router.resolve();
@@ -4313,7 +4390,7 @@ Pages.deptStock = async (ctx) => {
     if (!ctx.alive()) return;
     const units = list.reduce((s, d) => s + d.units, 0), deps = Data.list('departments');
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ title: 'عهدة الإدارات', sub: 'ما بحوزة كل إدارة من أجهزة وأصناف صُرفت من المخزن', illu: 'network', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary" data-move="issue">${UI.icon('upload')} صرف لإدارة</button><button class="btn btn-ok" data-act="dret">${UI.icon('undo')} إرجاع إلى المخزن</button><button class="btn" data-act="dtr">${UI.icon('swap')} نقل بين إدارتين</button>` : ''}<a class="btn btn-ghost" href="#/inventory/report">${UI.icon('chart')} تقرير شامل</a>` })}
+      ${UI.pageHead({ title: 'عهدة الإدارات', sub: 'ما بحوزة كل إدارة من أجهزة وأصناف صُرفت من المخزن', illu: 'building', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary" data-move="issue">${UI.icon('upload')} صرف لإدارة</button><button class="btn btn-ok" data-act="dret">${UI.icon('undo')} إرجاع إلى المخزن</button><button class="btn" data-act="dtr">${UI.icon('swap')} نقل بين إدارتين</button>` : ''}<a class="btn btn-ghost" href="#/inventory/report">${UI.icon('chart')} تقرير شامل</a>` })}
       ${cbar}
       <div class="kpis">
         ${UI.kpi({ label: 'إدارات لديها عهدة', icon: 'building', tone: 'violet', value: list.length })}
@@ -4771,7 +4848,7 @@ Pages.browse = async (ctx) => {
     if (!ctx.alive()) return;
     /* خانة البحث تُستبدل مع الصفحة: يُحفظ ما كُتب فيها وموضع المؤشر ويُعاد إليها */
     const q0 = $('#bq', ctx.view), keep = q0 && document.activeElement === q0 ? { v: q0.value, a: q0.selectionStart, z: q0.selectionEnd } : null;
-    ctx.view.innerHTML = String(html`${UI.pageHead({ crumbs, title: st.brand || (st.cat ? Data.nameOf('itemCategories', st.cat) : 'تصفح المخزن'), sub: st.brand ? 'اختر الموديل ثم نفّذ الصرف أو الإعارة مباشرة' : st.cat ? 'المجلدات الفرعية، ثم الماركة، ثم الموديل' : 'المجلدات (بلا حدود للتداخل)، ثم الماركة، ثم الموديل', illu: st.cat ? (Data.c.itemCategories.get(st.cat) || {}).illustration || 'box' : 'box', actions: html`${INVR.btns(st)}${st.cat && !st.brand ? BRW.seg() : ''}${st.brand ? html`<div class="seg sm">${[['grid', 'شبكة', 'grid'], ['list', 'قائمة', 'menu']].map(([k, l, ic]) => html`<label><input type="radio" name="devview" value="${k}"${st.view === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>` : ''}<div class="search-box" style="min-width:240px">${UI.icon('search')}<input id="bq" type="search" placeholder="ابحث باسم أو رقم تسلسلي" value="${st.q}"></div>${UI.scanBtn('bq', 'btn btn-ghost')}${Auth.can('inventory.manage') ? html`<button class="btn btn-primary" data-act="newitem" data-cat="${st.cat}" data-brand="${st.brand}">${UI.icon('plus')} صنف جديد</button>${st.cat ? html`<button class="btn btn-soft" data-icedit="${st.cat}">${UI.icon('edit')} تعديل المجلد</button>` : ''}<button class="btn btn-soft" data-icnew="${st.cat}">${UI.icon('layers')} مجلد ${st.cat ? 'فرعي' : 'جديد'}</button>${st.cat === INKCAT.cat ? html`<button class="btn btn-ghost" data-act="inksync" title="إضافة كل حبر في «الطابعات والأحبار» نموذجاً هنا، وربط الموجود برقمه">${UI.icon('refresh')} مزامنة الأحبار</button>` : ''}` : ''}` })}${inkBanner}${BRW.body(st, { body, folderTiles, inCat, brands, man, mv, ln, bIcons })}`);
+    ctx.view.innerHTML = String(html`${UI.pageHead({ crumbs, title: st.brand || (st.cat ? Data.nameOf('itemCategories', st.cat) : 'تصفح المخزن'), sub: st.brand ? 'اختر الموديل ثم نفّذ الصرف أو الإعارة مباشرة' : st.cat ? 'المجلدات الفرعية، ثم الماركة، ثم الموديل' : 'المجلدات (بلا حدود للتداخل)، ثم الماركة، ثم الموديل', illu: st.cat ? (Data.c.itemCategories.get(st.cat) || {}).illustration || 'shelf' : 'shelf', actions: html`${INVR.btns(st)}${st.cat && !st.brand ? BRW.seg() : ''}${st.brand ? html`<div class="seg sm">${[['grid', 'شبكة', 'grid'], ['list', 'قائمة', 'menu']].map(([k, l, ic]) => html`<label><input type="radio" name="devview" value="${k}"${st.view === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>` : ''}<div class="search-box" style="min-width:240px">${UI.icon('search')}<input id="bq" type="search" placeholder="ابحث باسم أو رقم تسلسلي" value="${st.q}"></div>${UI.scanBtn('bq', 'btn btn-ghost')}${Auth.can('inventory.manage') ? html`<button class="btn btn-primary" data-act="newitem" data-cat="${st.cat}" data-brand="${st.brand}">${UI.icon('plus')} صنف جديد</button>${st.cat ? html`<button class="btn btn-soft" data-icedit="${st.cat}">${UI.icon('edit')} تعديل المجلد</button>` : ''}<button class="btn btn-soft" data-icnew="${st.cat}">${UI.icon('layers')} مجلد ${st.cat ? 'فرعي' : 'جديد'}</button>${st.cat === INKCAT.cat ? html`<button class="btn btn-ghost" data-act="inksync" title="إضافة كل حبر في «الطابعات والأحبار» نموذجاً هنا، وربط الموجود برقمه">${UI.icon('refresh')} مزامنة الأحبار</button>` : ''}` : ''}` })}${inkBanner}${BRW.body(st, { body, folderTiles, inCat, brands, man, mv, ln, bIcons })}`);
     UI.hydrate(ctx.view); UI.tilt(ctx.view);
     const s = $('#bq', ctx.view);
     if (keep) { s.value = keep.v; s.focus(); try { s.setSelectionRange(keep.a, keep.z); } catch (_) { /* تجاهل */ } }
@@ -4952,7 +5029,7 @@ Pages.checkoutCart = async ({ mode, holder, holderId, departmentId, unitId = '',
 /* ── أرشيف السندات ── */
 Pages.vouchers = async (ctx) => {
   const st = { q: '', type: '', from: '', to: '' };
-  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'سندات الصرف والإعارة', sub: 'كل سند صادر بكل أصنافه وأرقامه التسلسلية، جاهز لإعادة الطباعة', illu: 'card', actions: html`<button class="btn btn-primary" data-act="cart">${UI.icon('cart')} سلة جديدة</button>` })}
+  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'سندات الصرف والإعارة', sub: 'كل سند صادر بكل أصنافه وأرقامه التسلسلية، جاهز لإعادة الطباعة', illu: 'stamp', actions: html`<button class="btn btn-primary" data-act="cart">${UI.icon('cart')} سلة جديدة</button>` })}
     <section class="panel"><div class="toolbar"><div class="search-box">${UI.icon('search')}<input id="vq" type="search" placeholder="رقم السند أو اسم المستلم أو الصنف"></div><div class="range-bar"><span class="faint small">من</span><input type="date" id="vFrom" dir="ltr" lang="en-GB"><span class="faint small">إلى</span><input type="date" id="vTo" dir="ltr" lang="en-GB"></div><select id="vt" aria-label="النوع"><option value="">كل السندات</option><option value="issue">صرف عهدة</option><option value="loan">إعارة مؤقتة</option></select></div><div id="vbody"></div></section>`);
   const load = async () => {
     const all = (await DB.getAll('vouchers')).sort((a, b) => b.at - a.at), qn = normalizeAr(st.q);
@@ -5573,7 +5650,7 @@ Pages.deptDetail = async (ctx) => {
     const unitRows = (unitId) => unitData.rows.filter((r) => r.unitId === unitId);
     const itemLine = (r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف' }; return html`<div class="list-row unit-item" data-device="${r.itemId}" role="button" tabindex="0"><div class="grow ellipsis"><b dir="auto">${it.id ? DNM.model(it) : it.name}</b><div class="t-sub">${it.id ? DNM.brand(it) : ''}</div></div>${QSTEP.dept(id, r.itemId, r.qty, r.unitId || '')}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}" data-qunit="${esc(r.unitId)}"`) : ''}${UI.icon('eye')}${CACT.can() ? CACT.bar({ itemId: r.itemId, dep: id, at: `u:${r.unitId}` }) : ''}</div>`; };
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ crumbs: html`<a href="#/inventory/departments">عهدة الإدارات</a>${UI.icon('chevron-left')}<span>${name}</span>`, title: `عهدة ${name}`, sub: `${arCount(rows.length, AR.item)} بإجمالي ${fmtNum(units)} وحدة — ${fmtNum(tree.length)} قسم و${fmtNum(officeCount)} مكتب`, illu: 'box', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary" data-move="issue" data-dept="${id}">${UI.icon('upload')} صرف جديد</button><button class="btn btn-ok" data-act="dret">${UI.icon('undo')} إرجاع</button><button class="btn" data-act="dtr">${UI.icon('swap')} نقل لإدارة</button>` : ''}${OrgScope.covers(id) ? html`<button class="btn btn-soft" data-act="addunit">${UI.icon('plus')} أقسام ومكاتب</button>` : ''}<button class="btn btn-ghost" data-scanfor="lookup">${UI.icon('search')} بحث بالشفرة</button><button class="btn btn-ghost" data-act="print">${UI.icon('print')} كشف العهدة</button><button class="btn btn-ghost" data-act="xls">${UI.icon('download')} Excel</button>` })}
+      ${UI.pageHead({ crumbs: html`<a href="#/inventory/departments">عهدة الإدارات</a>${UI.icon('chevron-left')}<span>${name}</span>`, title: `عهدة ${name}`, sub: `${arCount(rows.length, AR.item)} بإجمالي ${fmtNum(units)} وحدة — ${fmtNum(tree.length)} قسم و${fmtNum(officeCount)} مكتب`, illu: 'building', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary" data-move="issue" data-dept="${id}">${UI.icon('upload')} صرف جديد</button><button class="btn btn-ok" data-act="dret">${UI.icon('undo')} إرجاع</button><button class="btn" data-act="dtr">${UI.icon('swap')} نقل لإدارة</button>` : ''}${OrgScope.covers(id) ? html`<button class="btn btn-soft" data-act="addunit">${UI.icon('plus')} أقسام ومكاتب</button>` : ''}<button class="btn btn-ghost" data-scanfor="lookup">${UI.icon('search')} بحث بالشفرة</button><button class="btn btn-ghost" data-act="print">${UI.icon('print')} كشف العهدة</button><button class="btn btn-ghost" data-act="xls">${UI.icon('download')} Excel</button>` })}
       ${cbar}
       <div class="kpis">
         ${UI.kpi({ label: 'إجمالي الوحدات', icon: 'layers', tone: 'sky', value: units })}
@@ -5729,19 +5806,19 @@ Pages.deviceModal = async (itemId, scope = {}) => {
   const [deptRows, assets, units] = await Promise.all([Data.dept.ofItem(itemId), Data.assets.byItem(itemId), scope.departmentId ? Data.units.tree(scope.departmentId) : Promise.resolve([])]);
   const offices = units.flatMap((s) => s.offices.map((o) => ({ ...o, section: s.name }))), allU = await DB.getAll('deptUnits'), uPath = (id) => { const by = new Map(allU.map((u) => [u.id, u])), out = []; let u = by.get(id), g = 0; while (u && g++ < 12) { out.unshift(u.name); u = by.get(u.parentId); } return out.join(' — '); };
   const unitRows = scope.departmentId ? (await DB.getAll('unitStock', 'itemId', KR(itemId))).filter((r) => r.departmentId === scope.departmentId && r.qty > 0) : [];
-  const mine = scope.departmentId ? assets.filter((a) => a.departmentId === scope.departmentId) : scope.store ? assets.filter((a) => a.status === 'in_store') : assets;
+  const mine = (scope.departmentId ? assets.filter((a) => a.departmentId === scope.departmentId) : scope.store ? assets.filter((a) => a.status === 'in_store') : assets).filter((a) => !scope.only || scope.only.has(a.id));
   const outside = scope.store ? (isSerialItem(it) ? assets.filter((a) => a.status !== 'in_store' && a.status !== 'retired').length : deptRows.reduce((n, d) => n + (Number(d.qty) || 0), 0)) : 0;
   const maintN = (await Data.maint.byItem(itemId)).filter((r) => !scope.departmentId || !r.fromDepartmentId || r.fromDepartmentId === scope.departmentId).length;
   const specs = Object.entries(it.specs || {}), defs = specsOf(it.categoryId);
   const specLabel = (k) => (defs.find((d) => d.k === k) || {}).l || k;
   const inDept = (deptRows.find((d) => d.departmentId === scope.departmentId) || {}).qty || 0;
   const res = await UI.modal({
-    title: it.name, icon: 'box', size: 'lg',
-    body: html`<div class="dev-head">${UI.illu(itemIllu(it), 'lg')}<div class="grow"><h3 style="margin:0 0 4px">${it.name}</h3><div class="row" style="gap:6px;flex-wrap:wrap">${UI.chip('sky', IC.label(it.categoryId) || Data.nameOf('itemCategories', it.categoryId), 'tag')}${it.brand ? UI.chip('violet', it.brand) : ''}${it.model ? UI.chip('teal', it.model) : ''}${isSerialItem(it) ? UI.chip('brass', 'مُسلسل', 'tag') : ''}${it.archived ? UI.chip('red', 'مؤرشف', 'archive') : ''}</div><div class="t-sub ltr mt" style="text-align:start">${it.sku || ''}</div></div></div>
+    title: DUV.title(it), icon: 'box', size: 'lg',
+    body: html`<div class="dev-head">${UI.illu(itemIllu(it), 'lg')}<div class="grow">${DUV.h3(it)}<div class="row" style="gap:6px;flex-wrap:wrap">${UI.chip('sky', IC.label(it.categoryId) || Data.nameOf('itemCategories', it.categoryId), 'tag')}${isSerialItem(it) ? UI.chip('brass', 'مُسلسل', 'tag') : ''}${it.archived ? UI.chip('red', 'مؤرشف', 'archive') : ''}</div><div class="t-sub ltr mt" style="text-align:start">${it.sku || ''}</div></div></div>
       ${INKCAT.printersOf(it).length ? html`<div class="ink-prns">${UI.icon('printer')}<b>الطابعات التي تستخدمه:</b>${INKCAT.printersOf(it).map((x) => html`<span class="chip">${x}</span>`)}</div>` : ''}
-      ${DevNote.html(it, mine)}${DAL.can() ? html`<div class="dal-add"><button type="button" class="btn btn-ghost btn-sm" data-dalert="item:${it.id}">${UI.icon('alert')} ${DAL.live(it) ? 'تعديل تنبيه الصنف' : 'إضافة تنبيه على كل أجهزة هذا الصنف'}</button></div>` : ''}
+      ${DUV.scopeBar(it, scope, mine.length)}${DevNote.html(it, mine)}${DAL.can() && !scope.only ? html`<div class="dal-add"><button type="button" class="btn btn-ghost btn-sm" data-dalert="item:${it.id}">${UI.icon('alert')} ${DAL.live(it) ? 'تعديل تنبيه الصنف' : 'إضافة تنبيه على كل أجهزة هذا الصنف'}</button></div>` : ''}
       ${mine.some((a) => a.specs && Object.keys(a.specs).length) ? html`<p class="hint mt">${UI.icon('info')} ${fmtNum(mine.filter((a) => a.specs && Object.keys(a.specs).length).length)} وحدة لها مواصفات خاصة (من اعتماد نموذج على مواقع بعينها): اضغط رقمها التسلسلي لعرضها.</p>` : ''}
-      <div class="kpis mt" style="border-radius:14px">
+      <div class="kpis mt${scope.only ? ' duv-hide' : ''}" style="border-radius:14px">
         ${UI.kpi({ label: 'في المخازن', icon: 'warehouse', tone: 'teal', value: it.onHand })}
         ${scope.departmentId ? UI.kpi({ label: `بعهدة ${Data.nameOf('departments', scope.departmentId)}`, icon: 'building', tone: 'violet', value: inDept }) : scope.store ? UI.kpi({ label: 'خارج المخزن', icon: 'pin', tone: 'violet', value: outside }) : UI.kpi({ label: 'بعهدة الإدارات', icon: 'building', tone: 'violet', value: deptRows.reduce((s, d) => s + d.qty, 0) })}
         ${UI.kpi({ label: scope.store ? 'وحدات في المخزن' : 'وحدات مسلسلة', icon: 'tag', tone: 'sky', value: mine.length })}
@@ -5749,10 +5826,10 @@ Pages.deviceModal = async (itemId, scope = {}) => {
       </div>
       ${mine.length ? html`<p class="hint mt">${UI.icon('info')} اضغط أي رقم تسلسلي لعرض كامل تفاصيل الوحدة وموقعها وملاحظاتها وكل مرة دخلت فيها الصيانة.</p>` : ''}${scope.store && outside ? html`<p class="hint">${UI.icon('pin')} ${fmtNum(outside)} وحدة خارج المخزن لا تظهر هنا. <a href="#/inventory/search?q=${encodeURIComponent(it.model || it.name)}" data-close-dev>اعرض أماكنها في البحث العام</a></p>` : ''}
       ${specs.length ? html`<div class="u-sec mt"><h3>${UI.icon('info')} المواصفات</h3><dl class="kv">${specs.map(([k, v2]) => html`<dt>${specLabel(k)}</dt><dd>${v2}</dd>`)}</dl>${it.notes ? html`<p class="muted small mt">${it.notes}</p>` : ''}</div>` : html`${it.notes ? html`<p class="muted mt">${it.notes}</p>` : ''}<p class="faint small mt">${UI.icon('info')} لا توجد مواصفات مسجلة لهذا الصنف${Auth.can('inventory.manage') ? ' — أضفها بزر «تعديل».' : '.'}</p>`}
-      ${MDV.section(it, scope.departmentId ? mine : assets, scope, uPath)}
-      ${unitRows.length ? html`<div class="u-sec mt"><h3>${UI.icon('pin')} التوزيع على المكاتب</h3><div class="list">${unitRows.map((r) => { const o = offices.find((x) => x.id === r.unitId); return html`<div class="list-row"><div class="grow"><b>${uPath(r.unitId) || (o ? `${o.section} — ${o.name}` : 'موقع محذوف')}</b></div>${UI.chip('sky', fmtNum(r.qty))}</div>`; })}</div></div>` : ''}
-      ${await Pages.maintHistory(itemId)}
-      ${await Pages.whereHTML(itemId, scope)}`,
+      ${MDV.section(it, scope.departmentId || scope.only ? mine : assets, scope, uPath)}
+      ${unitRows.length && !scope.only ? html`<div class="u-sec mt"><h3>${UI.icon('pin')} التوزيع على المكاتب</h3><div class="list">${unitRows.map((r) => { const o = offices.find((x) => x.id === r.unitId); return html`<div class="list-row"><div class="grow"><b>${uPath(r.unitId) || (o ? `${o.section} — ${o.name}` : 'موقع محذوف')}</b></div>${UI.chip('sky', fmtNum(r.qty))}</div>`; })}</div></div>` : ''}
+      ${scope.only ? '' : await Pages.maintHistory(itemId)}
+      ${scope.only ? '' : await Pages.whereHTML(itemId, scope)}`,
     onMount: (form) => {
       UI.hydrate(form); MDV.bind(form);
       UI.on(form, 'change', '[data-astatus]', async (e, el) => { try { await Data.assets.assign([el.dataset.astatus], { status: el.value }); UI.toast('حُدِّثت حالة الوحدة'); } catch (ex) { UI.error(ex); } });
@@ -5952,7 +6029,7 @@ Pages.chat = async (ctx) => {
     const msgs = chat ? await Data.chat.messages(chat.id) : [];
     if (chat) Data.chat.markRead(chat.id);
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ title: 'الاستفسارات', sub: staff ? 'أسئلة الموظفين السريعة قبل فتح بلاغ رسمي' : 'اسأل قسم تقنية المعلومات مباشرة دون تقديم بلاغ', illu: 'bell', actions: html`${!staff ? html`<button class="btn btn-primary" data-act="new">${UI.icon('plus')} استفسار جديد</button>` : ''}<a class="btn btn-ghost" href="#/kb">${UI.icon('book')} قاعدة المعرفة</a>` })}
+      ${UI.pageHead({ title: 'الاستفسارات', sub: staff ? 'أسئلة الموظفين السريعة قبل فتح بلاغ رسمي' : 'اسأل قسم تقنية المعلومات مباشرة دون تقديم بلاغ', illu: 'headset', actions: html`${!staff ? html`<button class="btn btn-primary" data-act="new">${UI.icon('plus')} استفسار جديد</button>` : ''}<a class="btn btn-ghost" href="#/kb">${UI.icon('book')} قاعدة المعرفة</a>` })}
       <div class="chat-wrap">
         <aside class="chat-list">
           <div class="chat-tools"><div class="search-box">${UI.icon('search')}<input id="cq" type="search" placeholder="ابحث في الاستفسارات" value="${st.q}"></div>
@@ -6017,7 +6094,7 @@ Pages.invSearch = async (ctx) => {
     const foundDocs = qn ? [...vouchers.filter((v) => SRCH.has(`${v.number} ${v.holder} ${(v.lines || []).map((l) => l.name + ' ' + (l.serials || []).join(' ')).join(' ')}`, qn)).slice(0, 15).map((v) => ({ kind: (VOUCHER_KIND[v.type] || {}).label || 'سند', number: v.number, who: v.holder || Data.nameOf('departments', v.departmentId, ''), at: v.at, id: v.id })), ...loans.filter((l) => SRCH.has(`${l.number} ${l.borrower} ${l.itemName}`, qn)).slice(0, 10).map((l) => ({ kind: 'عهدة', number: l.number, who: l.borrower, at: l.issuedAt, id: l.id }))] : [];
     const brands = [...new Set(items.map((i) => i.brand).filter(Boolean))].sort();
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ title: 'البحث في المخزن', sub: 'ابحث في الأصناف والأرقام التسلسلية وعهد الإدارات والسندات دفعة واحدة', illu: 'display', actions: html`<a class="btn btn-ghost" href="#/inventory/browse">${UI.icon('grid')} تصفح المخزن</a>` })}
+      ${UI.pageHead({ title: 'البحث في المخزن', sub: 'ابحث في الأصناف والأرقام التسلسلية وعهد الإدارات والسندات دفعة واحدة', illu: 'search', actions: html`<a class="btn btn-ghost" href="#/inventory/browse">${UI.icon('grid')} تصفح المخزن</a>` })}
       <section class="panel"><div class="toolbar">
         <div class="search-box" style="min-width:300px">${UI.icon('search')}<input id="sq" type="search" placeholder="اسم، رمز، ماركة، موديل، رقم تسلسلي، رقم سند" value="${st.q}" autofocus></div>${UI.scanBtn('sq', 'btn btn-soft')}<button type="button" class="btn btn-ghost" data-scanfor="lookup">${UI.icon('eye')} فتح جهاز بالشفرة</button>
         <select id="scat"><option value="">كل الفئات</option>${UI.opts('itemCategories').map((o) => html`<option value="${o.value}"${st.cat === o.value ? raw(' selected') : ''}>${o.label}</option>`)}</select>
@@ -6644,7 +6721,7 @@ Pages.passwords = async (ctx) => {
     const opt = (v, l, cur) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`;
     const roleSel = `<select id="prole" class="input"><option value="">كل الأدوار</option>${Object.entries(ROLE_INFO).filter(([k]) => roleSet.has(k)).map(([k, r]) => opt(k, r.label, st.role)).join('')}</select>`;
     const depSel = `<select id="pdep" class="input"><option value="">كل الإدارات</option>${UI.opts('departments').map((o) => opt(o.value, o.label, st.dep)).join('')}</select>`;
-    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'كلمات مرور الحسابات', sub: me.role === 'technician' ? 'يمكنك إصدار كلمة مرور لحسابات الموظفين — فردياً أو جماعياً' : me.role === 'support_manager' ? 'يمكنك إصدار كلمة مرور للموظفين والفنيين — فردياً أو جماعياً' : 'يمكنك إصدار كلمة مرور لجميع الحسابات — فردياً أو جماعياً', illu: 'card', actions: html`<a class="btn btn-ghost" href="#/users">${UI.icon('users')} المستخدمون</a>` })}
+    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'كلمات مرور الحسابات', sub: me.role === 'technician' ? 'يمكنك إصدار كلمة مرور لحسابات الموظفين — فردياً أو جماعياً' : me.role === 'support_manager' ? 'يمكنك إصدار كلمة مرور للموظفين والفنيين — فردياً أو جماعياً' : 'يمكنك إصدار كلمة مرور لجميع الحسابات — فردياً أو جماعياً', illu: 'key', actions: html`<a class="btn btn-ghost" href="#/users">${UI.icon('users')} المستخدمون</a>` })}
       <section class="panel"><div class="toolbar"><div class="search-box">${UI.icon('search')}<input id="pq" type="search" placeholder="ابحث بالاسم أو الرقم العسكري أو الإدارة" value="${st.q}"></div>${raw(roleSel)}${raw(depSel)}<span class="faint small" style="margin-inline-start:auto">${arCount(rows.length, AR.user)}</span></div>
       <div class="bulk-bar" id="pwBulk" hidden></div>
       ${rows.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th class="sel-col"><input type="checkbox" data-pselall aria-label="تحديد كل النتائج (${fmtNum(rows.length)})" title="تحديد كل النتائج (${fmtNum(rows.length)})"${rows.length && rows.every((u) => picked.has(u.id)) ? raw(' checked') : ''}></th><th>الحساب</th><th>الدور</th><th>الإدارة</th><th>آخر دخول</th><th></th></tr></thead><tbody class="stagger">${rows.slice(0, 300).map((u) => html`<tr class="${picked.has(u.id) ? 'selected' : ''}"><td class="sel-col"><input type="checkbox" data-psel="${u.id}"${picked.has(u.id) ? raw(' checked') : ''} aria-label="تحديد ${u.name}"></td><td><div class="t-title">${UI.avatar(u, 'av-sm')}<div><div>${u.name}</div><div class="t-sub ltr" style="text-align:start">@${u.username}</div></div></div></td><td>${UI.chip(ROLE_TONE[u.role] || 'slate', ROLES[u.role] || u.role)}</td><td class="small">${Data.nameOf('departments', u.departmentId)}</td><td class="faint nowrap">${u.lastLoginAt ? timeAgo(u.lastLoginAt) : 'لم يدخل بعد'}</td><td class="nowrap"><button class="btn btn-sm btn-soft" data-pw="${u.id}">${UI.icon('key')} كلمة مرور</button></td></tr>`)}</tbody></table></div>${rows.length > 300 ? html`<p class="hint mt">يُعرض أول 300 حساب من ${fmtNum(rows.length)} — ضيّق البحث أو التصفية لتحديدها كلها.</p>` : ''}` : html`<div class="panel-body">${UI.empty({ illu: 'card', title: 'لا توجد حسابات ضمن صلاحيتك', text: 'تظهر هنا الحسابات التي يمكنك إصدار كلمة مرور لها.' })}</div>`}</section>`);
@@ -12206,8 +12283,8 @@ Pages.assetDetail = async (assetId) => {
   const vs = vouchers.filter((v) => [...(v.lines || []), ...(v.oldLines || [])].some((l) => (l.serials || []).some((s) => keys.has(N(s))))).sort((x, y) => y.at - x.at);
   const S = ASSET_STATUS[a.status] || ASSET_STATUS.in_store, specs = Object.entries(MAP.specsOf(a, it)), defs = specsOf(it.categoryId), lab = (k) => (defs.find((d) => d.k === k) || {}).l || k;
   const where = a.status === 'in_store' ? `${Data.nameOf('warehouses', a.warehouseId)}` : a.status === 'issued' ? `${Data.nameOf('departments', a.departmentId, '—')}${a.holder ? ` — المستلم: ${a.holder}` : ''}` : a.status === 'loaned' ? `${a.holder || '—'}${loan ? ` — سند ${loan.number}${loan.dueAt ? ` حتى ${fmtDate(loan.dueAt)}` : ''}` : ''}` : a.status === 'maintenance' ? 'في الصيانة الآن' : 'خارج الخدمة';
-  return UI.modal({ title: `تفاصيل ${it.name}`, icon: 'info', size: 'lg',
-    body: html`<div class="dev-head">${UI.illu(itemIllu(it), 'lg')}<div class="grow"><h3 style="margin:0 0 6px">${it.name}</h3><div class="row" style="gap:6px;flex-wrap:wrap">${UI.chip(S.tone, S.label, S.icon)}${UI.chip('sky', IC.label(it.categoryId) || 'بدون تصنيف', 'tag')}${it.brand ? UI.chip('violet', it.brand) : ''}${it.model ? UI.chip('teal', it.model) : ''}</div></div></div>
+  return UI.modal({ title: `تفاصيل ${DUV.title(it)}`, icon: 'info', size: 'lg',
+    body: html`<div class="dev-head">${UI.illu(itemIllu(it), 'lg')}<div class="grow">${DUV.h3(it)}<div class="row" style="gap:6px;flex-wrap:wrap">${UI.chip(S.tone, S.label, S.icon)}${UI.chip('sky', IC.label(it.categoryId) || 'بدون تصنيف', 'tag')}${it.model ? UI.chip('teal', it.model) : ''}</div></div></div>
       ${DevNote.html(it, [a], 'ملاحظة على هذا الجهاز')}
       <div class="kpis mt" style="border-radius:14px">${UI.kpi({ label: 'مرات الصيانة', icon: 'tools', tone: maint.length ? 'amber' : 'teal', value: maint.length })}${UI.kpi({ label: 'السندات المرتبطة', icon: 'file', tone: 'sky', value: vs.length })}${UI.kpi({ label: 'عمر التسجيل', icon: 'clock', tone: 'violet', value: Math.max(0, Math.floor((now() - (a.addedAt || now())) / DAY)), foot: html`<span class="faint small">يوم</span>` })}</div>
       <div class="u-sec mt"><h3>${UI.icon('tag')} بيانات الوحدة</h3>${Auth.can('inventory.move') || Auth.can('inventory.manage') ? html`<div class="as-tools"><button type="button" class="btn btn-soft btn-sm" data-asedit="${a.id}">${UI.icon('edit')} تعديل الرقم التسلسلي والبيانات</button><button type="button" class="btn btn-soft btn-sm dal-btn" data-dalert="asset:${a.id}">${UI.icon('alert')} ${DAL.live(a) ? 'تعديل التنبيه' : 'إضافة تنبيه'}</button><button type="button" class="btn btn-soft btn-sm" data-asspec="${a.id}">${UI.icon('tag')} مواصفات هذا الجهاز</button>${a.status === 'in_store' && Auth.can('inventory.manage') ? html`<button type="button" class="btn btn-ghost btn-sm" data-asdel="${a.id}">${UI.icon('trash')} حذف (سُجلت بالخطأ)</button>` : ''}</div>` : ''}<dl class="kv"><dt>الرقم التسلسلي</dt><dd class="ltr" style="text-align:start">${a.serial || '—'}</dd><dt>رقم الأصل</dt><dd class="ltr" style="text-align:start">${a.tag || '—'}</dd><dt>اسم الجهاز على الشبكة</dt><dd class="ltr" style="text-align:start">${a.host || '—'}</dd><dt>الموقع الحالي</dt><dd>${where}</dd><dt>رمز الصنف</dt><dd class="ltr" style="text-align:start">${it.sku || '—'}</dd><dt>تاريخ التسجيل</dt><dd>${a.addedAt ? fmtDateTime(a.addedAt) : '—'}</dd><dt>آخر تحديث</dt><dd>${a.updatedAt ? fmtDateTime(a.updatedAt) : '—'}</dd>${a.note ? html`<dt>ملاحظات الوحدة</dt><dd>${a.note}</dd>` : ''}</dl></div>
@@ -12384,7 +12461,7 @@ Bus.on('tickets', debounce(() => NoteSweep.run(), 4000));
 Pages.navVisibility = async (ctx) => {
   const map = JSON.parse(JSON.stringify(Data.c.navHide || {}));
   const groups = Shell.navAll().map((g) => ({ ...g, items: g.items.filter((i) => !NAV_LOCKED.has(i.path)) })).filter((g) => g.items.length);
-  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'إظهار أقسام القائمة', sub: 'حدد الأقسام التي تظهر لكل نوع من الحسابات. المشرف يرى كل الأقسام دائماً.', illu: 'key', actions: html`<button class="btn btn-primary" data-act="save">${UI.icon('check')} حفظ</button>` })}
+  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'إظهار أقسام القائمة', sub: 'حدد الأقسام التي تظهر لكل نوع من الحسابات. المشرف يرى كل الأقسام دائماً.', illu: 'software', actions: html`<button class="btn btn-primary" data-act="save">${UI.icon('check')} حفظ</button>` })}
     <section class="panel"><div class="table-wrap"><table class="table"><thead><tr><th>القسم</th>${NAV_ROLES.map(([, l]) => html`<th style="text-align:center">${l}</th>`)}</tr></thead><tbody>
     ${groups.map((g) => html`<tr><td colspan="${NAV_ROLES.length + 1}" class="faint small"><b>${g.group}</b></td></tr>${g.items.map((i) => html`<tr><td><span class="row nowrap" style="gap:8px">${UI.icon(i.icon)}${i.label}</span></td>${NAV_ROLES.map(([r]) => html`<td style="text-align:center"><label class="switch" title="${(map[i.path] || []).includes(r) ? 'مخفي' : 'ظاهر'}"><input type="checkbox" data-path="${i.path}" data-role="${r}"${(map[i.path] || []).includes(r) ? '' : raw(' checked')}><i></i></label></td>`)}</tr>`)}`)}
     </tbody></table></div></section>
@@ -12750,7 +12827,7 @@ Pages.ratingsCenter = async (ctx) => {
     const tone = (n) => (RATE_FACES[n] || RATE_FACES[3])[1];
     const item = (t) => html`<a class="rt-item" href="#/tickets/${t.id}">${UI.avatar(t.requesterId, 'av-sm')}<div class="grow"><div class="row" style="gap:8px;flex-wrap:wrap"><b>${Data.userName(t.requesterId)}</b>${UI.stars(t.rating)}<span class="faint small">${timeAgo(t.ratedAt || t.closedAt)}</span></div><small>${t.number} — ${t.title}${t.assigneeId ? ` · الفني: ${Data.userName(t.assigneeId)}` : ''}</small>${(t.ratingTags || []).length ? html`<div class="rt-evtags">${t.ratingTags.map((g) => html`<i>${g}</i>`)}</div>` : ''}${t.ratingComment ? html`<p>«${t.ratingComment}»</p>` : ''}</div></a>`;
     const seg = (name, opts, v) => html`<div class="seg">${opts.map(([k, l]) => html`<label><input type="radio" name="${name}" value="${k}"${String(v) === String(k) ? raw(' checked') : ''}><span>${l}</span></label>`)}</div>`;
-    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'مركز التقييم', sub: 'رضا المستفيدين عن خدمات الدعم الفني، وإعدادات تقييم البلاغات', illu: 'stamp', actions: seg('rtdays', [[7, '7 أيام'], [30, '30 يوماً'], [90, '90 يوماً'], [365, 'سنة'], [0, 'الكل']], st.days) })}
+    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'مركز التقييم', sub: 'رضا المستفيدين عن خدمات الدعم الفني، وإعدادات تقييم البلاغات', illu: 'podium', actions: seg('rtdays', [[7, '7 أيام'], [30, '30 يوماً'], [90, '90 يوماً'], [365, 'سنة'], [0, 'الكل']], st.days) })}
       ${!c.on ? html`<div class="banner tone-red">${UI.icon('eye-off')}<div class="grow"><b>تقييم البلاغات موقوف</b><div class="small">لا يُطلب من المستفيدين تقييم الخدمة. فعّله من «إعدادات التقييم» أسفل الصفحة.</div></div></div>` : ''}
       <div class="kpis">
         ${UI.kpi({ label: 'متوسط التقييم', icon: 'star', tone: avg >= 4 ? 'teal' : avg >= 3 ? 'amber' : 'red', value: avg, dec: 1, suffix: ' من 5', foot: rated.length ? UI.stars(Math.round(avg)) : 'لا توجد تقييمات' })}
@@ -15073,7 +15150,7 @@ Pages.vault = async (ctx) => {
     const tags = [...new Set(live.flatMap((n) => n.tags || []))].sort((a, b) => AR_COLL.compare(a, b));
     const cnt = (v) => all.filter((n) => inView(n, v)).length;
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ title: 'الملاحظات', sub: 'ملاحظات العمل والمهام اليومية والحسابات والاشتراكات. كل ملاحظة يراها من يختاره كاتبها: هو وحده، أو أشخاص ومجموعات، أو كل من يصل إلى الملاحظات', illu: 'key', actions: html`${canUser(Auth.user, 'users.manage') ? html`<a class="btn btn-ghost" href="#/settings?s=perms&p=vault.read">${UI.icon('key')} من يصل إليها</a>` : ''}${manage ? html`<button class="btn btn-ghost" data-act="groups">${UI.icon('users')} المجموعات <b class="tab-n">${fmtNum(VAULT._g.length)}</b></button><button class="btn btn-primary" data-act="new">${UI.icon('plus')} ملاحظة جديدة</button>` : ''}` })}
+      ${UI.pageHead({ title: 'الملاحظات', sub: 'ملاحظات العمل والمهام اليومية والحسابات والاشتراكات. كل ملاحظة يراها من يختاره كاتبها: هو وحده، أو أشخاص ومجموعات، أو كل من يصل إلى الملاحظات', illu: 'sticky', actions: html`${canUser(Auth.user, 'users.manage') ? html`<a class="btn btn-ghost" href="#/settings?s=perms&p=vault.read">${UI.icon('key')} من يصل إليها</a>` : ''}${manage ? html`<button class="btn btn-ghost" data-act="groups">${UI.icon('users')} المجموعات <b class="tab-n">${fmtNum(VAULT._g.length)}</b></button><button class="btn btn-primary" data-act="new">${UI.icon('plus')} ملاحظة جديدة</button>` : ''}` })}
       ${st.link ? html`<div class="banner tone-sky nt-banner">${UI.icon('external')}<div class="grow"><b>الملاحظات المرتبطة بـ${lk === 'ticket' ? 'البلاغ' : `«${Data.nameOf('departments', lid, 'الإدارة')}»`}</b></div>${manage ? html`<button type="button" class="btn btn-sm btn-soft" data-lnew>${UI.icon('plus')} ملاحظة مرتبطة</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-lclear>${UI.icon('x')} كل الملاحظات</button></div>` : ''}
       ${fresh.length ? Pages.noteInbox(fresh) : ''}
       ${due.length ? html`<div class="banner tone-amber mt">${UI.icon('clock')}<div class="grow"><b>${fmtNum(due.length)} اشتراك أو ترخيص انتهى أو يقترب انتهاؤه خلال ${fmtNum(VAULT.remindDays())} يوماً</b><div class="small">${due.slice(0, 5).map((n) => n.title).join('، ')}</div></div><button type="button" class="btn btn-sm btn-soft" data-view="due">عرضها</button></div>` : ''}
@@ -15489,7 +15566,7 @@ Pages.ccVault = (ctx) => {
     const people = Data.list('users').filter((u) => u.active && !isSysAccount(u) && !['monitor', 'supervisor'].includes(u.role));
     const readers = people.filter((u) => canUser(u, 'vault.read')), editors = people.filter((u) => canUser(u, 'vault.manage'));
     const who = (list, perm, label, hint, ic) => UI.panel({ title: `${label} (${fmtNum(list.length)})`, icon: ic, sub: hint, tools: um ? html`<a class="btn btn-sm btn-soft" href="#/settings?s=perms&p=${perm}">${UI.icon('key')} منح وسحب</a>` : '', body: list.length ? html`<div class="list pm-scroll">${list.slice(0, 12).map((u) => html`<div class="list-row">${UI.avatar(u, 'av-sm')}<div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${u.name}</b><div class="t-sub">${ROLES[u.role] || u.role}</div></div></div>`)}</div>${list.length > 12 ? html`<p class="faint small mt">و${fmtNum(list.length - 12)} غيرهم</p>` : ''}` : UI.noData('لا أحد غير المشرف') });
-    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'الملاحظات', sub: 'تشغيل القسم، ومدة التنبيه قبل انتهاء الاشتراكات والتراخيص، ومن يصل إلى الملاحظات. الفنيون والإداريون والمشرفون يصلون إليها افتراضياً، وكل ملاحظة يراها من يختاره كاتبها', illu: 'key', actions: VAULT.on() && canUser(Auth.user, 'vault.read') ? html`<a class="btn btn-ghost" href="#/vault">${UI.icon('external')} فتح الملاحظات</a>` : '' })}
+    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'الملاحظات', sub: 'تشغيل القسم، ومدة التنبيه قبل انتهاء الاشتراكات والتراخيص، ومن يصل إلى الملاحظات. الفنيون والإداريون والمشرفون يصلون إليها افتراضياً، وكل ملاحظة يراها من يختاره كاتبها', illu: 'sticky', actions: VAULT.on() && canUser(Auth.user, 'vault.read') ? html`<a class="btn btn-ghost" href="#/vault">${UI.icon('external')} فتح الملاحظات</a>` : '' })}
       <div class="grid g-main">${UI.panel({ title: 'القسم', icon: 'sliders', body: html`<div class="form-grid">${UI.field({ name: 'on', type: 'switch', text: 'تشغيل القسم وإظهاره للمخوّلين', wide: true }, VAULT.on() ? 1 : 0)}${UI.field({ name: 'remind', label: 'التنبيه قبل انتهاء الاشتراك أو الترخيص بـ (يوم)', type: 'number', min: 1, max: 365 }, VAULT.remindDays())}</div>${ed ? html`<button class="btn btn-primary mt" data-act="vsave">${UI.icon('check')} حفظ</button>` : html`<p class="faint small mt">${UI.icon('lock')} لا تملك صلاحية تغيير هذا الإعداد</p>`}` })}
       <div class="stack">${who(readers, 'vault.read', 'يصلون إلى الملاحظات', 'يرون ما يُرسل لهم، وما يُرسل للجميع', 'eye')}${who(editors, 'vault.manage', 'يكتبون الملاحظات', 'يكتبون الملاحظات والمهام ويختارون من يراها وينشئون المجموعات', 'edit')}</div></div>`);
     if (!ed) $$('input', ctx.view).forEach((i) => { i.disabled = true; });
@@ -16804,7 +16881,7 @@ Pages.controlCenter = async (ctx) => {
     <main class="cc-main"></main></div>`);
   const main = $('.cc-main', ctx.view), nav = $('.cc-nav', ctx.view);
   const home = () => CCX.home(groups, allowed);
-  const home0 = () => html`${UI.pageHead({ title: 'الإعدادات ومركز التحكم', sub: 'كل التعديلات والإضافات في مكان واحد — يظهر لك ما تملك صلاحيته فقط', illu: 'ups' })}
+  const home0 = () => html`${UI.pageHead({ title: 'الإعدادات ومركز التحكم', sub: 'كل التعديلات والإضافات في مكان واحد — يظهر لك ما تملك صلاحيته فقط', illu: 'controls' })}
     <div class="cc-status">${[['مركز التقييم', (Data.c.ratingCfg || {}).center !== 0, 'ratings'], ['طلب التقييم', Ratings.cfg().on, 'ratings'], ['الإسناد التلقائي', (Data.c.settings.autoAssign || {}).on !== 0, 'handling'], ['الإغلاق التلقائي', Data.c.settings.autoClose !== 0, 'handling'], ['التعبئة الفورية', FF.on(), 'forms'], [XM.name(), XM.on(), 'extmaint'], ['الملاحظات', VAULT.on(), 'vault'], ['قوالب الاستمارات', !!(VL.data().tpls || []).length, 'vouchers']].map(([l, on, k]) => (allowed.some((x) => x[0] === k) ? html`<button type="button" class="cc-st ${on ? 'on' : 'off'}" data-cc="${k}" title="فتح الإعداد"><i></i>${l}: ${on ? 'مفعّل' : 'موقوف'}</button>` : html`<span class="cc-st ${on ? 'on' : 'off'}"><i></i>${l}: ${on ? 'مفعّل' : 'موقوف'}</span>`))}</div>
     ${groups.map(([g, gi, items]) => html`<section class="cc-sec"><h3>${UI.icon(gi)} ${g}</h3><div class="cc-tiles">${items.map(([k, l, ic, , dsc]) => html`<button type="button" class="cc-tile" data-cc="${k}"><span class="cc-ti">${UI.icon(ic)}</span><b>${l}</b><small>${dsc}</small></button>`)}</div></section>`)}`;
   const open = async (s) => {
@@ -18724,7 +18801,7 @@ Pages.ccSounds = (ctx) => {
   const st = { c: Snd.central() };
   const draw = () => {
     const c = st.c, tv = c.tv, voice = TvSound.voice();
-    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'الأصوات والتنبيهات', sub: 'أصوات الإشعارات لكل المستخدمين، وتنبيهات شاشات العرض الصوتية', illu: 'bell' })}
+    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'الأصوات والتنبيهات', sub: 'أصوات الإشعارات لكل المستخدمين، وتنبيهات شاشات العرض الصوتية', illu: 'speaker' })}
       <div class="grid g-2">
         ${UI.panel({ title: 'إشعارات المستخدمين', icon: 'bell', body: html`<div class="stack" style="gap:14px">
           ${UI.field({ name: 'u_on', type: 'switch', text: 'تشغيل أصوات الإشعارات لكل المستخدمين' }, c.on !== 0)}
@@ -18893,7 +18970,7 @@ Pages.codesPanel = (t) => {
     tools: html`<button type="button" class="btn btn-ghost btn-sm" data-codescopy="${t.id}" title="نسخ القائمة كاملة">${UI.icon('copy')} نسخ</button><button type="button" class="btn btn-ghost btn-sm" data-codesprint="${t.id}">${UI.icon('print')} طباعة</button>`,
     body: html`<div class="codes-view">${list.map((p, i) => html`<div class="codes-vrow"><span class="code-n">${fmtNum(i + 1)}</span><b class="grow">${p.name || '—'}</b><span class="ltr codes-mil">${p.militaryNo || '—'}</span>${p.militaryNo ? html`<button type="button" class="icon-btn" data-codecopy="${p.militaryNo}" title="نسخ الرقم العسكري">${UI.icon('copy')}</button>` : ''}</div>`)}</div>` });
 };
-{ const cp0 = Pages.cardPanel; Pages.cardPanel = (t) => html`${cp0(t)}${Pages.codesPanel(t)}`; }
+/* الجولة 82: قائمة «نظام مسار» صارت تحت «التفاصيل» مباشرة (Pages.benefPanel) */
 document.addEventListener('click', async (e) => {
   const one = e.target.closest && e.target.closest('[data-codecopy]');
   if (one) { e.preventDefault(); UI.toast((await copyText(one.dataset.codecopy)) ? 'نُسخ الرقم العسكري' : 'تعذر النسخ', 'info', 2200); return; }
@@ -20308,13 +20385,13 @@ Pages.models = async (ctx) => {
     const rows = all.filter((m) => (st.arch || !st.type || MDL.typeOf(m) === st.type) && (!qn || SRCH.has(m.search || normalizeAr(m.name), qn)) && (st.arch || qn || st.linked || !fam.linked.has(m.id)));
     rowsNow = rows; const ids = new Set(rows.map((m) => m.id)); [...st.sel].forEach((id) => { if (!ids.has(id)) st.sel.delete(id); });
     const card = (m) => { const fm = st.arch ? [m] : [m, ...(fam.of.get(m.id) || [])], sp = MDL.specs(m, 5), s = fm.reduce((t, x) => t + (cnt.st.get(x.id) || 0), 0), d = fm.reduce((t, x) => t + (cnt.dp.get(x.id) || 0), 0), on = st.sel.has(m.id); return html`<article class="mdl-card${on ? ' sel' : ''}${m.archived ? ' arch' : ''}" data-mcard="${m.id}">
-      <header>${ed ? html`<label class="mdl-pick" title="تحديد"><input type="checkbox" data-mpick="${m.id}"${on ? raw(' checked') : ''} aria-label="تحديد ${m.name}"></label>` : ''}${UI.illu(itemIllu(m), 'mini')}<div class="grow" style="min-width:0"><b>${m.name}</b><small>${[MDL.sub(m), Data.nameOf('itemCategories', m.categoryId, '')].filter(Boolean).join(' · ')}</small></div>${m.archived ? html`<span class="chip tone-red" title="مؤرشف: مخفي من المخزن والقوائم، وسجله باقٍ">${UI.icon('archive')} مؤرشف</span>` : isSerialItem(m) ? html`<span class="chip tone-slate" title="يُتابع برقمه التسلسلي">${UI.icon('hash')}</span>` : ''}</header>
+      <header>${ed ? html`<label class="mdl-pick" title="تحديد"><input type="checkbox" data-mpick="${m.id}"${on ? raw(' checked') : ''} aria-label="تحديد ${m.name}"></label>` : ''}${DIC.cardIc(m, ed)}<div class="grow" style="min-width:0"><b>${m.name}</b><small>${[MDL.sub(m), Data.nameOf('itemCategories', m.categoryId, '')].filter(Boolean).join(' · ')}</small></div>${m.archived ? html`<span class="chip tone-red" title="مؤرشف: مخفي من المخزن والقوائم، وسجله باقٍ">${UI.icon('archive')} مؤرشف</span>` : isSerialItem(m) ? html`<span class="chip tone-slate" title="يُتابع برقمه التسلسلي">${UI.icon('hash')}</span>` : ''}</header>
       ${st.arch ? '' : MDB.badge(m, fam)}${sp.length ? html`<dl class="mdl-sp">${sp.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : html`<p class="mdl-empty">${UI.icon('info')} لم تُعبّأ مواصفاته بعد${ed && !m.archived ? ' — اضغط تعديل' : ''}</p>`}
       <div class="mdl-cnt"><span title="في المخازن">${UI.icon('warehouse')} ${fmtNum(s)}</span><span title="في عهدة الإدارات">${UI.icon('building')} ${fmtNum(d)}</span><a class="mdl-more" href="#/inventory/items/${m.id}">${UI.icon('external')} الصنف</a></div>
       <footer>${m.archived ? html`${ed ? html`<button type="button" class="btn btn-soft btn-xs" data-mrestore="${m.id}">${UI.icon('undo')} استعادة</button>` : ''}<span class="grow"></span>` : html`${MDL.canStore() ? html`<button type="button" class="btn btn-soft btn-xs" data-bulkadd="store" data-item="${m.id}">${UI.icon('warehouse')} للمخزن</button>` : ''}${MDL.canDept() ? html`<button type="button" class="btn btn-soft btn-xs" data-bulkadd="dept" data-item="${m.id}">${UI.icon('building')} لإدارة / مكتب</button>` : ''}<span class="grow"></span>${ed ? html`<button type="button" class="btn btn-soft btn-xs map-btn${m.approved ? ' on' : ''}" data-mapply="${m.id}" title="${m.approved ? 'نموذج معتمد — إعادة تطبيقه على الأجهزة' : 'اعتماد النموذج وتطبيق مواصفاته على الأجهزة المسجلة'}">${UI.icon('check')} ${m.approved ? 'معتمد' : 'اعتماد'}</button><button type="button" class="icon-btn" data-mdupe="${m.id}" title="نسخة معدّلة">${UI.icon('copy')}</button><button type="button" class="icon-btn" data-imove="${m.id}" title="نقل إلى مجلد">${UI.icon('swap')}</button><button type="button" class="icon-btn" data-medit="${m.id}" title="تعديل النموذج">${UI.icon('edit')}</button><button type="button" class="icon-btn danger" data-mdel="${m.id}" title="حذف النموذج">${UI.icon('trash')}</button>` : ''}`}</footer></article>`; };
     const addTile = ed && !st.arch && !qn ? html`<button type="button" class="mdl-card mdl-add" data-act="new"><span class="mdl-addic">${UI.icon('plus')}</span><b>نموذج جديد</b><small>${st.type ? `في «${Data.nameOf('itemCategories', st.type, '')}»` : 'حاسب، شاشة، طابعة، ملحق…'}</small></button>` : '';
     ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'نماذج الأجهزة', sub: 'نموذج لكل جهاز بمواصفاته يُكتب مرة واحدة، ثم يُضاف إلى المخزن أو إلى الإدارات والأقسام والمكاتب باسمه فقط — عدة أنواع في خطوة واحدة', illu: 'laptop',
-      actions: html`<button class="btn btn-ghost" data-mdlprint>${UI.icon('print')} طباعة النماذج</button>${ed ? html`<button class="btn btn-ghost" data-mundo title="إرجاع الأجهزة إلى ما كانت عليه قبل آخر اعتماد">${UI.icon('undo')} تراجع عن آخر اعتماد</button>` : ''}${ed ? html`<button class="btn btn-soft mdb-btn" data-act="mdb" title="يبني نموذجاً لكل موديل من الأجهزة الموزعة في الإدارات والمخازن">${UI.icon('layers')} بناء النماذج من الأجهزة</button>` : ''}${ed ? html`<button class="btn btn-ghost" data-act="sug">${UI.icon('sparkle')} نماذج مقترحة</button><button class="btn btn-ghost" data-act="kits">${UI.icon('box')} الحزم <b class="tab-n">${fmtNum(MDL.kits().length)}</b></button>` : ''}${MDL.canStore() || MDL.canDept() ? html`<button class="btn btn-soft" data-bulkadd="${MDL.canStore() ? 'store' : 'dept'}">${UI.icon('layers')} إضافة أجهزة دفعة واحدة</button>` : ''}${ed ? html`<button class="btn btn-primary" data-act="new">${UI.icon('plus')} نموذج جديد</button>` : ''}` })}
+      actions: html`${DIC.can() ? html`<button class="btn btn-ghost" data-dictypes>${UI.icon('palette')} أيقونات الأنواع</button>` : ''}<button class="btn btn-ghost" data-mdlprint>${UI.icon('print')} طباعة النماذج</button>${ed ? html`<button class="btn btn-ghost" data-mundo title="إرجاع الأجهزة إلى ما كانت عليه قبل آخر اعتماد">${UI.icon('undo')} تراجع عن آخر اعتماد</button>` : ''}${ed ? html`<button class="btn btn-soft mdb-btn" data-act="mdb" title="يبني نموذجاً لكل موديل من الأجهزة الموزعة في الإدارات والمخازن">${UI.icon('layers')} بناء النماذج من الأجهزة</button>` : ''}${ed ? html`<button class="btn btn-ghost" data-act="sug">${UI.icon('sparkle')} نماذج مقترحة</button><button class="btn btn-ghost" data-act="kits">${UI.icon('box')} الحزم <b class="tab-n">${fmtNum(MDL.kits().length)}</b></button>` : ''}${MDL.canStore() || MDL.canDept() ? html`<button class="btn btn-soft" data-bulkadd="${MDL.canStore() ? 'store' : 'dept'}">${UI.icon('layers')} إضافة أجهزة دفعة واحدة</button>` : ''}${ed ? html`<button class="btn btn-primary" data-act="new">${UI.icon('plus')} نموذج جديد</button>` : ''}` })}
       ${ed && !st.arch ? MDB.banner(live, fam, cnt) : ''}
       <section class="panel"><div class="toolbar"><div class="search-box">${UI.icon('search')}<input id="mdq" type="search" placeholder="ابحث بالاسم أو الماركة أو الموديل أو أي مواصفة" value="${st.q}"></div>${fam.linked.size && !st.arch ? html`<label class="chk mdb-tg"><input type="checkbox" data-mlinked${st.linked ? raw(' checked') : ''}> إظهار الأصناف المرتبطة بنماذجها (${fmtNum(fam.linked.size)})</label>` : ''}</div>
         <div class="tabs mdl-tabs"><button type="button" class="tab${st.type || st.arch ? '' : ' active'}" data-mtype="">${UI.icon('grid')} الكل <b class="tab-n">${fmtNum(live.length - fam.linked.size)}</b></button>${types.map((c) => { const n = live.filter((m) => MDL.typeOf(m) === c.id && !fam.linked.has(m.id)).length; return html`<button type="button" class="tab${!st.arch && st.type === c.id ? ' active' : ''}${c.tone ? ` tone-${c.tone} tab-tone` : ''}" data-mtype="${c.id}">${c.name} <b class="tab-n">${fmtNum(n)}</b></button>`; })}${ed && archived.length ? html`<button type="button" class="tab mdl-archtab${st.arch ? ' active' : ''}" data-march>${UI.icon('archive')} المؤرشفة <b class="tab-n">${fmtNum(archived.length)}</b></button>` : ''}</div>
@@ -20805,7 +20882,7 @@ SYNC_SCOPED.push('deptLends');
 STORE_EVENTS.deptLends = ['inventory'];
 { const g = WIPE_GROUPS.find((x) => x[0] === 'inventory'); if (g && Array.isArray(g[3])) ['workstations', 'deptLends'].forEach((s) => { if (!g[3].includes(s)) g[3].push(s); }); }
 const WS_KINDS = [
-  { k: 'pc', il: 'computer', is: (it) => IC.chain(it.categoryId).some((c) => c.id === 'ic_laptop') || /حاسب|كمبيوتر|laptop|desktop|optiplex|thinkpad|elitebook|prodesk|latitude/i.test(it.name) },
+  { k: 'pc', il: 'tower', is: (it) => IC.chain(it.categoryId).some((c) => c.id === 'ic_laptop') || /حاسب|كمبيوتر|laptop|desktop|optiplex|thinkpad|elitebook|prodesk|latitude/i.test(it.name) },
   { k: 'monitor', il: 'display', is: (it) => IC.chain(it.categoryId).some((c) => c.id === 'ic_monitor') || /^شاشة|monitor/i.test(it.name) },
   { k: 'keyboard', il: 'keyboard', is: (it) => /لوحة مفاتيح|keyboard|طقم/i.test(it.name) },
   { k: 'mouse', il: 'mouse', is: (it) => /ماوس|mouse/i.test(it.name) },
@@ -20814,7 +20891,9 @@ const WS_KINDS = [
   { k: 'ups', il: 'ups', is: (it) => IC.chain(it.categoryId).some((c) => c.id === 'ic_power') },
   { k: 'phone', il: 'phone', is: (it) => /هاتف|phone/i.test(it.name) }
 ];
-const cmIllu = (it) => { if (!it) return 'box'; const k = WS_KINDS.find((x) => x.is(it)); if (k) return k.k === 'pc' && /محمول|laptop|notebook/i.test(`${it.name} ${it.model || ''}`) ? 'laptop' : k.il; return ((IC.chain(it.categoryId).reverse().find((c) => c.illustration && c.illustration !== 'box')) || {}).illustration || 'box'; };
+const cmIllu0 = (it) => { if (!it) return 'box'; const k = WS_KINDS.find((x) => x.is(it)); if (k) return k.k === 'pc' && /محمول|laptop|notebook/i.test(`${it.name} ${it.model || ''}`) ? 'laptop' : k.il; return ((IC.chain(it.categoryId).reverse().find((c) => c.illustration && c.illustration !== 'box')) || {}).illustration || 'box'; };
+/* الجولة 82: الأيقونة التي يختارها المشرف للنموذج أو لنوعه تسبق الافتراضية في كل مكان */
+const cmIllu = (it) => { let r = ''; try { r = DIC.ref(it); } catch (_) { r = ''; } return r || cmIllu0(it); };
 const WS = {
   canEdit: () => !!Auth.user && ['custody.direct', 'inventory.move', 'inventory.manage'].some((k) => canUser(Auth.user, k)),
   all: () => DB.getAll('workstations'),
@@ -21124,7 +21203,7 @@ Pages.custodyMap = async (ctx) => {
     const acts = (w) => (canE ? html`<span class="org-acts cm-wsacts"><button type="button" class="icon-btn" data-wsren="${w.id}" title="تسمية المحطة">${UI.icon('tag')}</button><button type="button" class="icon-btn" data-wsed="${w.id}" title="تعديل المحطة وأجهزتها">${UI.icon('edit')}</button><button type="button" class="icon-btn" data-wsmove="${w.id}" title="نقل إلى مكتب آخر">${UI.icon('swap')}</button><button type="button" class="icon-btn danger" data-wsdel="${w.id}" title="حذف المحطة">${UI.icon('trash')}</button></span>` : '');
     const drg = (k, id) => (canE ? raw(` draggable="true" data-mdrag="${k}:${id}"`) : '');
     const holder = (w) => { const ps = WS.holders(w).map((id) => Data.c.users.get(id)).filter(Boolean); return ps.length ? html`<span class="cm-holders${ps.length > 1 ? ' multi' : ''}">${ps.slice(0, 3).map((p) => html`<span class="cm-holder"${drg('p', p.id)} title="${canE ? 'اسحبه إلى محطة أخرى، أو إلى «موظفو المكتب» لفك التخصيص' : p.name}">${UI.avatar(p, 'av-sm')}<span>${p.name}</span></span>`)}${ps.length > 3 ? html`<span class="cm-holder more" title="${ps.slice(3).map((p) => p.name).join('، ')}">+${fmtNum(ps.length - 3)}</span>` : ''}${ps.length > 1 ? html`<i class="cm-cotag" title="محطة مشتركة بين ${fmtNum(ps.length)} موظفين">${UI.icon('users')} مشتركة</i>` : ''}</span>` : html`<small class="cm-noholder">${UI.icon('user-plus')} بلا موظف${canE ? ' — اسحبه هنا' : ''}</small>`; };
-    const wsBox = (w) => html`<div class="oc-box cm-node cm-wsbox tone-${w.tone || 'sky'}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}<span class="oc-ic">${UI.icon(w.icon || 'o3d:office')}</span><em>${UI.icon('monitor')} محطة عمل</em><b>${wsName(w)}</b>${holder(w)}${CMV.scene(wsLines(w), items, 'xs')}<span class="cm-n${WS.count(w) ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(WS.count(w))}</span>${pendAt(`w:${w.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`w:${w.id}`))}</span>` : ''}</div>`;
+    const wsBox = (w) => html`<div class="oc-box cm-node cm-wsbox${String(w.name || '').trim() ? '' : ' dk-auto'} tone-${w.tone || 'sky'}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}<span class="oc-ic">${UI.icon(w.icon || 'o3d:office')}</span><em>${UI.icon('monitor')} محطة عمل</em><b>${wsName(w)}</b>${holder(w)}${CMV.scene(wsLines(w), items, 'xs')}<span class="cm-n${WS.count(w) ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(WS.count(w))}</span>${pendAt(`w:${w.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`w:${w.id}`))}</span>` : ''}</div>`;
     const people = Data.list('users').filter((x) => x.active !== 0 && !isSysAccount(x) && x.unitId === u.id), noWs = people.filter((p) => !ws.some((w) => WS.has(w, p.id))).length;
     /* الجذر: المكتب نفسه بملخص سطر واحد (المحطات تحته، والمشتركة في رفّها) */
     const rootBox = () => { const n = T.total(u.id), p = pendAt(`u:${u.id}`); return html`<div class="oc-box cm-node cm-root tone-${CML(u).tone}" data-cdrop="u:${u.id}" tabindex="0"><span class="oc-ic">${UI.icon(CML(u).icon)}</span><em>${UT(u).label}</em><b>${u.name}</b><span class="cm-n${n ? '' : ' zero'}">${UI.icon('box')} ${fmtNum(n)}</span>${CTX2.kbar(T.itemsOf(u.id), items, 5, 'cm')}<small class="cm-rootsum">${fmtNum(ws.length)} محطة · ${fmtNum(shN)} مشترك${people.length ? ` · ${fmtNum(people.length)} موظف` : ''}</small>${tmpBadge(u.id)}${p ? html`<span class="cm-pend">+${fmtNum(p)}</span>` : ''}</div>`; };
@@ -21141,7 +21220,7 @@ Pages.custodyMap = async (ctx) => {
     const kidCards = kids.length ? html`<div class="cm-kids">${kids.map((k) => html`<div class="cm-row tone-${CML(k).tone}" data-cdrop="u:${k.id}" data-cnode="u:${k.id}" tabindex="0"><span class="cm-ric">${UI.icon(CML(k).icon)}</span><div class="grow"><b>${k.name}</b><small>${UT(k).label}</small></div>${CTX2.kbar(T.itemsOf(k.id), items, 4, 'cm')}${tmpBadge(k.id)}<span class="cm-n">${UI.icon('box')} ${fmtNum(T.total(k.id))}</span></div>`)}</div>` : '';
     if (grid) {
       const dv = CM.get('dview', 'scene');
-      const deskCard = (w) => html`<article class="dk-card tone-${w.tone || 'sky'}${WSX.isSel(w.id) ? ' wsx-on' : ''}${WSX.mode === w.unitId ? ' wsx-mode' : ''}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}${WSX.box(w)}<header><span class="cm-wsic sm">${UI.icon(w.icon || 'o3d:office')}</span><div class="grow"><b>${wsName(w)}</b>${holder(w)}</div><span class="dk-n" title="عدد الأجهزة">${UI.icon('box')} ${fmtNum(WS.count(w))}</span>${pendAt(`w:${w.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`w:${w.id}`))}</span>` : ''}</header>${dv === 'tiles' ? CMV.tiles(wsLines(w), items) || html`<div class="dk-empty">${UI.icon('box')} لا أجهزة — اسحب نموذجاً إلى هنا</div>` : CMV.scene(wsLines(w), items, 'md')}${w.note ? html`<small class="dk-note">${UI.icon('info')} ${w.note}</small>` : ''}</article>`;
+      const deskCard = (w) => html`<article class="dk-card${String(w.name || '').trim() ? '' : ' dk-auto'} tone-${w.tone || 'sky'}${WSX.isSel(w.id) ? ' wsx-on' : ''}${WSX.mode === w.unitId ? ' wsx-mode' : ''}" data-cdrop="w:${w.id}" data-cnode="w:${w.id}" data-mord="ws:${w.id}"${drg('ws', w.id)} tabindex="0">${acts(w)}${WSX.box(w)}<header><span class="cm-wsic sm">${UI.icon(w.icon || 'o3d:office')}</span><div class="grow"><b>${wsName(w)}</b>${holder(w)}</div><span class="dk-n" title="عدد الأجهزة">${UI.icon('box')} ${fmtNum(WS.count(w))}</span>${pendAt(`w:${w.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`w:${w.id}`))}</span>` : ''}</header>${dv === 'tiles' ? CMV.tiles(wsLines(w), items) || html`<div class="dk-empty">${UI.icon('box')} لا أجهزة — اسحب نموذجاً إلى هنا</div>` : CMV.scene(wsLines(w), items, 'md', w)}${w.note ? html`<small class="dk-note">${UI.icon('info')} ${w.note}</small>` : ''}</article>`;
       const shCard = () => html`<article class="dk-card dk-shared tone-${lk.tone || 'amber'}" data-cdrop="u:${u.id}" data-cshared="${u.id}" data-mord="sh:${u.id}"${drg('sh', u.id)} tabindex="0" role="button">${canE ? html`<span class="org-acts"><button type="button" class="icon-btn" data-shed="${u.id}" title="الاسم والأيقونة واللون">${UI.icon('palette')}</button></span>` : ''}<header><span class="cm-shic">${shIc(lk)}</span><div class="grow"><b>${lk.name || 'أجهزة مشتركة'}</b><small>${lk.note || 'للمكتب كله، غير مخصصة لموظف'}</small></div><span class="dk-n">${UI.icon('box')} ${fmtNum(shN)}</span>${pendAt(`u:${u.id}`) ? html`<span class="cm-pend">+${fmtNum(pendAt(`u:${u.id}`))}</span>` : ''}</header>${CMV.tiles([...sh], items) || html`<div class="dk-empty">${UI.icon('info')} أفلت هنا طابعة أو ماسحاً للمكتب كله</div>`}<i class="cm-shrib">${UI.icon('users')} مشتركة</i></article>`;
       return html`<div class="cm-zone" data-cdrop="u:${u.id}"><div class="cm-toolsrow">${tools}</div>${pstrip()}<div class="dk-grid">${WS.row(u.id, ws).map((x) => (x.sh ? shCard() : deskCard(x.w)))}</div>${ws.length ? '' : html`<p class="hint" style="text-align:center">لا محطات بعد. ${canE ? 'أضف «محطة عمل» لكل موظف، أو «محطة لكل موظف» دفعة واحدة.' : ''}</p>`}
         ${tl.length ? sec('clock', 'مستخدمة هنا مؤقتاً من العهدة العامة', tl.reduce((s, l) => s + l.qty, 0), lendRows(tl)) : ''}
@@ -21154,8 +21233,8 @@ Pages.custodyMap = async (ctx) => {
       ${kidCards ? sec('layers', 'الفروع التابعة', kids.length, kidCards) : ''}</div>`;
   };
   /* محطة العمل: أجهزتها شبكة أو قائمة، والضغط على الجهاز يعرض تفاصيله */
-  const wsView = (w) => html`<div class="cm-zone" data-cdrop="w:${w.id}"><div class="cm-wshead tone-${w.tone || 'sky'}"><span class="cm-wsic lg">${UI.icon(w.icon || 'o3d:office')}</span><div class="grow"><b>${wsName(w)}</b>${WS.holders(w).length ? html`<small>${UI.icon(WS.holders(w).length > 1 ? 'users' : 'user')} ${WS.holders(w).map((x) => Data.userName(x)).join('، ')}${WS.holders(w).length > 1 ? ' — محطة مشتركة' : ''}</small>` : ''}${w.note ? html`<small>${w.note}</small>` : ''}<small>${fmtNum(WS.count(w))} جهاز · أفلت النماذج هنا لإضافتها إلى المحطة</small></div>${WS.canEdit() ? html`<button type="button" class="btn btn-ghost btn-sm" data-wsren="${w.id}">${UI.icon('tag')} تسمية</button>` : ''}${WS.canEdit() ? html`<button type="button" class="btn btn-soft btn-sm" data-wsed="${w.id}">${UI.icon('edit')} تعديل وربط أجهزة</button><button type="button" class="btn btn-ghost btn-sm" data-wsmove="${w.id}">${UI.icon('swap')} نقل</button><button type="button" class="btn btn-ghost btn-sm danger" data-wsdel="${w.id}">${UI.icon('trash')} حذف</button>` : ''}</div>
-    <div class="dk-stage tone-${w.tone || 'sky'}">${CMV.scene(wsLines(w), items, 'lg')}</div>
+  const wsView = (w) => html`<div class="cm-zone" data-cdrop="w:${w.id}"><div class="cm-wshead tone-${w.tone || 'sky'}"><span class="cm-wsic lg">${UI.icon(w.icon || 'o3d:office')}</span><div class="grow"><b>${wsName(w)}</b>${WS.holders(w).length ? html`<small>${UI.icon(WS.holders(w).length > 1 ? 'users' : 'user')} ${WS.holders(w).map((x) => Data.userName(x)).join('، ')}${WS.holders(w).length > 1 ? ' — محطة مشتركة' : ''}</small>` : ''}${w.note ? html`<small>${w.note}</small>` : ''}<small title="أفلت النماذج هنا لإضافتها إلى المحطة">${fmtNum(WS.count(w))} جهاز</small></div>${WS.canEdit() ? html`<span class="cm-wshacts"><button type="button" class="btn btn-soft btn-sm" data-wsed="${w.id}" title="تعديل أجهزة المحطة وربطها">${UI.icon('edit')} تعديل</button><button type="button" class="icon-btn" data-wsren="${w.id}" title="تسمية المحطة" aria-label="تسمية المحطة">${UI.icon('tag')}</button><button type="button" class="icon-btn" data-wsmove="${w.id}" title="نقل إلى مكتب آخر" aria-label="نقل إلى مكتب آخر">${UI.icon('swap')}</button><button type="button" class="icon-btn danger" data-wsdel="${w.id}" title="حذف المحطة" aria-label="حذف المحطة">${UI.icon('trash')}</button></span>` : ''}</div>
+    <div class="dk-stage tone-${w.tone || 'sky'}">${CMV.scene(wsLines(w), items, 'lg', w)}</div>
     ${sec('box', 'أجهزة المحطة', WS.count(w), html`${WSS.view(w, items) || html`<p class="hint">لا أجهزة في هذه المحطة بعد. اسحب نموذجاً إليها، أو اربط من أجهزة المكتب المشتركة.</p>`}${CMSN.block(CM.pend.filter((l) => l.wsId === w.id), items)}`)}</div>`;
   const tray = () => {
     if (!CM.pend.length) return html`<div class="cm-trayempty">${UI.icon('info')} اسحب النماذج من اللوحة إلى أي إدارة أو قسم أو مكتب أو محطة${canStore ? ' أو مخزن' : ''}، فتظهر هنا لتعديل العدد والأرقام التسلسلية قبل الحفظ.</div>`;
@@ -21176,7 +21255,7 @@ Pages.custodyMap = async (ctx) => {
   };
   const main = () => {
     const tot = CM.pend.reduce((s, l) => s + l.qty, 0);
-    return html`${UI.pageHead({ crumbs: html`<a href="#/inventory/departments">عهدة الإدارات</a>`, title: 'توزيع العهدة على الهيكل', sub: 'اختر الإدارة فيظهر هيكلها بعهدته. اضغط أي موضع لدخوله، واسحب نماذج الأجهزة إلى أي قسم أو وحدة أو مكتب أو محطة عمل أو إلى العهدة العامة، ثم عدّل العدد واحفظ', illu: 'network', actions: html`<button class="btn ${CM.pend.length ? 'btn-primary' : 'btn-ghost'}" data-cmjump>${UI.icon('clipboard')} قائمة التوزيع${CM.pend.length ? ` (${fmtNum(tot)})` : ''}</button><a class="btn btn-ghost" href="#/inventory/models">${UI.icon('layers')} نماذج الأجهزة</a>` })}
+    return html`${UI.pageHead({ crumbs: html`<a href="#/inventory/departments">عهدة الإدارات</a>`, title: 'توزيع العهدة على الهيكل', sub: 'اختر الإدارة فيظهر هيكلها بعهدته. اضغط أي موضع لدخوله، واسحب نماذج الأجهزة إلى أي قسم أو وحدة أو مكتب أو محطة عمل أو إلى العهدة العامة، ثم عدّل العدد واحفظ', illu: 'orgtree', actions: html`<button class="btn ${CM.pend.length ? 'btn-primary' : 'btn-ghost'}" data-cmjump>${UI.icon('clipboard')} قائمة التوزيع${CM.pend.length ? ` (${fmtNum(tot)})` : ''}</button><a class="btn btn-ghost" href="#/inventory/models">${UI.icon('layers')} نماذج الأجهزة</a>` })}
       ${cbar ? html`<div class="cm-cbar">${cbar}</div>` : ''}
       <div class="cm-depbar"><b class="cm-depl">${UI.icon('building')} الإدارة <small>${fmtNum(T.deps.length)}</small></b><div class="search-box cm-depq">${UI.icon('search')}<input type="search" data-cmdq placeholder="ابحث عن إدارة…" aria-label="ابحث عن إدارة"></div><div class="cm-deps">${T.deps.map((d) => html`<button type="button" class="cm-dep tone-${CMD(d).tone}${st.dep === d.id ? ' on' : ''}" data-cmdep="${d.id}" data-cdrop="d:${d.id}">${UI.icon(CMD(d).icon)}<b>${d.name}</b><small>${fmtNum(T.depQty.get(d.id) || 0)}</small>${pendAt(`d:${d.id}`) ? html`<em class="cm-pend">+</em>` : ''}</button>`)}</div></div>
       ${stores()}
@@ -22994,7 +23073,7 @@ Pages.vouchers = async (ctx) => {
   if (!VC.PERIODS.some(([k]) => k === st.per)) st.per = 'all';
   const canCart = Auth.can('inventory.move') || Auth.can('loans.manage');
   let rows = [], its = new Map();
-  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'السندات', sub: 'اضغط أي سند لمعاينته كما سيُطبع مع بياناته. أرشيف كل السندات: الصرف والإعارة والنقل والاستبدال والإرجاع وكشوف توزيع العهدة. ابحث في أي شيء داخل السند، وصفِّ بالنوع والإدارة والمدة، ثم اعرض السند أو أعد طباعته', illu: 'card', actions: html`<button class="btn btn-ghost" data-vcx>${UI.icon('download')} تصدير النتائج</button>${canCart ? html`<button class="btn btn-primary" data-act="cart">${UI.icon('cart')} سلة جديدة</button>` : ''}` })}
+  ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'السندات', sub: 'اضغط أي سند لمعاينته كما سيُطبع مع بياناته. أرشيف كل السندات: الصرف والإعارة والنقل والاستبدال والإرجاع وكشوف توزيع العهدة. ابحث في أي شيء داخل السند، وصفِّ بالنوع والإدارة والمدة، ثم اعرض السند أو أعد طباعته', illu: 'stamp', actions: html`<button class="btn btn-ghost" data-vcx>${UI.icon('download')} تصدير النتائج</button>${canCart ? html`<button class="btn btn-primary" data-act="cart">${UI.icon('cart')} سلة جديدة</button>` : ''}` })}
     <div class="vc-types" data-vtypes></div>
     <section class="panel vc-panel">
       <div class="vc-filters">
@@ -25882,7 +25961,7 @@ const INVR = {
   async page(ctx) {
     const st = { scope: 'all', depts: new Set(), warehouseId: '', cat: '', brand: '', q: '', mode: INVR.getMode(), models: null };
     const cats = Data.list('itemCategories').map((c) => ({ value: c.id, label: IC.label(c.id) })).sort((a, b) => AR_COLL.compare(a.label, b.label));
-    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'تقرير المخزون والعهد', sub: 'تفصيلي بالفئات والموديلات وعدد كل موديل، أو عام بالفئات فقط، مع الطباعة والتصدير', illu: 'display', actions: html`<button class="btn" data-act="xls">${UI.icon('download')} تصدير Excel</button><button class="btn btn-primary" data-act="print">${UI.icon('print')} طباعة</button>` })}
+    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'تقرير المخزون والعهد', sub: 'تفصيلي بالفئات والموديلات وعدد كل موديل، أو عام بالفئات فقط، مع الطباعة والتصدير', illu: 'report', actions: html`<button class="btn" data-act="xls">${UI.icon('download')} تصدير Excel</button><button class="btn btn-primary" data-act="print">${UI.icon('print')} طباعة</button>` })}
       <section class="panel"><div class="toolbar invr-tb">
         <div class="seg" role="radiogroup" aria-label="نوع التقرير">${[['detail', 'تفصيلي', 'layers'], ['general', 'عام (الفئات)', 'grid']].map(([k, l, ic]) => html`<label><input type="radio" name="rmode" value="${k}"${st.mode === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>
         <div class="seg" role="radiogroup" aria-label="النطاق">${[['all', 'المخازن وكل الإدارات'], ['store', 'المخزن فقط'], ['depts', 'كل الإدارات'], ['pick', 'إدارات محددة']].map(([k, l]) => html`<label><input type="radio" name="scope" value="${k}"${st.scope === k ? raw(' checked') : ''}><span>${l}</span></label>`)}</div>
@@ -27612,8 +27691,8 @@ const WSS = {
     const U = WSS.units(w, items), mode = WSS.mode(), full = WSS.det() === 'full', edit = WS.canEdit();
     const kinds = (list) => list.reduce((a, u) => { const k = CMV.kind(u.it); a[k] = (a[k] || 0) + 1; return a; }, {});
     const fk = kinds(U.free), canAuto = edit && (fk.pc || 0) > 0 && (fk.monitor || 0) > 0;
-    const head = html`<div class="wss-tb"><span class="wss-tip">${UI.icon('info')} ${WSS.armed ? 'اضغط الجهاز الذي تدمجه معه، أو Esc للإلغاء' : 'اسحب جهازاً وأفلته فوق آخر لدمجهما في طقم بإطار واحد'}</span><span class="grow"></span>${canAuto ? html`<button type="button" class="btn btn-soft btn-sm" data-wssauto="${w.id}">${UI.icon('sparkle')} تجميع تلقائي</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-wssprint="${w.id}">${UI.icon('print')} بطاقة جرد المحطة</button></div>`;
-    const warn = (() => { const all = [...U.free, ...U.sets.flatMap((x) => x.members)], k = kinds(all); const pcs = k.pc || 0, mons = k.monitor || 0, setPc = U.sets.filter((x) => x.members.some((m) => CMV.kind(m.it) === 'pc')).length; return pcs > 1 && setPc < Math.min(pcs, mons) ? html`<div class="wss-warn">${UI.icon('alert')} في المحطة ${fmtNum(pcs)} أجهزة و${fmtNum(mons)} شاشة، والمدموج منها ${fmtNum(setPc)} — ادمج كل جهاز بشاشته ليسهل الجرد</div>` : ''; })();
+    const head = html`<div class="wss-tb">${WSS.armed ? html`<span class="wss-tip on">${UI.icon('info')} اضغط الجهاز الذي تدمجه معه، أو Esc للإلغاء</span>` : html`<span class="wss-tip" tabindex="0" title="اسحب جهازاً وأفلته فوق آخر لدمجهما في طقم بإطار واحد" aria-label="اسحب جهازاً وأفلته فوق آخر لدمجهما في طقم بإطار واحد">${UI.icon('info')}</span>`}<span class="grow"></span>${canAuto ? html`<button type="button" class="btn btn-soft btn-sm" data-wssauto="${w.id}">${UI.icon('sparkle')} تجميع تلقائي</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-wssprint="${w.id}">${UI.icon('print')} بطاقة جرد المحطة</button></div>`;
+    const warn = (() => { const all = [...U.free, ...U.sets.flatMap((x) => x.members)], k = kinds(all); const pcs = k.pc || 0, mons = k.monitor || 0, setPc = U.sets.filter((x) => x.members.some((m) => CMV.kind(m.it) === 'pc')).length; return pcs > 1 && setPc < Math.min(pcs, mons) ? html`<div class="wss-warn" title="في المحطة ${fmtNum(pcs)} أجهزة و${fmtNum(mons)} شاشة، والمدموج منها ${fmtNum(setPc)} — ادمج كل جهاز بشاشته ليسهل الجرد">${UI.icon('alert')} ${fmtNum(Math.min(pcs, mons) - setPc)} بلا طقم</div>` : ''; })();
     let body;
     if (mode === 'list') {
       const rows = [...U.sets.flatMap((x) => x.members.map((u) => ({ u, set: x }))), ...U.free.map((u) => ({ u, set: null }))];
@@ -27622,7 +27701,7 @@ const WSS = {
       body = html`<div class="wss-tiles" data-wsfree>${[...U.sets.flatMap((x) => x.members.map((u) => WSS.tile(u, w, { set: x, badge: true }))), ...U.free.map((u) => WSS.tile(u, w))]}</div>`;
     } else {
       body = html`${U.sets.length ? html`<div class="wss-sets">${U.sets.map((x) => html`<section class="wss-set" data-wsset="${x.id}" style="--sc:${WSS.hex(x.color)}">
-          <header><i class="wss-dot"></i>${edit ? html`<input class="wss-name" data-wssname="${x.id}" value="${x.name || ''}" placeholder="طقم ${fmtNum(x.n)} — مثال: الجهاز الأيمن" aria-label="اسم الطقم">` : html`<b>${x.name || `طقم ${fmtNum(x.n)}`}</b>`}<small>${fmtNum(x.members.length)} أجهزة</small>${edit ? html`<button type="button" class="icon-btn" data-wsscolor="${x.id}" title="تغيير لون الإطار">${UI.icon('sparkle')}</button><button type="button" class="icon-btn" data-wssdel="${x.id}" title="فك الطقم (تبقى الأجهزة في المحطة)">${UI.icon('x')}</button>` : ''}</header>
+          <header><i class="wss-dot"></i>${edit ? html`<input class="wss-name" data-wssname="${x.id}" value="${x.name || ''}" placeholder="طقم ${fmtNum(x.n)}" aria-label="اسم الطقم">` : html`<b>${x.name || `طقم ${fmtNum(x.n)}`}</b>`}<small>${fmtNum(x.members.length)}</small>${edit ? html`<button type="button" class="icon-btn" data-wsscolor="${x.id}" title="تغيير لون الإطار">${UI.icon('sparkle')}</button><button type="button" class="icon-btn" data-wssdel="${x.id}" title="فك الطقم (تبقى الأجهزة في المحطة)">${UI.icon('x')}</button>` : ''}</header>
           <div class="wss-mem">${x.members.map((u) => WSS.tile(u, w, { set: x }))}</div></section>`)}</div>` : ''}
         ${U.free.length ? html`<section class="wss-free" data-wsfree><header>${UI.icon('box')} ${U.sets.length ? 'أجهزة غير مدموجة' : 'أجهزة المحطة'} <small>${fmtNum(U.free.length)}</small></header><div class="wss-tiles">${U.free.map((u) => WSS.tile(u, w))}</div></section>` : ''}`;
     }
@@ -31800,7 +31879,7 @@ Pages.custodyImport = async (ctx) => {
   const draw = () => {
     if (!ctx.alive()) return;
     const y = window.scrollY;
-    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'استيراد عهدة إدارة من Excel', sub: 'تُسجَّل أجهزة الإدارة في عهدتها مباشرة دون الخصم من المخزن، وتتوزع على أقسامها ووحداتها ومكاتبها حسب الملف، وما لا يُعرف مكانه يذهب إلى العام «قيد الفرز» لتنقله بعدها بالسحب.', illu: 'clipboard' })}${steps()}${closed()}${st.step === 1 ? view1() : st.step === 2 ? view2() : st.step === 3 ? view3() : view4()}`);
+    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'استيراد عهدة إدارة من Excel', sub: 'تُسجَّل أجهزة الإدارة في عهدتها مباشرة دون الخصم من المخزن، وتتوزع على أقسامها ووحداتها ومكاتبها حسب الملف، وما لا يُعرف مكانه يذهب إلى العام «قيد الفرز» لتنقله بعدها بالسحب.', illu: 'sheet' })}${steps()}${closed()}${st.step === 1 ? view1() : st.step === 2 ? view2() : st.step === 3 ? view3() : view4()}`);
     if (st.step === 3) window.scrollTo(0, y);
   };
   const load = async (file) => {
@@ -32043,6 +32122,297 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 82: أيقونات تطابق عناوينها، وأيقونة لكل نموذج ونوع، وبطاقات محطة أهدأ ══════════
+   ١) رسمة كل صفحة تطابق عنوانها، وشارات القائمة والإشعارات بأيقونة قسمها.
+   ٢) أيقونة لكل نموذج جهاز أو لنوعه كله (الحاسب صندوقاً مثلاً) تظهر في المحطات والمستكشف والنماذج والتوزيع.
+   ٣) تحت كل جهاز في المحطة: الحاسب باسمه في المجال ثم رقمه التسلسلي، والشاشة والطابعة وغيرهما برقمها التسلسلي فقط.
+   ٤) المحطة وما يشبهها أهدأ: الأدوات عند المرور، والإرشادات في تلميحات، وأشرطة المشرف شارات صغيرة. */
+Object.assign(ILLU_LABELS, { tower: 'صندوق الحاسب', clipboard: 'قائمة مهام', building: 'مبنى إداري', chart: 'رسوم بيانية', handover: 'تسليم وإرجاع', moves: 'حركات المخزون', orgtree: 'توزيع على الهيكل', controls: 'لوحة تحكم', sticky: 'ملاحظات', search: 'بحث', podium: 'تقييم وترتيب', sheet: 'جدول Excel' });
+
+/* مراجع الصور: iso:<اسم> مسطحة، i3d:<اسم> مجسمة لامعة، lib:<معرّف> صورة مرفوعة */
+{ const il0 = UI.illu; UI.illu = (n, cls = '', label = '') => { const s = String(n || ''); if (s.startsWith('iso:')) return il0(s.slice(4), cls, label); if (s.startsWith('i3d:') || s.startsWith('lib:')) return raw(ImgLib.html(s, `dic-im ${cls}`, label)); return il0(n, cls, label); }; }
+
+/* ── أيقونة الجهاز: النموذج ← نوعه ← الافتراضية ── */
+const DIC = {
+  map: {},
+  KINDS: [['pc', 'حاسب مكتبي', 'tower'], ['laptop', 'حاسب محمول', 'laptop'], ['monitor', 'شاشة', 'display'], ['printer', 'طابعة', 'printer'], ['scanner', 'ماسح ضوئي', 'scanner'], ['ups', 'طاقة احتياطية', 'ups'], ['phone', 'هاتف', 'phone'], ['keyboard', 'لوحة مفاتيح', 'keyboard'], ['mouse', 'ماوس', 'mouse']],
+  ISO: ['tower', 'computer', 'laptop', 'display', 'printer', 'scanner', 'server', 'ups', 'phone', 'tablet', 'keyboard', 'mouse', 'projector', 'cctv', 'webcam', 'headset', 'speaker', 'mic', 'network', 'netswitch', 'router', 'wifi', 'patchpanel', 'fingerprint', 'barcode', 'smartcard', 'drive', 'ram', 'cable', 'powerstrip', 'battery', 'charger', 'toner', 'ink', 'box'],
+  can: () => !!Auth.user && ['inventory.manage', 'settings'].some((k) => canUser(Auth.user, k)),
+  async load() { try { const r = await DB.get('meta', 'devicons'); DIC.map = r && r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? r.value : {}; } catch (_) { DIC.map = {}; } },
+  kindOf(it) {
+    if (!it) return ''; let k = '';
+    try { const w = WS_KINDS.find((x) => { try { return x.is(it); } catch (_) { return false; } }); k = w ? w.k : ''; } catch (_) { k = ''; }
+    return k === 'pc' && /محمول|laptop|notebook/i.test(`${it.name || ''} ${it.model || ''}`) ? 'laptop' : k;
+  },
+  tkey: (it) => (it ? DIC.kindOf(it) || `c:${MDL.typeOf(it)}` : ''),
+  tlabel(key) { const k = DIC.KINDS.find((x) => x[0] === key); return k ? k[1] : Data.nameOf('itemCategories', String(key).slice(2), 'أخرى'); },
+  valid(ref) { const s = String(ref || ''); return s.startsWith('iso:') ? Iso.names.includes(s.slice(4)) : ImgLib.valid(s); },
+  own: (it) => (it && it.dicon && DIC.valid(it.dicon) ? it.dicon : ''),
+  ofType(key) { const t = DIC.map[key]; return t && DIC.valid(t) ? t : ''; },
+  ref: (it) => (it ? DIC.own(it) || DIC.ofType(DIC.tkey(it)) : ''),
+  /* الافتراضية للنوع (قبل أي اختيار) */
+  base(key, sample) { const k = DIC.KINDS.find((x) => x[0] === key); if (k) return k[2]; try { return sample ? cmIllu0(sample) : 'box'; } catch (_) { return 'box'; } },
+  label(ref) { const s = String(ref || ''); return s.startsWith('iso:') ? ILLU_LABELS[s.slice(4)] || s.slice(4) : ImgLib.label(s) || ''; },
+  grid(cur) {
+    const tile = (ref, label) => html`<label class="dic-t" title="${label}"><input type="radio" name="dic" value="${ref}"${cur === ref ? raw(' checked') : ''}><span>${ref ? UI.illu(ref, 'dic-pv') : html`<i class="dic-def">${UI.icon('undo')}</i>`}<small>${label}</small></span></label>`;
+    const libs = ImgLib.custom.map((c) => [`lib:${c.id}`, c.name]);
+    return html`<div class="dic-grp"><h5>${UI.icon('box')} أجهزة</h5><div class="dic-grid">${tile('', 'الافتراضية')}${DIC.ISO.map((k) => tile(`iso:${k}`, ILLU_LABELS[k] || k))}</div></div>
+      <div class="dic-grp"><h5>${UI.icon('sparkle')} مجسمة لامعة</h5><div class="dic-grid">${Img3D.names.map((k) => tile(`i3d:${k}`, Img3D.LABELS[k] || k))}</div></div>
+      ${libs.length ? html`<div class="dic-grp"><h5>${UI.icon('palette')} صور مخزن الصور</h5><div class="dic-grid">${libs.map(([r, l]) => tile(r, l))}</div></div>` : ''}`;
+  },
+  /* أيقونة نموذج: له وحده، أو لكل نماذج نوعه (فتظهر على كل أجهزته) */
+  async pick(itemId) {
+    if (!DIC.can()) throw new AppError('تغيير أيقونات الأجهزة لمن يدير المخزن');
+    const it = await DB.get('items', itemId); if (!it) throw new AppError('النموذج غير موجود');
+    const key = DIC.tkey(it), tl = DIC.tlabel(key), all = (await DB.getAll('items')).filter((x) => !x.archived && DIC.tkey(x) === key);
+    const cur = DIC.own(it) || DIC.ofType(key);
+    const r = await UI.modal({
+      title: `أيقونة «${DNM.model(it)}»`, icon: 'palette', size: 'lg',
+      body: html`<div class="dic-head"><span class="dic-now">${UI.illu(cmIllu(it), 'dic-pv')}</span><div class="grow"><b>${DNM.model(it)}</b><small>${tl}${DNM.brand(it) ? ` · ${DNM.brand(it)}` : ''}</small></div></div>
+        <div class="choice-pick dic-scope"><label><input type="radio" name="scope" value="type" checked><span>${UI.icon('layers')} كل نماذج «${tl}» <small>${arCount(all.length, ['نموذج', 'نموذجان', 'نماذج', 'نموذجاً'])} — تتغير على كل أجهزتها في المحطات والتوزيع</small></span></label><label><input type="radio" name="scope" value="one"><span>${UI.icon('box')} هذا النموذج وحده</span></label></div>
+        ${DIC.grid(cur)}`,
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'حفظ الأيقونة', kind: 'primary', icon: 'check', submit: true, handler: (f) => { const v = UI.formValues(f); return { ref: String(v.dic || ''), scope: v.scope === 'one' ? 'one' : 'type' }; } }]
+    });
+    if (!r) return false;
+    if (r.ref && !DIC.valid(r.ref)) throw new AppError('اختر أيقونة من القائمة');
+    if (r.scope === 'one') {
+      const x = await DB.get('items', it.id); if (r.ref) x.dicon = r.ref; else delete x.dicon; x.updatedAt = now(); await DB.put('items', x);
+      await Data.log('update', 'items', it.id, `أيقونة النموذج «${it.name}»: ${r.ref ? DIC.label(r.ref) : 'الافتراضية'}`);
+      UI.toast(`تغيرت أيقونة «${DNM.model(it)}»`, 'success');
+    } else await DIC.setType(key, r.ref, all);
+    DIC.after(); return true;
+  },
+  async setType(key, ref, list) {
+    if (!DIC.can()) throw new AppError('تغيير أيقونات الأجهزة لمن يدير المخزن');
+    const cur = await DB.get('meta', 'devicons'), m = { ...((cur && cur.value) || {}) };
+    if (ref) m[key] = ref; else delete m[key];
+    await DB.put('meta', { key: 'devicons', value: m }); DIC.map = m;
+    /* يعمم على كل أجهزة النوع: تُزال الأيقونات الخاصة بنماذجه */
+    const own = (list || (await DB.getAll('items')).filter((x) => DIC.tkey(x) === key)).filter((x) => x.dicon);
+    for (const x0 of own) { const x = await DB.get('items', x0.id); if (x && x.dicon) { delete x.dicon; x.updatedAt = now(); await DB.put('items', x); } }
+    await Data.log('update', 'meta', 'devicons', `أيقونة نوع «${DIC.tlabel(key)}»: ${ref ? DIC.label(ref) : 'الافتراضية'}`);
+    UI.toast(`تغيرت أيقونة «${DIC.tlabel(key)}» على كل أجهزتها${own.length ? ` (وأُلغيت أيقونة خاصة لـ${arCount(own.length, ['نموذج', 'نموذجين', 'نماذج', 'نموذجاً'])})` : ''}`, 'success');
+  },
+  /* كل الأنواع في نافذة واحدة */
+  async types() {
+    if (!DIC.can()) throw new AppError('تغيير أيقونات الأجهزة لمن يدير المخزن');
+    const items = (await DB.getAll('items')).filter((x) => !x.archived), groups = new Map();
+    items.forEach((x) => { const k = DIC.tkey(x); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+    const keys = [...DIC.KINDS.map((k) => k[0]).filter((k) => groups.has(k)), ...[...groups.keys()].filter((k) => k.startsWith('c:')).sort((a, b) => AR_COLL.compare(DIC.tlabel(a), DIC.tlabel(b)))];
+    const row = (k) => { const l = groups.get(k), cur = DIC.ofType(k), own = l.filter((x) => DIC.own(x)).length; return html`<button type="button" class="dic-row" data-dictype="${k}"><span class="dic-now">${UI.illu(cur || DIC.base(k, l[0]), 'dic-pv')}</span><span class="grow"><b>${DIC.tlabel(k)}</b><small>${arCount(l.length, ['نموذج', 'نموذجان', 'نماذج', 'نموذجاً'])}${cur ? ` · ${DIC.label(cur)}` : ' · الافتراضية'}${own ? ` · ${fmtNum(own)} بأيقونة خاصة` : ''}</small></span><span class="dic-go">${UI.icon('edit')} تغيير</span></button>`; };
+    return UI.modal({
+      title: 'أيقونات أنواع الأجهزة', icon: 'palette', size: 'md',
+      body: html`<p class="hint">${UI.icon('info')} أيقونة النوع تظهر على كل أجهزته: في المحطات ومشهد المكتب والمستكشف والنماذج. مثال: «صندوق الحاسب» للحواسيب المكتبية فتتميز عن الشاشات.</p><div class="dic-rows">${keys.map(row)}</div>`,
+      onMount: (f) => { UI.on(f, 'click', '[data-dictype]', async (e, b) => { try { const k = b.dataset.dictype, l = groups.get(k); const ok = await DIC.pickType(k, l); if (ok) { b.outerHTML = String(row(k)); } } catch (err) { UI.toast(err.message || String(err), 'error'); } }); },
+      actions: [{ label: 'تم', kind: 'primary' }]
+    });
+  },
+  async pickType(key, list) {
+    const r = await UI.modal({
+      title: `أيقونة «${DIC.tlabel(key)}»`, icon: 'palette', size: 'lg',
+      body: html`<p class="hint">${UI.icon('info')} تظهر على ${arCount(list.length, ['نموذج', 'نموذجين', 'نماذج', 'نموذجاً'])} من «${DIC.tlabel(key)}» وكل أجهزتها.</p>${DIC.grid(DIC.ofType(key))}`,
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'حفظ', kind: 'primary', icon: 'check', submit: true, handler: (f) => ({ ref: String(UI.formValues(f).dic || '') }) }]
+    });
+    if (!r) return false;
+    await DIC.setType(key, r.ref, list); DIC.after(); return true;
+  },
+  /* أيقونة بطاقة النموذج: زر لمن يدير المخزن */
+  cardIc(m, ed) { return ed && DIC.can() && !m.archived ? html`<button type="button" class="dic-btn" data-dicon="${m.id}" title="تغيير الأيقونة (لهذا النموذج أو لكل نوعه)" aria-label="تغيير أيقونة ${m.name}">${UI.illu(itemIllu(m), 'mini')}<i>${UI.icon('edit')}</i></button>` : UI.illu(itemIllu(m), 'mini'); },
+  after() {
+    document.dispatchEvent(new CustomEvent('wss:change'));
+    const p = (location.hash.slice(1) || '/').split('?')[0];
+    if (['/inventory/models', '/inventory/departments', '/inventory/browse'].some((x) => p === x || p.startsWith(`${x}/`))) Router.go(location.hash.slice(1));
+  }
+};
+{ const r0 = Data.refresh.bind(Data); Data.refresh = async (which) => { const r = await r0(which); if (!which || which === 'settings' || which === 'categories') await DIC.load(); return r; }; }
+{ const n0 = Sync.notifyStores; Sync.notifyStores = function (stores) { if ((stores || []).includes('meta')) DIC.load(); return n0.call(this, stores); }; }
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-dicon],[data-dictypes]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  try { if (b.dataset.dicon) await DIC.pick(b.dataset.dicon); else await DIC.types(); } catch (err) { UI.toast(err.message || String(err), 'error'); }
+}, true);
+
+/* ── العهد والإعارات: اسم الموديل وتحته الماركة، بأيقونة الجهاز (كانت الماركة تتكرر في الاسم المخزّن) ── */
+const LNM = {
+  async items(rows) { const ids = [...new Set((rows || []).map((l) => l.itemId).filter(Boolean))], out = new Map(); await Promise.all(ids.map(async (id) => { try { const it = await DB.get('items', id); if (it) out.set(id, it); } catch (_) { /* تجاهل */ } })); return out; },
+  cell(l, M) {
+    const it = M && M.get(l.itemId); if (!it) return html`<b><bdi dir="auto">${l.itemName || ''}</bdi></b>`;
+    const m = DNM.model(it), b = DNM.brand(it);
+    return html`<div class="lnm" title="${l.itemName || it.name}">${UI.illu(cmIllu(it), 'mini')}<div><b><bdi dir="auto">${m}</bdi></b>${b ? html`<small><bdi dir="auto">${b}</bdi></small>` : ''}</div></div>`;
+  }
+};
+
+/* ── الإشعارات بأيقونة قسمها ولونه (كانت كلها جرساً أو صندوقاً) ── */
+const NIC = {
+  MAP: [['/inventory/loans', 'clipboard', 'العهد والإعارات'], ['/leaves', 'calendar', 'إجازات الفنيين'], ['/vault', 'key', 'الملاحظات'], ['/send-maint', 'tools', 'الأجهزة في الصيانة'], ['/my-vouchers', 'file', 'سنداتي'], ['/my-custody', 'box', 'عهدتي'], ['/surveys', 'poll', 'الاستبيانات'], ['/tickets', 'ticket', 'البلاغات'], ['/inventory', 'box', 'المخازن والعهد']],
+  /* الروابط العامة (لوحة القيادة) تُعرف من عنوان الإشعار */
+  KW: [[/أعرت|إعار|عهد|موعد تسليم|موعد إرجاع|تأخر تسليم|تأخر إرجاع/, 'clipboard', 'العهد والإعارات'], [/إجاز/, 'calendar', 'إجازات الفنيين'], [/صيان/, 'tools', 'الأجهزة في الصيانة'], [/سند/, 'file', 'السندات'], [/استبيان/, 'poll', 'الاستبيانات'], [/بلاغ/, 'ticket', 'البلاغات']],
+  sec(link, title = '') {
+    const p = String(link || '').split('?')[0];
+    if (!p || p === '/' || p === '/dashboard') { const k = NIC.KW.find(([re]) => re.test(String(title || ''))); if (k) return { icon: k[1], label: k[2] }; if (!p || p === '/') return null; }
+    let best = null;
+    try { Shell.nav().forEach((g) => (g.items || []).forEach((i) => { if (i.path && i.path !== '/' && (p === i.path || p.startsWith(`${i.path}/`)) && (!best || i.path.length > best.path.length)) best = i; })); } catch (_) { best = null; }
+    if (best) { let l = best.label; try { l = NavNames.label(best.path) || l; } catch (_) { /* الاسم الأصلي */ } return { icon: best.icon, label: l }; }
+    const m = NIC.MAP.find(([k]) => p === k || p.startsWith(`${k}/`)); return m ? { icon: m[1], label: m[2] } : null;
+  },
+  tone: (n) => (n.tone === 'urgent' || n.kind === 'urgent' ? 'red' : n.kind === 'warn' || n.kind === 'inventory' ? 'amber' : n.kind === 'ticket' ? 'sky' : 'teal')
+};
+{
+  const ic0 = NotifCat.ic.bind(NotifCat);
+  NotifCat.ic = (n, cats, fb) => {
+    if (cats && cats.get(n.id)) return ic0(n, cats, fb);
+    const s = NIC.sec(n.link, n.title); if (!s) return fb;
+    return html`<span class="n-ic n-sec tone-${NIC.tone(n)}" title="${s.label}">${UI.icon(s.icon)}${n.kind === 'urgent' || n.tone === 'urgent' ? html`<i class="n-kind urgent">${UI.icon('alert')}</i>` : ''}</span>`;
+  };
+}
+/* شارة «إجازات الفنيين» بأيقونتها وتلميحها، والتزيين بعد آخر عداد */
+NAV_BIC.leaves = ['calendar', 'طلبات إجازة بانتظار اعتمادك أو ردك'];
+{ const rb = Shell.refreshBadges.bind(Shell); Shell.refreshBadges = async function () { await rb(); try { Shell.decorBadges(); } catch (_) { /* تجاهل */ } }; }
+
+/* ── تحت الجهاز في المحطة: الحاسب باسمه في المجال ثم رقمه التسلسلي، وغيره برقمه التسلسلي فقط ── */
+WSS.tile = (u, w, o = {}) => {
+  const it = u.it, full = WSS.det() === 'full', armed = WSS.armed && WSS.armed.key === u.key, pc = CMV.kind(it) === 'pc', m = DNM.model(it), b = DNM.brand(it) || Data.nameOf('itemCategories', it.categoryId, '');
+  const tip = `${m}${b ? ` — ${b}` : ''}${u.of > 1 ? ` (${fmtNum(u.nth)} من ${fmtNum(u.of)})` : ''}${pc && !u.host ? ' — لم يُسجَّل اسمه في المجال' : ''}`;
+  const sn = u.sn ? html`<span class="wss-sn${u.guess ? ' guess' : ''}" dir="ltr"><i>S/N</i> ${u.sn}</span>` : html`<span class="wss-sn none">بلا رقم تسلسلي</span>`;
+  const main = pc ? html`${u.host ? html`<b class="wss-host" dir="ltr">${u.host}</b>` : html`<b class="wss-model faint" dir="auto">${m}</b>`}${sn}`
+    : u.sn ? html`<b class="wss-snb${u.guess ? ' guess' : ''}" dir="ltr"><i>S/N</i> ${u.sn}</b>` : html`<b class="wss-model faint" dir="auto">${m}</b><span class="wss-sn none">بلا رقم تسلسلي</span>`;
+  return html`<div class="wss-t wss-t2${o.set ? ' in' : ''}${armed ? ' armed' : ''}" draggable="true" data-wst="${u.key}" data-dev="${it.id}" tabindex="0" role="button" title="${tip} — اسحبه فوق جهاز آخر لدمجهما في طقم، أو اضغطه للتفاصيل"${o.set ? raw(` style="--sc:${WSS.hex(o.set.color)}"`) : ''}>
+    ${o.badge && o.set ? html`<span class="wss-badge">${o.set.name || `طقم ${fmtNum(o.set.n)}`}</span>` : ''}
+    ${UI.illu(cmIllu(it), 'mini')}${full && u.of > 1 ? html`<em class="wss-no">${fmtNum(u.nth)}/${fmtNum(u.of)}</em>` : ''}${main}
+    ${full ? html`<span class="wss-mb"><bdi dir="auto">${m}</bdi>${b ? html` · <bdi dir="auto">${b}</bdi>` : ''}</span>` : ''}${full && u.tag ? html`<span class="wss-sn tag">TAG ${u.tag}</span>` : ''}
+    ${full ? html`<span class="wss-meta">${INVR.top(it).name}${WSS.specs(it).length ? html`<br>${WSS.specs(it).join(' · ')}` : ''}</span>` : ''}
+    <span class="wss-acts">${o.set ? html`<button type="button" data-wssedit="${o.set.id}|${u.id}" title="الرقم التسلسلي والتاج واسم الجهاز">${UI.icon('tag')}</button><button type="button" data-wssmx="${o.set.id}|${u.id}" title="إخراج من الطقم">${UI.icon('x')}</button>` : html`<button type="button" data-wssarm="${u.key}" title="دمج: اضغط ثم اضغط الجهاز الآخر">${UI.icon('layers')}</button>`}</span>
+    ${CACT.can() ? CACT.bar({ itemId: it.id, dep: w.departmentId, at: `w:${w.id}` }) : ''}
+  </div>`;
+};
+/* مشهد المكتب: تحت الحاسب اسمه في المجال، وفي المحطة المفتوحة رقمه التسلسلي، وتحت الشاشة والطابعة رقمها */
+{
+  const sc0 = CMV.scene.bind(CMV), dev0 = CMV.dev.bind(CMV);
+  CMV.scene = (lines, items, size = 'md', w = null) => {
+    CMV._cap = null;
+    if (w && size !== 'xs') {
+      WSS.need();
+      if (WSS.assets) { try { const U = WSS.units(w, items), mp = new Map(); [...U.sets.flatMap((x) => x.members), ...U.free].forEach((u) => mp.set(`${u.itemId}:${u.nth}`, u)); CMV._cap = { mp, size }; } catch (_) { CMV._cap = null; } }
+    }
+    try { return sc0(lines, items, size); } finally { CMV._cap = null; }
+  };
+  CMV.dev = (x, click) => {
+    const h = dev0(x, click), C = CMV._cap; if (!C || x[1] > 1 || ['keyboard', 'mouse'].includes(x[3])) return h;
+    const u = C.mp.get(`${x[0]}:${x[4] || 1}`); if (!u) return h;
+    const pc = x[3] === 'pc', lg = C.size === 'lg';
+    const top = pc ? u.host : lg ? u.sn : '', sub = pc && lg ? u.sn : '';
+    if (!top && !sub) return h;
+    const s = String(h), i = s.lastIndexOf('</span>'); if (i < 0) return h;
+    return raw(s.slice(0, i) + String(html`<span class="dk-cap${pc ? ' pc' : ''}" dir="ltr">${top ? html`<b>${top}</b>` : ''}${sub ? html`<small>${sub}</small>` : ''}</span>`) + s.slice(i));
+  };
+}
+
+/* ── أشرطة المشرف في التوزيع (الإضافة المباشرة، قفل الحذف، إضافة دفعة): شارات في سطر واحد، والشرح في التلميح ── */
+{
+  const cb = Pages.custodyBar;
+  Pages.custodyBar = async (dep = '') => {
+    const h0 = await cb(dep), h = String(h0 || ''); if (!h.includes('live-bar')) return h0;
+    const t = document.createElement('template'); t.innerHTML = h;
+    const bars = [...t.content.querySelectorAll('.live-bar.custody-bar')]; if (bars.length < 2) return h0;
+    const pills = bars.map((bar) => {
+      const tone = (bar.className.match(/tone-(\w+)/) || [])[1] || 'slate', ic = bar.querySelector(':scope > svg'), t1 = (bar.querySelector('.grow b') || {}).textContent || '', t2 = (bar.querySelector('.grow span') || {}).textContent || '';
+      const btns = [...bar.querySelectorAll('button')].map((x) => { x.classList.remove('btn-sm'); x.classList.add('btn-xs'); return x.outerHTML; }).join('');
+      return `<div class="cbx-pill tone-${esc(tone)}" title="${esc(t2)}">${ic ? ic.outerHTML : ''}<b>${esc(t1)}</b>${btns}</div>`;
+    }).join('');
+    return raw(`<div class="cbx-row" role="group" aria-label="أدوات العهدة">${pills}</div>`);
+  };
+}
+
+/* ── الضغط على جهاز في محطة أو مكتب: بيانات ذلك الجهاز وحده لا كل أجهزة الموديل ── */
+const DUV = {
+  norm: (v) => String(v || '').replace(/\s+/g, '').toLowerCase(),
+  /* اسم الموديل وحده (بلا الماركة المكررة)، والماركة تحته بخط رفيع */
+  h3(it) { const m = CTX2.name(it), b = DNM.brand(it); return html`<h3 class="duv-h"><bdi dir="auto">${m}</bdi>${b ? html`<small><bdi dir="auto">${b}</bdi></small>` : ''}</h3>`; },
+  title: (it) => CTX2.name(it),
+  async subtree(id) { const all = await DB.getAll('deptUnits'), out = new Set([id]); let grew = true; while (grew) { grew = false; all.forEach((u) => { if (u.parentId && out.has(u.parentId) && !out.has(u.id)) { out.add(u.id); grew = true; } }); } return out; },
+  async where(scope) {
+    try {
+      if (scope.wsId) { const w = await DB.get('workstations', scope.wsId); return w ? WS.label(w) : 'المحطة'; }
+      if (scope.unitId) { const u = await DB.get('deptUnits', scope.unitId); return u ? u.name : 'المكتب'; }
+    } catch (_) { /* تجاهل */ }
+    return '';
+  },
+  async units(itemId, scope) {
+    let L = (await Data.assets.byItem(itemId)).filter((a) => a.status !== 'retired' && (!scope.departmentId || a.departmentId === scope.departmentId));
+    if (scope.wsId) L = L.filter((a) => a.wsId === scope.wsId);
+    else if (scope.unitId) { const sub = await DUV.subtree(scope.unitId); L = L.filter((a) => sub.has(a.unitId)); }
+    return L;
+  }
+};
+{
+  const dm = Pages.deviceModal;
+  Pages.deviceModal = async (itemId, scope = {}) => {
+    scope = scope || {};
+    if (!scope.only && (scope.wsId || scope.unitId || scope.serial)) {
+      let L = await DUV.units(itemId, scope), one = null;
+      if (scope.serial) { const k = DUV.norm(scope.serial); one = L.find((a) => DUV.norm(a.serial) === k) || (await Data.assets.byItem(itemId)).find((a) => DUV.norm(a.serial) === k) || null; }
+      else if (L.length === 1) [one] = L;
+      if (one) return Pages.assetDetail(one.id);
+      if (scope.serial) L = L.filter((a) => !a.serial);
+      return dm(itemId, { ...scope, only: new Set(L.map((a) => a.id)), where: scope.where || (await DUV.where(scope)) });
+    }
+    return dm(itemId, scope);
+  };
+}
+/* شريط في نافذة الموديل حين تُفتح من موقع بعينه، وزر لعرض كل أجهزته */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-duvall]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const [id, dep] = b.dataset.duvall.split('|'), dlg = b.closest('dialog'); if (dlg) { try { dlg.close(); } catch (_) { /* تجاهل */ } }
+  setTimeout(() => Pages.deviceModal(id, dep ? { departmentId: dep } : {}), 60);
+}, true);
+DUV.scopeBar = (it, scope, n) => (scope && scope.only ? html`<div class="duv-scope">${UI.icon('pin')}<span>${scope.where ? html`في «<b>${scope.where}</b>» ` : ''}${scope.serial ? html`<span class="duv-id">${scope.host ? html`<b dir="ltr">${scope.host}</b> · ` : ''}<span dir="ltr">S/N ${scope.serial}</span></span> <small class="faint">(رقم مسجل في المحطة، لا وحدة له في سجل الأجهزة بعد)</small>` : n ? arCount(n, ['وحدة', 'وحدتان', 'وحدات', 'وحدة']) : 'لم يُسجَّل رقم تسلسلي لهذا الجهاز بعد'}</span><button type="button" class="btn btn-ghost btn-xs" data-duvall="${it.id}|${scope.departmentId || ''}">${UI.icon('layers')} كل أجهزة الموديل</button></div>` : '');
+/* المحطة ومشهد المكتب والأجهزة المشتركة: الضغط على الجهاز يفتح وحدته (برقمها التسلسلي) أو الموديل في هذا الموقع فقط */
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest && e.target.closest('.cm-zone [data-dev], .wss [data-dev]'); if (!t || WSS.armed) return;
+  if (e.target.closest('button:not([data-dev]), a, input, select, label, .cact')) return;
+  const wsEl = t.closest('[data-wss], [data-cnode^="w:"], [data-cdrop^="w:"]'), uEl = wsEl ? null : t.closest('[data-cshared], [data-cdrop^="u:"]');
+  const wsId = wsEl ? wsEl.dataset.wss || String(wsEl.dataset.cnode || wsEl.dataset.cdrop || '').slice(2) : '', unitId = uEl ? uEl.dataset.cshared || String(uEl.dataset.cdrop || '').slice(2) : '';
+  if (!wsId && !unitId) return;
+  e.preventDefault(); e.stopPropagation();
+  try {
+    const w = wsId ? await DB.get('workstations', wsId) : null, u = unitId ? await DB.get('deptUnits', unitId) : null;
+    await Pages.deviceModal(t.dataset.dev, { departmentId: (w && w.departmentId) || (u && u.departmentId) || '', ...(wsId ? { wsId } : { unitId }), serial: t.dataset.sn || '', host: t.dataset.host || '', where: w ? WS.label(w) : u ? u.name : '' });
+  } catch (err) { UI.error(err); }
+}, true);
+{ const t0 = WSS.tile; WSS.tile = (u, w, o = {}) => { const h = String(t0(u, w, o)); return raw(u.sn ? h.replace('<div class="wss-t ', `<div data-sn="${esc(u.sn)}"${u.host ? ` data-host="${esc(u.host)}"` : ''} class="wss-t `) : h); }; }
+{ const d0 = CMV.dev; CMV.dev = (x, click) => { const h = d0(x, click), C = CMV._cap; if (!C || !click || x[1] > 1) return h; const u = C.mp.get(`${x[0]}:${x[4] || 1}`); return u && u.sn ? raw(String(h).replace('<span class="dk-dev ', `<span data-sn="${esc(u.sn)}"${u.host ? ` data-host="${esc(u.host)}"` : ''} class="dk-dev `)) : h; }; }
+
+/* ── «نظام مسار» و«إعادة تعيين كلمة المرور»: المستفيدون في لوحة تحت «التفاصيل» مباشرة ── */
+Pages.benefPanel = (t) => {
+  if (!t) return '';
+  if (t.categoryId === 'path_code') { const p = Pages.codesPanel(t); return p ? html`<div class="tk-benef">${p}</div>` : ''; }
+  const e = t.extra || {}, all = e.fields || [], fs = all.filter((f) => Array.isArray(f.rows) && f.rows.length);
+  if (!fs.length || (Array.isArray(e.inkLines) && e.inkLines.length)) return '';
+  const defs = new Map(Forms.def(t.categoryId).map((f) => [f.k, f])), pw = t.categoryId === PWR.ID;
+  const sysTxt = String((all.find((f) => f.key === 'systems') || {}).value || ''), sys = sysTxt.split('، ').map((x) => x.trim()).filter(Boolean), staffPw = pw && Auth.can('users.password') && /البلاغات/.test(sysTxt);
+  const sd = defs.get('systems') || {};
+  return html`${fs.map((f) => {
+    const c = PWR.cols(defs.get(f.key) || { o: f.cols }), cols = f.cols && f.cols.length ? f.cols : c.cs.map((x) => x.l), ni = c.ni >= 0 ? c.ni : 0, mi = c.mi, acc = staffPw && mi >= 0;
+    const rows = f.rows.map((r, i) => {
+      const u = acc ? PWR.account(r, c) : null, mil = mi >= 0 ? String(r[mi] || '') : '', rest = cols.map((l, j) => [j, l, r[j]]).filter(([j, , v]) => j !== ni && j !== mi && String(v || '').trim());
+      return html`<div class="codes-vrow bn-row"><span class="code-n">${fmtNum(i + 1)}</span><div class="grow"><b>${r[ni] || '—'}</b>${rest.length ? html`<small>${rest.map(([, l, v]) => `${l}: ${v}`).join(' · ')}</small>` : ''}${acc ? (u ? html`<div class="tk-pwacc"><span class="faint small ltr">${u.username || ''}</span>${OPEN.includes(t.status) ? html`<button type="button" class="btn btn-xs btn-soft" data-tkpw="${u.id}" data-tkid="${t.id}">${UI.icon('key')} إعادة التعيين</button>` : ''}</div>` : html`<small class="faint">لا حساب في نظام البلاغات بهذا الرقم</small>`) : ''}</div>${mil ? html`<span class="ltr codes-mil">${mil}</span><button type="button" class="icon-btn" data-codecopy="${mil}" title="نسخ الرقم العسكري" aria-label="نسخ الرقم العسكري">${UI.icon('copy')}</button>` : ''}</div>`;
+    });
+    return html`<div class="tk-benef">${UI.panel({ title: pw ? 'المطلوب إعادة كلمة المرور لهم' : f.label, icon: 'users', sub: arCount(f.rows.length, PWR.PEOPLE),
+      body: html`${pw && sys.length ? html`<div class="bn-sys"><small>${UI.icon('key')} الحسابات</small>${sys.map((s) => html`<span class="tk-ochip">${sd.oi && sd.oi[s] ? refIcon(sd.oi[s], s) : ''}${s}</span>`)}</div>` : ''}<div class="codes-view bn-list">${rows}</div>` })}</div>`;
+  })}`;
+};
+/* في «وصف المشكلة» تبقى الخانات العادية فقط (الجداول صارت في لوحتها أعلى العمود الجانبي) */
+Forms.summaryNT = (t) => { Forms._nt = true; try { return Forms.summary(t); } finally { Forms._nt = false; } };
+
+/* ── شاشة العرض: لا تظهر البلاغات التي يفتحها الفنيون بأنفسهم (لا في القائمة ولا العدادات ولا التنبيهات) ── */
+{ const tk0 = MonScope.ticket; MonScope.ticket = (t) => { if (!tk0(t)) return false; const u = t && t.requesterId ? Data.c.users.get(t.requesterId) : null; return !(u && canUser(u, 'tickets.work')); }; }
+
+/* ── مركز الإعدادات: رسمة كل مجال وكل بند تطابق اسمه ── */
+Object.assign(CCX.ILLU, { info: 'building', nav: 'software', org: 'orgtree', orglists: 'clipboard', handling: 'controls', ratings: 'podium', surveys: 'clipboard', vouchers: 'stamp', fonts: 'paper', vault: 'sticky', mtrack: 'tools', data: 'server' });
+if (CCX.META['النظام']) CCX.META['النظام'].illu = 'controls';
+if (CCX.META['الهيكل التنظيمي']) CCX.META['الهيكل التنظيمي'].illu = 'building';
 
 /* ══════════ الجولة 81: صفوف وأعمدة التواقيع بسلاسة، وتحريك عناصر الاستمارة وتعديلها قبل الطباعة ══════════
    - في مصمم الاستمارات: تحت جدول التواقيع وخانة الإرجاع شريط بشارات الصفوف والأعمدة؛ × يحذف (أو يخفي) و+ يعيد،
@@ -32601,7 +32971,7 @@ setTimeout(() => PWR.ensure(), 6000); setInterval(() => PWR.ensure(), 60000);
       const c = PWR.cols(defs.get(f.key) || { o: f.cols }), cols = f.cols && f.cols.length ? f.cols : c.cs.map((x) => x.l), acc = staffPw && c.mi >= 0;
       return html`<div class="tk-ptbl mt"><div class="tk-ptbl-h">${UI.icon('users')}<b>${f.label}</b><span class="chip tone-sky">${arCount(f.rows.length, PWR.PEOPLE)}</span></div><div class="table-wrap"><table class="table"><thead><tr><th class="c">#</th>${cols.map((x) => html`<th>${x}</th>`)}${acc ? html`<th>حساب نظام البلاغات</th>` : ''}</tr></thead><tbody>${f.rows.map((r, i) => { const u = acc ? PWR.account(r, c) : null; return html`<tr><td class="c">${fmtNum(i + 1)}</td>${cols.map((_, j) => html`<td${/الرقم/.test(cols[j]) ? raw(' class="ltr" style="text-align:start"') : ''}>${r[j] || '—'}</td>`)}${acc ? html`<td>${u ? html`<div class="tk-pwacc"><span class="faint small ltr">${u.username || ''}</span>${OPEN.includes(t.status) ? html`<button type="button" class="btn btn-sm btn-soft" data-tkpw="${u.id}" data-tkid="${t.id}">${UI.icon('key')} إعادة التعيين</button>` : ''}</div>` : html`<span class="faint small">لا حساب بهذا الرقم</span>`}</td>` : ''}</tr>`; })}</tbody></table></div></div>`;
     };
-    return html`${plain.length ? html`<dl class="kv cat-kv mt">${plain.map((f) => html`<dt>${UI.icon('tag')}${f.label}</dt><dd>${val(f)}</dd>`)}</dl>` : ''}${tabs.map(tbl)}`;
+    return html`${plain.length ? html`<dl class="kv cat-kv mt">${plain.map((f) => html`<dt>${UI.icon('tag')}${f.label}</dt><dd>${val(f)}</dd>`)}</dl>` : ''}${Forms._nt ? '' : tabs.map(tbl)}`;
   };
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-tkpw]'); if (!b) return; e.preventDefault(); PWR.resetModal(b.dataset.tkpw, b.dataset.tkid).catch(UI.error); });
 }
@@ -32842,13 +33212,13 @@ const CTX2 = {
     ['fingerprint', 'أجهزة بصمة', 'جهاز بصمة', 'emerald'], ['harddisk', 'وسائط تخزين', 'وسيط تخزين', 'olive'], ['cable', 'كابلات', 'كابل', 'slate'],
     ['box', 'أصناف أخرى', 'صنف', 'slate']
   ],
-  ISO: { toner: 'ink', ink: 'ink', netswitch: 'network', router: 'network', wifi: 'network', patchpanel: 'network', network: 'network', drive: 'harddisk', usb: 'harddisk', harddisk: 'harddisk', camera: 'cctv', cctv: 'cctv', monitor: 'display', display: 'display', computer: 'computer', laptop: 'laptop', printer: 'printer', scanner: 'scanner', ups: 'ups', battery: 'ups', powerstrip: 'ups', phone: 'phone', server: 'server', projector: 'projector', tablet: 'tablet', keyboard: 'keyboard', mouse: 'mouse', headset: 'headset', webcam: 'webcam', mic: 'speaker', speaker: 'speaker', fingerprint: 'fingerprint', cable: 'cable' },
+  ISO: { tower: 'computer', toner: 'ink', ink: 'ink', netswitch: 'network', router: 'network', wifi: 'network', patchpanel: 'network', network: 'network', drive: 'harddisk', usb: 'harddisk', harddisk: 'harddisk', camera: 'cctv', cctv: 'cctv', monitor: 'display', display: 'display', computer: 'computer', laptop: 'laptop', printer: 'printer', scanner: 'scanner', ups: 'ups', battery: 'ups', powerstrip: 'ups', phone: 'phone', server: 'server', projector: 'projector', tablet: 'tablet', keyboard: 'keyboard', mouse: 'mouse', headset: 'headset', webcam: 'webcam', mic: 'speaker', speaker: 'speaker', fingerprint: 'fingerprint', cable: 'cable' },
   kindOf(it) {
     if (!it || !it.id) return 'box';
     const txt = `${it.name || ''} ${it.model || ''}`.trim();
     let chain = []; try { chain = IC.chain(it.categoryId).map((c) => c.id); } catch (_) { chain = []; }
     if (chain.includes('ic_ink') || /^(حبر|احبار|أحبار|خرطوش)|toner|cartridge/i.test(txt)) return 'ink';
-    let k = ''; try { k = CTX2.ISO[cmIllu(it)] || ''; } catch (_) { k = ''; }
+    let k = ''; try { k = CTX2.ISO[cmIllu0(it)] || ''; } catch (_) { k = ''; }
     if (k) return k;
     if (/محمول|laptop|notebook|thinkpad|elitebook|latitude|probook/i.test(txt)) return 'laptop';
     if (/حاسب|كمبيوتر|desktop|optiplex|prodesk|elitedesk|thinkcentre|vostro|\bm\d{2,3}[a-z]?\b|\bmini\b|tower/i.test(txt)) return 'computer';
@@ -32875,7 +33245,7 @@ const CTX2 = {
   },
   kind(k) { const r = CTX2.KINDS.find((x) => x[0] === k) || CTX2.KINDS[CTX2.KINDS.length - 1]; return { k: r[0], many: r[1], one: r[2], tone: r[3] }; },
   IMG: { computer: 'tower' },
-  img: (k, cls = '') => { const n = CTX2.IMG[k] || k; return raw(Img3D.get(Img3D.names.includes(n) ? n : 'box', cls)); },
+  img: (k, cls = '', it = null) => { let ref = ''; try { ref = it ? DIC.ref(it) : ''; } catch (_) { ref = ''; } if (ref) return UI.illu(ref, `ct3-own ${cls}`); const n = CTX2.IMG[k] || k; return raw(Img3D.get(Img3D.names.includes(n) ? n : 'box', cls)); },
   /* اسم الموديل وحده: بلا الماركة المكررة، والمقاس «"27» يُكتب «27"» */
   name(it) {
     if (!it || !it.id) return (it && it.name) || 'صنف محذوف';
@@ -32994,7 +33364,7 @@ Pages.custodyExplorer = async (ctx, T) => {
     /* الأجهزة: صورة مجسمة حسب النوع، واسم الموديل وتحته الماركة. التعديل والحذف لما هو في هذا المستوى مباشرة */
     const kindsUsed = []; rows.forEach((r) => { const x = kindsUsed.find((k) => k.k === r.k.k); if (x) x.n += r.q; else kindsUsed.push({ ...r.k, n: r.q }); });
     const dev = (r) => { const it = r.it || { name: 'صنف محذوف' }; return html`<div class="ct3-dev tone-${r.k.tone}" data-device="${r.id}" data-dep="${depId}"${unit ? raw(` data-unit="${unit.id}"`) : ''} data-ctk="${r.k.k}" data-cts="${normalizeAr(`${r.m} ${r.b} ${it.name || ''} ${r.k.one}`).toLowerCase()}" role="button" tabindex="0" title="${it.name || ''}">
-      <span class="ct3-dimg">${CTX2.img(r.k.k)}</span>
+      <span class="ct3-dimg">${CTX2.img(r.k.k, '', r.it)}</span>
       <span class="ct3-dtx"><b><bdi dir="${CTX2.dir(r.m)}">${r.m}</bdi></b>${r.b ? html`<small><bdi dir="auto">${r.b}</bdi></small>` : html`<small class="faint">بلا ماركة</small>`}</span>
       <span class="ct3-dk">${r.k.one}</span>
       <span class="ct3-dn"><b>${fmtNum(r.q)}</b></span>

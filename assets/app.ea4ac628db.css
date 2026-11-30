@@ -8157,6 +8157,121 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .tk-al.tone-red svg{animation:tt-ring 1.8s ease-in-out infinite;transform-origin:50% 20%}
 @media (prefers-reduced-motion:reduce){.tab.tt.alarm .tt-ic svg,.tab.tt.alarm .count.on,.tk-al.tone-red svg{animation:none}}
 
+/* ══════════ الجولة 82: أيقونات تطابق عناوينها، وأيقونة لكل نموذج، وبطاقات محطة أهدأ ══════════ */
+/* اختيار أيقونة النموذج أو النوع */
+.dic-head{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);margin-bottom:10px}
+.dic-head b{display:block;font-size:15px}.dic-head small{color:var(--ink-3)}
+.dic-now .iso,.dic-now .img3d{width:54px;height:54px}
+.dic-scope{margin-bottom:6px}
+.dic-scope small{display:block;font-size:11.5px;color:var(--ink-3);font-weight:400}
+.dic-grp h5{display:flex;align-items:center;gap:6px;margin:14px 0 6px;font-size:13px;color:var(--ink-2)}
+.dic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+.dic-t{position:relative}
+.dic-t input{position:absolute;opacity:0;pointer-events:none}
+.dic-t span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:84px;padding:8px 4px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;text-align:center;transition:border-color .15s,background .15s}
+.dic-t span:hover{border-color:rgba(var(--accent),.6)}
+.dic-t input:checked+span{border-color:rgb(var(--accent));background:rgba(var(--accent),.12);box-shadow:0 0 0 2px rgba(var(--accent),.22)}
+.dic-t input:focus-visible+span{outline:2px solid rgb(var(--accent));outline-offset:2px}
+.dic-t small{font-size:10.5px;line-height:1.25;color:var(--ink-3)}
+.dic-pv{width:46px;height:46px}
+.dic-def{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:rgba(var(--accent),.1);color:rgb(var(--accent))}
+.dic-rows{display:grid;gap:6px;margin-top:8px}
+.dic-row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.dic-row:hover,.dic-row:focus-visible{border-color:rgb(var(--accent));background:rgba(var(--accent),.06)}
+.dic-row .dic-now .iso,.dic-row .dic-now .img3d{width:44px;height:44px}
+.dic-row b{display:block}.dic-row small{color:var(--ink-3);font-size:12px}
+.dic-go{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:rgb(var(--accent));font-weight:700;white-space:nowrap}
+.dic-btn{position:relative;flex:none;padding:0;border:0;background:none;cursor:pointer;border-radius:10px;line-height:0}
+.dic-btn i{position:absolute;bottom:-3px;inset-inline-start:-3px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;background:rgb(var(--accent));color:#fff;opacity:0;transition:opacity .15s}
+.dic-btn i .ic{width:11px;height:11px}
+.dic-btn:hover i,.dic-btn:focus-visible i{opacity:1}
+.dic-btn:focus-visible{outline:2px solid rgb(var(--accent));outline-offset:2px}
+
+/* العهد والإعارات: الموديل وتحته الماركة */
+.lnm{display:flex;align-items:center;gap:8px;min-width:0}
+.lnm .iso{width:30px;height:30px;flex:none}
+.lnm b{display:block;font-weight:700}
+.lnm small{display:block;font-size:11.5px;font-weight:300;color:var(--ink-3)}
+
+/* إشعار بأيقونة قسمه */
+.n-ic.n-sec{position:relative}
+
+/* بطاقة الجهاز في المحطة: الحاسب باسمه في المجال ثم رقمه، والبقية برقمها */
+.wss-t2 .wss-host{display:block;max-width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px;font-weight:800;letter-spacing:.2px;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.wss-t2 .wss-snb{display:block;max-width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.wss-t2 .wss-snb i,.wss-t2 .wss-sn i{font-style:normal;font-weight:400;font-size:9.5px;color:var(--ink-3);margin-inline-end:2px}
+.wss-t2 .wss-snb.guess{opacity:.75}
+.wss-t2 .wss-model{display:block;max-width:100%;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wss-t2 .wss-model.faint{color:var(--ink-3);font-weight:600}
+.wss-t2 .wss-sn.none{font-family:inherit;font-size:10.5px;opacity:.7}
+.wss-t2 .wss-mb{display:block;max-width:100%;font-size:11px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* مشهد المكتب: سطر صغير تحت الجهاز */
+.dk-dev .dk-cap{position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:0;max-width:120px;padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.88);box-shadow:0 1px 3px rgba(15,23,42,.18);font-family:ui-monospace,Consolas,monospace;line-height:1.25;white-space:nowrap;pointer-events:none;z-index:3}
+.dk-dev .dk-cap b{font-size:9.5px;font-weight:800;color:#0f172a;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.dk-dev .dk-cap small{font-size:8.5px;font-weight:400;color:#475569;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.dk-md .dk-dev .dk-cap{max-width:86px}.dk-md .dk-dev .dk-cap b{font-size:8.5px;max-width:80px}
+.dk-lg .dk-back,.dk-lg .dk-side{padding-bottom:16px}
+:root[data-theme="dark"] .dk-dev .dk-cap{background:rgba(15,23,42,.88)}
+:root[data-theme="dark"] .dk-dev .dk-cap b{color:#e2e8f0}
+:root[data-theme="dark"] .dk-dev .dk-cap small{color:#94a3b8}
+
+/* محطة مسماة باسم موظفها: صورته فقط في شارته (بلا تكرار الاسم) */
+.dk-auto .cm-holders:not(.multi) .cm-holder>span{display:none}
+.dk-auto .cm-holders:not(.multi) .cm-holder{padding-inline-end:2px}
+
+/* رأس المحطة المفتوحة: أزرار مضغوطة */
+.cm-wshacts{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+
+/* أطقم المحطة: الإرشاد أيقونة، والتنبيه شارة في سطر الأدوات، وأدوات الطقم عند المرور */
+.wss{display:grid;grid-template-columns:1fr auto;gap:10px}
+.wss>*{grid-column:1/-1}
+.wss>.wss-tb{grid-column:1;grid-row:1}
+.wss>.wss-warn{grid-column:2;grid-row:1;align-self:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:help;white-space:nowrap}
+.wss-tip{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--ink-3);cursor:help}
+.wss-tip:hover,.wss-tip:focus-visible{background:rgba(var(--accent),.1);color:rgb(var(--accent))}
+.wss-tip.on{display:inline-flex;width:auto;height:auto;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(var(--accent),.12);color:rgb(var(--accent));font-size:12.5px;font-weight:700}
+.wss-set header .icon-btn{opacity:0;transition:opacity .15s}
+.wss-set:hover header .icon-btn,.wss-set:focus-within header .icon-btn{opacity:1}
+.wss-set header .wss-name{border-color:transparent;background:transparent;box-shadow:none;font-weight:800}
+.wss-set header .wss-name:hover{border-color:var(--line-2)}
+.wss-set header .wss-name:focus{border-color:rgb(var(--accent));background:var(--surface-solid)}
+.wss-set header>small{min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:inline-grid;place-items:center;background:rgba(var(--accent),.1);font-size:11px;font-weight:700}
+@media (hover:none){.wss-set header .icon-btn{opacity:1}}
+
+/* أدوات العهدة في التوزيع: شارات في سطر واحد بدل ثلاث لوحات */
+.cbx-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.cbx-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:999px;border:1px solid rgba(var(--t,100,116,139),.35);background:rgba(var(--t,100,116,139),.08);font-size:12.5px;cursor:help}
+.cbx-pill>.ic{width:15px;height:15px;color:rgb(var(--t,100,116,139))}
+.cbx-pill>b{font-weight:700;white-space:nowrap}
+.cbx-pill .btn{cursor:pointer}
+@media (max-width:640px){.cbx-pill{width:100%;border-radius:12px;flex-wrap:wrap}}
+
+/* نافذة الجهاز: الموديل وتحته الماركة، وشريط الموقع */
+.duv-h{margin:0 0 6px;line-height:1.25}
+.duv-h small{display:block;margin-top:2px;font-size:13px;font-weight:300;color:var(--ink-3);letter-spacing:.2px}
+.duv-scope{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 4px;padding:8px 12px;border-radius:12px;background:rgba(var(--accent),.08);border:1px solid rgba(var(--accent),.28);font-size:13px}
+.duv-scope>.ic{color:rgb(var(--accent))}
+.duv-scope>span{flex:1;min-width:0}
+
+/* المستفيدون تحت «التفاصيل» */
+.tk-benef>.panel{border:1.5px solid rgba(var(--accent),.45);box-shadow:0 0 0 3px rgba(var(--accent),.08)}
+.tk-benef .panel-head h2{color:rgb(var(--accent))}
+.bn-list{display:grid;gap:6px}
+.bn-row{align-items:flex-start}
+.bn-row .grow{min-width:0}
+.bn-row .grow b{display:block;font-size:14.5px}
+.bn-row .grow small{display:block;font-size:12px;color:var(--ink-3)}
+.bn-row .codes-mil{font-weight:800;font-size:13.5px;letter-spacing:.3px}
+.bn-row .tk-pwacc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.bn-sys{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.bn-sys>small{display:inline-flex;align-items:center;gap:4px;color:var(--ink-3);font-weight:700}
+.duv-id{font-family:ui-monospace,Consolas,monospace;font-weight:700}
+/* في بلاغات «نظام مسار» و«إعادة تعيين كلمة المرور»: «التفاصيل» ثم المستفيدون أعلى العمود، ثم مستوى الخدمة */
+.g-side>.stack:has(>.tk-benef)>:has(+.tk-benef){order:-2}
+.g-side>.stack:has(>.tk-benef)>.tk-benef{order:-1}
+.duv-hide{display:none!important}
+
 /* ══════════ الجولة 81: شارات صفوف وأعمدة التواقيع، وتحريك الشكل قبل الطباعة ══════════ */
 .vsg{display:grid;gap:4px;margin-top:2mm;padding:6px 8px;border:1px dashed #93c5fd;border-radius:8px;background:rgba(219,234,254,.55);font-family:var(--f-body,inherit);font-size:11px;direction:rtl}
 .vsg-r{display:flex;flex-wrap:wrap;align-items:center;gap:4px}

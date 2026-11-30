@@ -1386,6 +1386,8 @@ function authorize(array $user, string $store, ?array $old, $new, bool $deleted)
       if ($key === 'handover:phrases') return can_any($user, ['tickets.work', 'settings']) ? $new : null;
       if ($key === 'ann:templates') return can_any($user, ['announce.manage', 'users.manage', 'settings']) ? $new : null;
       if ($key === 'seed:printcat') return can_any($user, ['inventory.manage', 'settings']) ? $new : null;
+      /* أيقونات أنواع الأجهزة (الحاسب صندوقاً مثلاً): لمن يدير المخزن */
+      if ($key === 'devicons') return can_any($user, ['inventory.manage', 'settings']) ? $new : null;
       if ($key === 'seed:pwreset') return can_any($user, ['categories.manage', 'settings']) ? $new : null;
       if ($key === 'works:seed2') return can_any($user, ['works', 'worklog.all', 'settings']) ? $new : null;
       /* استيراد عهدة الإدارات من Excel: سجل الدفعات وذاكرة تصحيح المواقع والموديلات */
