@@ -8157,6 +8157,44 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .tk-al.tone-red svg{animation:tt-ring 1.8s ease-in-out infinite;transform-origin:50% 20%}
 @media (prefers-reduced-motion:reduce){.tab.tt.alarm .tt-ic svg,.tab.tt.alarm .count.on,.tk-al.tone-red svg{animation:none}}
 
+/* ══════════ الجولة 83: طباعة التقارير بنبذة، وتفاصيل تقرير العهدة، والوقت الموقوف ══════════ */
+.rcd2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:760px){.rcd2{grid-template-columns:1fr}}
+.rcd2-mode label span{font-weight:700}
+.rcd2-deps{margin-top:8px}
+.rcd2-deps small{opacity:.7;margin-inline-start:3px}
+.rcd2-list{display:grid;gap:6px;max-height:340px;overflow:auto;padding-inline-end:4px}
+.rcd2-chk{display:flex;align-items:flex-start;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.rcd2-chk:hover{border-color:rgba(var(--accent),.5)}
+.rcd2-chk input{margin-top:3px;accent-color:rgb(var(--accent))}
+.rcd2-chk b{display:block;font-size:13.5px}
+.rcd2-chk small{display:block;font-size:11.5px;color:var(--ink-3)}
+.rcd2-chk:has(input:checked){border-color:rgba(var(--accent),.55);background:rgba(var(--accent),.06)}
+.rcd2-pv{position:sticky;top:0;padding:12px 14px;border-radius:14px;border:1.5px dashed rgba(var(--accent),.45);background:var(--surface-2)}
+.rcd2-pv h5{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;color:rgb(var(--accent))}
+.rcd2-pvh{margin:0 0 8px;font-size:12.5px;color:var(--ink-2)}
+.rcd2-pv ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rcd2-pv li{padding:6px 8px;border-radius:8px;background:var(--surface-solid);border:1px solid var(--line)}
+.rcd2-pv li b{display:block;font-size:12.5px}
+.rcd2-pv li small{display:block;font-size:11.5px;color:var(--ink-3);line-height:1.5}
+.rcd2-pg{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-weight:700;font-size:12.5px}
+.invr-store span{font-weight:700}
+.invr-store:has(input:checked) span{border-color:rgb(var(--accent))}
+
+/* الوقت الموقوف أثناء التعليق */
+.sla-held{display:grid;justify-items:center;gap:4px;padding:18px 8px;text-align:center}
+.sla-hic{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:rgba(100,116,139,.14);color:#475569}
+.sla-hic .ic{width:26px;height:26px}
+.sla-held b{font-size:18px}
+.sla-held small{color:var(--ink-3);font-size:12px}
+.sla-held em{font-style:normal;font-weight:700;font-size:12.5px;padding:3px 10px;border-radius:999px;background:rgba(var(--accent),.1)}
+.sla.paused{display:inline-flex;align-items:center;gap:4px;color:#475569;font-weight:700}
+.sla.paused .ic{width:14px;height:14px}
+
+/* رصيد الحبر في البلاغ رقماً */
+.tk-qty{display:inline-flex;align-items:baseline;gap:3px;padding:2px 9px;border-radius:999px;font-weight:800;font-size:12.5px;background:rgba(var(--t,20,184,166),.12);color:rgb(var(--t,20,184,166));white-space:nowrap}
+.tk-qty small{font-weight:400;font-size:10.5px}
+
 /* ══════════ الجولة 82: أيقونات تطابق عناوينها، وأيقونة لكل نموذج، وبطاقات محطة أهدأ ══════════ */
 /* اختيار أيقونة النموذج أو النوع */
 .dic-head{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);margin-bottom:10px}

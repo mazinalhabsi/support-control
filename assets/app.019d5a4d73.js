@@ -700,7 +700,7 @@ Data.tickets = {
       if (status === 'closed') { t.closedAt = now(); if (!t.resolvedAt) t.resolvedAt = now(); }
       if (OPEN.includes(status) && !OPEN.includes(from)) { t.resolvedAt = 0; t.closedAt = 0; t.rating = 0; t.ratingTags = []; t.ratingComment = ''; t.resolveMethod = ''; if (t.requesterId === Auth.user.id) n.title = 'أعاد المستفيد فتح البلاغ: المشكلة لم تُحل'; }
       if ((status === 'in_progress' || status === 'waiting') && !t.assigneeId) t.assigneeId = Auth.user.id;
-      t.status = status; return { type: 'status', from, to: status, text: String(text).trim() };
+      SLAH.apply(t, from, status); t.status = status; return { type: 'status', from, to: status, text: String(text).trim() };
     }, n);
   },
   /* رد المستفيد على بلاغ معلّق يعيده «قيد العمل» ويُبلَّغ الفني بذلك؛ كان يبقى معلّقاً حتى ينتبه الفني ويستأنفه بنفسه */
@@ -720,11 +720,11 @@ Data.tickets = {
         /* noteReply: ردٌّ على ملاحظة الطرف الآخر أم ملاحظة جديدة؟ فتقول العلامة «ردّ الموظف» أو «ملاحظة من الموظف» بدل عبارة واحدة للحالتين */
         Object.assign(t, { noteAt: now(), noteBy: me, noteFrom: fromReq ? 'requester' : 'staff', noteReply: (fromReq ? t.noteFrom === 'staff' : t.noteFrom === 'requester') ? 1 : 0, noteText: text.slice(0, 300) });
       } else n.title = `ملاحظة داخلية من ${Data.userName(me)}`;
-      if (!internal && t.status === 'waiting' && fromReq) { t.status = 'in_progress'; n.title = 'ردّ المستفيد على البلاغ المعلّق'; ev.push({ type: 'status', from: 'waiting', to: 'in_progress', text: '' }); }
+      if (!internal && t.status === 'waiting' && fromReq) { SLAH.resume(t); t.status = 'in_progress'; n.title = 'ردّ المستفيد على البلاغ المعلّق'; ev.push({ type: 'status', from: 'waiting', to: 'in_progress', text: '' }); }
       return ev;
     }, n);
   },
-  setPriority(id, p) { return this.mutate(id, (t) => { const from = t.priority; if (from === p) return []; const s = Data.c.settings.sla[p]; t.priority = p; t.respondBy = t.createdAt + s.respond * MIN; t.dueAt = t.createdAt + s.resolve * MIN; return { type: 'priority', from, to: p }; }); },
+  setPriority(id, p) { return this.mutate(id, (t) => { const from = t.priority; if (from === p) return []; const s = Data.c.settings.sla[p]; t.priority = p; t.respondBy = t.createdAt + s.respond * MIN; t.dueAt = t.createdAt + s.resolve * MIN; SLAH.repri(t); return { type: 'priority', from, to: p }; }); },
   rate(id, stars, comment) { const n = (t) => [t.assigneeId]; n.title = `تقييم ${stars}/5`; return this.mutate(id, (t) => { if (t.requesterId !== Auth.user.id) throw new AppError('التقييم متاح لمقدم البلاغ فقط'); t.rating = clamp(Math.round(stars), 1, 5); t.ratingComment = String(comment || '').trim(); t.status = 'closed'; t.closedAt = now(); return { type: 'rating', stars: t.rating, text: t.ratingComment }; }, n); },
   async addAttachments(id, files) {
     await DB.run(['tickets', 'attachments', 'ticketEvents'], async (T) => {
@@ -2543,7 +2543,7 @@ const EVENT_VIEW = {
   handover: (e) => ['clipboard', 'violet', html`<b>${Data.userName(e.userId)}</b> ${e.text ? 'كتب ملاحظة تسليم' : 'أزال ملاحظة التسليم'}${e.release ? html` ${UI.chip('violet', 'أتاح البلاغ للاستكمال', 'swap')}` : ''}`]
 };
 /* سبب تعليق البلاغ: من صفحته ومن لوحة البلاغات */
-Pages.holdModal = () => UI.modal({ title: 'تعليق البلاغ', icon: 'pause', body: html`<div class="quick-chips" style="margin-bottom:10px">${['بانتظار رد المستفيد', 'بانتظار قطعة غيار', 'بانتظار جهة خارجية', 'بانتظار موعد زيارة'].map((x) => html`<button type="button" class="qchip" data-hold="${x}">${x}</button>`)}</div>${UI.field({ name: 'text', label: 'سبب التعليق (يصل المستفيد)', type: 'textarea', rows: 3, required: true })}`, onMount: (form) => UI.on(form, 'click', '[data-hold]', (e, b) => { const ta = form.querySelector('textarea'); ta.value = b.dataset.hold; ta.focus(); }), actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تعليق', kind: 'primary', icon: 'pause', submit: true, handler: (form) => { const text = UI.formValues(form).text.trim(); if (!text) throw new AppError('اكتب سبب التعليق'); return { text }; } }] });
+Pages.holdModal = () => UI.modal({ title: 'تعليق البلاغ', icon: 'pause', body: html`<div class="quick-chips" style="margin-bottom:10px">${['بانتظار رد المستفيد', 'بانتظار قطعة غيار', 'بانتظار جهة خارجية', 'بانتظار موعد زيارة'].map((x) => html`<button type="button" class="qchip" data-hold="${x}">${x}</button>`)}</div>${UI.field({ name: 'text', label: 'سبب التعليق (يصل المستفيد)', type: 'textarea', rows: 3, required: true })}<p class="hint">${UI.icon('pause')} يتوقف عدّاد مستوى الخدمة طوال التعليق، ويُستأنف من حيث توقف عند رد المستفيد أو استئناف العمل، فلا يُحسب البلاغ متأخراً بسبب الانتظار.</p>`, onMount: (form) => UI.on(form, 'click', '[data-hold]', (e, b) => { const ta = form.querySelector('textarea'); ta.value = b.dataset.hold; ta.focus(); }), actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تعليق', kind: 'primary', icon: 'pause', submit: true, handler: (form) => { const text = UI.formValues(form).text.trim(); if (!text) throw new AppError('اكتب سبب التعليق'); return { text }; } }] });
 Pages.ticket = async (ctx) => {
   const id = ctx.params.id, me = Auth.user, staff = Auth.can('tickets.work'), mgr = Auth.can('tickets.manage'), view = ctx.view, urls = [];
   ctx.onCleanup(() => urls.forEach((x) => URL.revokeObjectURL(x)));
@@ -2554,7 +2554,7 @@ Pages.ticket = async (ctx) => {
   /* الملاحظة التي كانت جديدة حين فُتح البلاغ تبقى معلَّمة «جديدة» في هذه الزيارة، وتُسجَّل مقروءة فلا تنبض في القوائم بعد ذلك */
   let shownNew = 0;
   const draw = async () => {
-    t = await Data.tickets.get(id); const events = await Data.tickets.events(id); atts = await Data.tickets.attachments(id);
+    t = await Data.tickets.get(id); if (!t) { if (ctx.alive()) view.innerHTML = String(UI.empty({ illu: 'bell', title: 'لم يعد هذا البلاغ موجوداً', text: 'ربما حُذف للتو.', action: html`<a class="btn btn-soft" href="#/tickets">${UI.icon('chevron-right')} العودة إلى البلاغات</a>` })); return; } const events = await Data.tickets.events(id); atts = await Data.tickets.attachments(id);
     if (!ctx.alive()) return;
     const nk = Pages.notePending(t); if (Pages.noteNew(t)) shownNew = t.noteAt;
     const nFresh = !!nk && shownNew === t.noteAt, nReply = t.noteReply === 1 || t.noteReply === true, nName = Data.userName(t.noteBy);
@@ -2584,10 +2584,10 @@ Pages.ticket = async (ctx) => {
         <div class="stack">
           ${UI.panel({ title: 'مسار البلاغ', icon: 'layers', body: Pages.stepper(t) })}
           ${UI.panel({ title: 'وصف المشكلة', icon: 'file', tools: staff || mine ? html`<button class="btn btn-ghost btn-sm" data-act="attach">${UI.icon('clip')} إضافة مرفق</button>` : '', body: html`<p class="article" style="font-size:14.5px;line-height:1.9">${t.description || 'لم يُكتب وصف.'}</p>${Forms.summaryNT(t)}${atts.length ? html`<div class="files mt">${gallery}</div>` : ''}` })}
-          ${UI.panel({ title: 'المحادثة والسجل', icon: 'pulse', body: html`<div class="timeline">${tl}</div>${!['closed', 'cancelled'].includes(t.status) || staff ? html`<div class="mt${rlock ? ' composer-lock' : ''}" id="composer">${rlock ? TRPLY.banner(t, me) : ''}<div class="field">${staff && !rlock ? UI.replyTools('ticket', 'cmt') : ''}<textarea id="cmt" rows="3" aria-label="${rlock ? 'ملاحظة داخلية' : 'نص الرد'}" placeholder="${rlock ? 'ملاحظة داخلية للفنيين فقط — الرد على المستفيد بعد استلام البلاغ' : staff ? 'اكتب رداً للمستفيد أو ملاحظة داخلية...' : 'أضف معلومة أو استفساراً للفني...'}"></textarea></div><div class="row" style="margin-top:10px">${staff && !rlock && templates.length ? html`<select id="tpl" class="input" style="width:auto;height:36px" aria-label="رد جاهز"><option value="">ردود جاهزة</option>${templates.map((x) => html`<option value="${x.id}">${x.name}</option>`)}</select>` : ''}${staff ? html`<label class="switch"${rlock ? raw(' title="قبل الاستلام تُكتب ملاحظات داخلية فقط"') : ''}><input type="checkbox" id="internal"${rlock ? raw(' checked disabled') : ''}><i></i><span class="small">ملاحظة داخلية</span></label>` : ''}<button class="btn btn-primary" data-act="send" style="margin-inline-start:auto">${UI.icon('send')} إرسال</button></div></div>` : ''}` })}
+          ${UI.panel({ title: 'المحادثة والسجل', icon: 'pulse', body: html`<div class="timeline">${tl}</div>${!['closed', 'cancelled'].includes(t.status) || staff ? html`<div class="mt${rlock ? ' composer-lock' : ''}" id="composer">${rlock ? TRPLY.banner(t, me) : ''}<div class="field">${staff && !rlock ? UI.replyTools('ticket', 'cmt') : ''}<textarea id="cmt" rows="3" aria-label="${rlock ? 'ملاحظة داخلية' : 'نص الرد'}" placeholder="${rlock ? 'ملاحظة داخلية للفنيين فقط — الرد على المستفيد بعد استلام البلاغ' : staff ? 'اكتب رداً للمستفيد أو ملاحظة داخلية...' : 'أضف معلومة أو استفساراً للفني...'}"></textarea></div><div class="row" style="margin-top:10px">${staff && !rlock && templates.length ? html`<select id="tpl" class="input" style="width:auto;height:36px" aria-label="رد جاهز"><option value="">ردود جاهزة</option>${templates.map((x) => html`<option value="${x.id}">${x.name}</option>`)}</select>` : ''}${staff ? html`<label class="switch"${rlock ? raw(' title="قبل الاستلام تُكتب ملاحظات داخلية فقط"') : ''}><input type="checkbox" id="internal"${rlock ? raw(' checked disabled') : ''}><i></i><span class="small">ملاحظة داخلية</span></label>` : ''}${SLAH.waitSwitch(t, staff, rlock)}<button class="btn btn-primary" data-act="send" style="margin-inline-start:auto">${UI.icon('send')} إرسال</button></div></div>` : ''}` })}
         </div>
         <div class="stack">
-          ${UI.panel({ title: 'اتفاقية الخدمة', icon: 'clock', body: html`<div id="dial">${slaDial(t)}</div><dl class="kv mt"><dt>الموعد النهائي</dt><dd>${fmtDateTime(t.dueAt)}</dd><dt>أول استجابة</dt><dd>${t.firstResponseAt ? fmtDuration(t.firstResponseAt - t.createdAt) : 'لم تتم بعد'}</dd>${t.resolvedAt ? html`<dt>تاريخ الحل</dt><dd>${fmtDateTime(t.resolvedAt)}</dd>` : ''}</dl>` })}
+          ${UI.panel({ title: 'اتفاقية الخدمة', icon: 'clock', body: html`<div id="dial">${SLAH.dial(t)}</div><dl class="kv mt"><dt>الموعد النهائي</dt><dd>${SLAH.dueText(t)}</dd><dt>أول استجابة</dt><dd>${t.firstResponseAt ? fmtDuration(t.firstResponseAt - t.createdAt) : 'لم تتم بعد'}</dd>${t.resolvedAt ? html`<dt>تاريخ الحل</dt><dd>${fmtDateTime(t.resolvedAt)}</dd>` : ''}</dl>` })}
           ${UI.panel({ title: 'التفاصيل', icon: 'info', body: html`<div class="row" style="flex-wrap:nowrap;margin-bottom:14px">${UI.avatar(req, 'av-lg')}<div><b>${Data.userName(t.requesterId)}</b><div class="t-sub">${Data.nameOf('departments', t.departmentId)}${t.unitPath ? ` ← ${t.unitPath}` : ''}</div></div></div><dl class="kv"><dt>${UI.icon('tag')} الفئة</dt><dd>${c.name}</dd><dt>${UI.icon('layers')} الموضع</dt><dd>${[Data.nameOf('departments', t.departmentId, ''), t.unitPath].filter(Boolean).join(' ← ') || t.location || '—'}</dd><dt>${UI.icon('phone')} التواصل</dt><dd><span class="ltr">${t.contact || '—'}</span></dd>${TINK.rows(t)}<dt>${UI.icon('calendar')} الإنشاء</dt><dd>${fmtDateTime(t.createdAt)}</dd><dt>${UI.icon('refresh')} آخر تحديث</dt><dd>${timeAgo(t.updatedAt)}</dd>${t.resolveMethod ? html`<dt>${UI.icon('tools')} طريقة الحل</dt><dd>${RESOLVE_LABEL[t.resolveMethod] || t.resolveMethod}</dd>` : ''}${t.rating ? html`<dt>${UI.icon('star')} التقييم</dt><dd>${UI.stars(t.rating)}${t.ratingComment ? html`<div class="t-sub">${t.ratingComment}</div>` : ''}</dd>` : ''}</dl>` })}
           ${Pages.benefPanel(t)}
           ${staff && VAULT.on() && VAULT.canRead() ? html`<div data-tknotes="${t.id}"></div>` : ''}
@@ -2628,7 +2628,7 @@ Pages.ticket = async (ctx) => {
     if (a === 'confirmfix') return run(() => Data.tickets.confirmFix(id), 'شكراً لتأكيدك، أُغلق البلاغ');
     if (a === 'replynote') { const box = $('#cmt', view); if (box) { box.scrollIntoView({ block: 'center', behavior: UI.reduced() ? 'auto' : 'smooth' }); box.focus(); } return; }
     if (a === 'seenote') { const el = $('#tlNote', view); if (el) { el.scrollIntoView({ block: 'center', behavior: UI.reduced() ? 'auto' : 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } return; }
-    if (a === 'send') { const box = $('#cmt', view), internal = $('#internal', view); if (!box.value.trim()) { box.focus(); return; } UI.busy(el, true); try { await Data.tickets.comment(id, box.value, !!(internal && internal.checked)); UI.toast('تم إرسال الرد'); } catch (ex) { UI.error(ex); UI.busy(el, false); } return; }
+    if (a === 'send') { const box = $('#cmt', view), internal = $('#internal', view); if (!box.value.trim()) { box.focus(); return; } UI.busy(el, true); try { await Data.tickets.comment(id, box.value, !!(internal && internal.checked)); const wr = $('#waitreq', view); if (wr && wr.checked && !(internal && internal.checked)) { await Data.tickets.setStatus(id, 'waiting', 'بانتظار رد المستفيد على الملاحظة'); UI.toast('أُرسل الرد وعُلّق البلاغ: الوقت موقوف حتى يرد الموظف'); } else UI.toast('تم إرسال الرد'); } catch (ex) { UI.error(ex); UI.busy(el, false); } return; }
     if (a === 'attach') { const fl = (await UI.pickFiles({ accept: 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt' })).filter((f) => f.size <= 10 * 1048576).slice(0, 5); if (fl.length) run(() => Data.tickets.addAttachments(id, fl), 'تمت إضافة المرفقات'); return; }
     if (a === 'parts') { const mv = await Pages.moveModal({ type: 'issue', ref: t.number }); if (mv) { const it = await DB.get('items', mv.itemId); run(() => Data.tickets.comment(id, `تم صرف ${mv.qty} ${it ? it.unit : ''} من «${it ? it.name : ''}» لهذا البلاغ.`, true)); } return; }
     if (a === 'print') { const evs = (await Data.tickets.events(id)).filter((x) => !x.internal && x.text); if (!VLX.print('ticket', () => VLX.d.ticket(t, evs))) UI.print(html`<h2>بلاغ رقم ${t.number}</h2><table><tr><th>العنوان</th><td>${t.title}</td><th>الحالة</th><td>${STATUS[t.status].label}</td></tr><tr><th>مقدم البلاغ</th><td>${Data.userName(t.requesterId)}</td><th>القسم</th><td>${Data.nameOf('departments', t.departmentId)}</td></tr><tr><th>الفئة</th><td>${Data.nameOf('categories', t.categoryId)}</td><th>الأولوية</th><td>${PRIORITY[t.priority].label}</td></tr><tr><th>الفني</th><td>${t.assigneeId ? Data.userName(t.assigneeId) : '—'}</td><th>تاريخ الإنشاء</th><td>${fmtDateTime(t.createdAt)}</td></tr><tr><th>الوصف</th><td colspan="3">${t.description || '—'}</td></tr></table><h2>السجل</h2><table><tr><th>التاريخ</th><th>بواسطة</th><th>النص</th></tr>${evs.map((x) => html`<tr><td>${fmtDateTime(x.at)}</td><td>${Data.userName(x.userId)}</td><td>${x.text}</td></tr>`)}</table>${UI.signBlock([{ title: 'مقدم البلاغ', userId: t.requesterId }, { title: 'الفني المختص', userId: t.assigneeId }])}`, `بلاغ ${t.number}`); }
@@ -2654,7 +2654,7 @@ Pages.ticket = async (ctx) => {
   });
   await draw();
   ctx.onCleanup(Bus.on('tickets', debounce((e) => { if (ctx.alive() && (!e.detail || !e.detail.id || e.detail.id === id)) draw(); }, 250)));
-  const tick = setInterval(() => { const d = $('#dial', view); if (d && OPEN.includes(t.status)) d.innerHTML = String(slaDial(t)); }, 30000); ctx.onCleanup(() => clearInterval(tick));
+  const tick = setInterval(() => { const d = $('#dial', view); if (d && OPEN.includes(t.status)) d.innerHTML = String(SLAH.dial(t)); }, 30000); ctx.onCleanup(() => clearInterval(tick));
 };
 
 /* ── المخازن والعهد ─────────────────────────────────────────── */
@@ -4429,7 +4429,7 @@ Pages.ticketParts = async (t) => {
   for (const term of terms) { const { rows } = await Data.inv.items({ q: term, limit: 4 }); rows.forEach((r) => found.set(r.id, r)); if (found.size >= 4) break; }
   const rows = [...found.values()].slice(0, 4), qty = Math.max(1, Number(get('qty')) || 1), canMove = Auth.can('inventory.move') && OPEN.includes(t.status);
   return UI.panel({ title: 'من المخزن', icon: 'box', sub: rows.length ? 'أصناف مطابقة لهذا البلاغ' : '', body: rows.length
-    ? html`<div class="list">${rows.map((i) => html`<div class="list-row">${UI.illu(itemIllu(i), 'mini')}<div class="grow ellipsis"><b>${i.name}</b><div class="t-sub ltr" style="text-align:start">${i.sku}</div></div>${UI.meter(i)}${canMove && i.onHand > 0 ? html`<button class="btn btn-sm btn-ok" data-issue="${i.id}" data-qty="${qty}">${UI.icon('upload')} صرف</button>` : ''}</div>`)}</div>${canMove ? html`<button class="btn btn-ghost btn-sm btn-block mt" data-act="parts">${UI.icon('search')} صرف صنف آخر</button>` : ''}`
+    ? html`<div class="list">${rows.map((i) => html`<div class="list-row">${UI.illu(itemIllu(i), 'mini')}<div class="grow ellipsis"><b>${i.name}</b><div class="t-sub ltr" style="text-align:start">${i.sku}</div></div>${UI.qtyOnly(i)}${canMove && i.onHand > 0 ? html`<button class="btn btn-sm btn-ok" data-issue="${i.id}" data-qty="${qty}">${UI.icon('upload')} صرف</button>` : ''}</div>`)}</div>${canMove ? html`<button class="btn btn-ghost btn-sm btn-block mt" data-act="parts">${UI.icon('search')} صرف صنف آخر</button>` : ''}`
     : html`<p class="faint small">لم أجد صنفاً مطابقاً في المخزن.</p>${canMove ? html`<button class="btn btn-soft btn-block mt" data-act="parts">${UI.icon('box')} صرف صنف من المخزن</button>` : ''}` });
 };
 
@@ -17209,7 +17209,7 @@ const InkReq = {
       let it = null; for (const q of [k.code, `${k.code} ${(INK_COLORS_MAP[k.color] || [''])[0]}`]) { const { rows: r } = await Data.inv.items({ q, limit: 3 }); it = r.find((x) => normalizeAr(x.name).includes(normalizeAr((INK_COLORS_MAP[k.color] || [''])[0] || ''))) || r[0]; if (it) break; }
       rows.push({ l, k, it });
     }
-    return UI.panel({ title: 'من المخزن', icon: 'box', sub: 'صنف لكل حبر مطلوب', body: html`<div class="list">${rows.map(({ l, k, it }) => html`<div class="list-row"><i class="pc-dot lg" style="background:${(INK_COLORS_MAP[k.color] || INK_COLORS_MAP.other)[1]}"></i><div class="grow ellipsis"><b class="ltr">${k.code}</b> <small class="faint">× ${fmtNum(k.qty)}</small><div class="t-sub">${it ? html`${it.name} · المتوفر ${fmtNum(it.onHand)}` : html`<span class="tone-red">غير موجود في المخزن</span>`} — ${l.brand} ${l.model}</div></div>${it ? UI.meter(it) : ''}${canMove && it && it.onHand > 0 ? html`<button class="btn btn-sm btn-ok" data-issue="${it.id}" data-qty="${Math.min(k.qty, it.onHand)}">${UI.icon('upload')} صرف</button>` : ''}</div>`)}</div>${canMove ? html`<button class="btn btn-ghost btn-sm btn-block mt" data-act="parts">${UI.icon('search')} صرف صنف آخر من المخزن</button>` : ''}` });
+    return UI.panel({ title: 'من المخزن', icon: 'box', sub: 'صنف لكل حبر مطلوب', body: html`<div class="list">${rows.map(({ l, k, it }) => html`<div class="list-row"><i class="pc-dot lg" style="background:${(INK_COLORS_MAP[k.color] || INK_COLORS_MAP.other)[1]}"></i><div class="grow ellipsis"><b class="ltr">${k.code}</b> <small class="faint">× ${fmtNum(k.qty)}</small><div class="t-sub">${it ? html`${it.name} · المتوفر ${fmtNum(it.onHand)}` : html`<span class="tone-red">غير موجود في المخزن</span>`} — ${l.brand} ${l.model}</div></div>${it ? UI.qtyOnly(it) : ''}${canMove && it && it.onHand > 0 ? html`<button class="btn btn-sm btn-ok" data-issue="${it.id}" data-qty="${Math.min(k.qty, it.onHand)}">${UI.icon('upload')} صرف</button>` : ''}</div>`)}</div>${canMove ? html`<button class="btn btn-ghost btn-sm btn-block mt" data-act="parts">${UI.icon('search')} صرف صنف آخر من المخزن</button>` : ''}` });
   };
   /* أحداث الحقل: تُعالَج في مرحلة الالتقاط قبل مستمع النموذج حتى تكون القيم محدثة */
   const lineIdx = (el) => Number(el.closest('[data-irl]').dataset.irl);
@@ -21750,7 +21750,7 @@ Pages.reportCenter = async (ctx) => {
   const tkCats = () => { const sv = st.cats; st.cats = new Set(); const base = filt(cache.rows).filter((r) => r.src === 'tickets'); st.cats = sv; return RCD.catPanel(base, st.cats); };
   const results = () => {
     const rows = filt(cache.rows), prev = filt(cache.prev), n = rows.length, pn = prev.length;
-    const delta = (a, b) => (!b ? (a ? html`<span class="delta good">جديد</span>` : '') : html`<span class="delta ${a >= b ? 'good' : 'bad'}">${a >= b ? '▲' : '▼'} ${fmtNum(Math.abs(Math.round(((a - b) / b) * 100)))}%</span>`);
+    const delta = () => '';
     const srcs = allowed.filter((s) => st.src.has(s.k)), per = (k, list) => list.filter((r) => r.src === k);
     const open = rows.filter((r) => r.open).length, late = rows.filter((r) => r.late).length, done = rows.filter((r) => r.done).length;
     return html`<div class="rc-sum">${UI.icon('file')}<div class="grow"><b>${perText()}</b><small>${scopeText()} · ${fmtNum(srcs.length)} مصدر${st.state !== 'all' ? ` · ${{ open: 'المفتوح فقط', done: 'المنجز فقط', late: 'المتأخر فقط' }[st.state]}` : ''}${st.by ? ` · المنفذ: ${Data.userName(st.by)}` : ''}${st.q ? ` · «${st.q}»` : ''}${RCD.catsText(st.cats) ? ` · فئات البلاغات: ${RCD.catsText(st.cats)}` : ''}</small></div><span class="faint small">مقارنة بالمدة السابقة المماثلة</span></div>
@@ -21819,16 +21819,17 @@ Pages.reportCenter = async (ctx) => {
     downloadBlob(XL.write(sheets), `تقرير-${dateInput(range()[0])}-${dateInput(range()[1])}.xlsx`); UI.toast(`صُدّر ${fmtNum(rows.length)} سجل في ${fmtNum(sheets.length)} ورقة`);
   });
   UI.on(ctx.view, 'click', '[data-rcprint]', async () => {
-    const rows = sorted(filt(cache.rows)), srcs = allowed.filter((s) => st.src.has(s.k) && rows.some((r) => r.src === s.k));
+    let rows = sorted(filt(cache.rows)), srcs = allowed.filter((s) => st.src.has(s.k) && rows.some((r) => r.src === s.k));
     if (!rows.length) { UI.toast('لا توجد سجلات في هذا التقرير', 'warn'); return; }
-    const o = await RCD.ask(); if (!o) return;
+    const o = await RCD.ask({ rows, srcs }); if (!o) return;
+    if (o.deps) { rows = rows.filter((r) => o.deps.has(r.dep || '_')); srcs = srcs.filter((s) => rows.some((r) => r.src === s.k)); }
     await RCD.prep(rows);
-    const hdr = `${perText()} — ${scopeText()}${st.state !== 'all' ? ` — ${{ open: 'المفتوح', done: 'المنجز', late: 'المتأخر' }[st.state]}` : ''}${st.by ? ` — المنفذ: ${Data.userName(st.by)}` : ''}${RCD.catsText(st.cats) ? ` — فئات البلاغات: ${RCD.catsText(st.cats)}` : ''}`;
+    const hdr = `${perText()} — ${o.deps ? RCD.depsText(o.deps) : scopeText()} — ${o.mode === 'det' ? 'تقرير تفصيلي' : 'تقرير عام'}${st.state !== 'all' ? ` — ${{ open: 'المفتوح', done: 'المنجز', late: 'المتأخر' }[st.state]}` : ''}${st.by ? ` — المنفذ: ${Data.userName(st.by)}` : ''}${RCD.catsText(st.cats) ? ` — فئات البلاغات: ${RCD.catsText(st.cats)}` : ''}`;
     const recs = (l) => html`<table class="rcd-rec"><thead><tr><th style="width:70px">التاريخ</th><th>المرجع</th><th>السجل</th><th>الفئة</th><th>الإدارة والفرع</th><th>المستفيد</th><th>المنفذ</th><th style="width:40px">العدد</th><th>الحالة</th></tr></thead><tbody>${l.slice(0, 400).map((r) => html`<tr><td>${fmtDate(r.at)}</td><td>${r.ref}</td><td>${r.title}${r.sub && r.src !== 'tickets' ? html`<div style="font-size:10px;color:#666">${r.sub}</div>` : ''}</td><td>${RCD.catOf(r) || '—'}</td><td>${where(r)}</td><td>${r.who}</td><td>${r.by}</td><td>${fmtNum(r.qty)}</td><td>${r.st.label}${r.late ? ' (متأخر)' : ''}</td></tr>`)}</tbody></table>${l.length > 400 ? html`<p style="font-size:11px">يُطبع أول 400 سجل من ${fmtNum(l.length)}؛ الكامل في ملف Excel.</p>` : ''}`;
     UI.print(html`<div class="rc-print"><h2 style="text-align:center;margin:0 0 4px">تقرير أعمال قسم تقنية المعلومات</h2><p style="text-align:center;margin:0 0 12px">${hdr}</p>
       ${o.sum ? RCD.overall(rows, srcs) : ''}
-      <table><thead><tr><th>نوع التقرير</th><th>السجلات</th><th>مفتوحة</th><th>منجزة</th><th>متأخرة</th><th>مؤشرات</th></tr></thead><tbody>${srcs.map((s) => { const l = rows.filter((r) => r.src === s.k); return html`<tr><td><b>${s.l}</b></td><td>${fmtNum(l.length)}</td><td>${fmtNum(l.filter((r) => r.open).length)}</td><td>${fmtNum(l.filter((r) => r.done).length)}</td><td>${fmtNum(l.filter((r) => r.late).length)}</td><td>${rcKpi(s.k, l).filter(Boolean).join(' · ')}</td></tr>`; })}</tbody><tfoot><tr><th>الإجمالي</th><th>${fmtNum(rows.length)}</th><th>${fmtNum(rows.filter((r) => r.open).length)}</th><th>${fmtNum(rows.filter((r) => r.done).length)}</th><th>${fmtNum(rows.filter((r) => r.late).length)}</th><th></th></tr></tfoot></table>
-      ${srcs.map((s) => { const l = rows.filter((r) => r.src === s.k); return html`<section class="rcd-sec"><h3>${s.l} <small>${fmtNum(l.length)} سجل</small></h3>${o.det ? RCD.secHTML(s.k, l) : ''}${o.rec ? html`${o.det ? html`<h4 class="rcd-rh">السجلات</h4>` : ''}${recs(l)}` : ''}</section>`; })}
+      ${o.srct ? html`<table><thead><tr><th>نوع التقرير</th><th>السجلات</th><th>مفتوحة</th><th>منجزة</th><th>متأخرة</th><th>مؤشرات</th></tr></thead><tbody>${srcs.map((s) => { const l = rows.filter((r) => r.src === s.k); return html`<tr><td><b>${s.l}</b></td><td>${fmtNum(l.length)}</td><td>${fmtNum(l.filter((r) => r.open).length)}</td><td>${fmtNum(l.filter((r) => r.done).length)}</td><td>${fmtNum(l.filter((r) => r.late).length)}</td><td>${rcKpi(s.k, l).filter(Boolean).join(' · ')}</td></tr>`; })}</tbody><tfoot><tr><th>الإجمالي</th><th>${fmtNum(rows.length)}</th><th>${fmtNum(rows.filter((r) => r.open).length)}</th><th>${fmtNum(rows.filter((r) => r.done).length)}</th><th>${fmtNum(rows.filter((r) => r.late).length)}</th><th></th></tr></tfoot></table>` : ''}
+      ${srcs.map((s) => { const l = rows.filter((r) => r.src === s.k); return html`<section class="rcd-sec"><h3>${s.l} <small>${fmtNum(l.length)} سجل</small></h3>${o.det ? RCD.secHTML(s.k, l, o.tables, !!o.kv) : ''}${o.rec ? html`${o.det ? html`<h4 class="rcd-rh">السجلات</h4>` : ''}${recs(l)}` : ''}</section>`; })}
       ${UI.signBlock([{ title: 'مُعدّ التقرير', userId: Auth.user.id }, { title: 'رئيس القسم' }, { title: 'الاعتماد' }])}</div>`, `تقرير ${perText()}`);
   });
   ctx.onCleanup(Bus.on('inventory', debounce(() => { if (ctx.alive() && !$('dialog[open]')) { cache.key = ''; draw(); } }, 1500)));
@@ -25951,7 +25952,7 @@ const INVR = {
         const mode = (f.querySelector('[name="imode"]:checked') || {}).value || 'detail', scope = (f.querySelector('[name="iscope"]:checked') || {}).value || 'all';
         const keys = new Set($$('[data-mk]:checked', f).map((x) => x.dataset.mk)); if (!keys.size) throw new AppError('اختر موديلاً واحداً على الأقل');
         const rows = INVR.scopeRows(pool.filter((x) => keys.has(INVR.key(INVT.of(x.item)))), scope);
-        INVR.setMode(mode);
+        INVR.setMode(mode); INVR._store = scope !== 'depts';
         const all = $$('[data-mk]', f).length;
         INVR.run({ mode, rows, dcols: scope === 'store' ? [] : ['__all'], out, file: `تقرير-${place.replace(/[\\/:*?"<>|\s]+/g, '-')}`, filt: [`الموضع: ${place}`, { all: 'المخازن وعهد الإدارات', store: 'المخزن فقط', depts: 'عهد الإدارات فقط' }[scope], keys.size < all ? `${fmtNum(keys.size)} موديل محدد` : ''].filter(Boolean).join(' · ') });
         return false;
@@ -25969,9 +25970,9 @@ const INVR = {
         <select id="rwh" aria-label="المخزن"><option value="">كل المخازن</option>${UI.opts('warehouses').map((o) => html`<option value="${o.value}">${o.label}</option>`)}</select>
         <select id="rcat" aria-label="الفئة"><option value="">كل الفئات</option>${cats.map((o) => html`<option value="${o.value}">${o.label}</option>`)}</select>
         <select id="rbrand" aria-label="الماركة"><option value="">كل الماركات</option></select>
-        <button type="button" class="btn btn-ghost" id="rmodels">${UI.icon('layers')} <span>كل الموديلات</span></button>
+        <button type="button" class="btn btn-ghost" data-invrcfg title="أضف تفاصيل إلى التقرير أو احذفها">${UI.icon('sliders')} تفاصيل التقرير</button><button type="button" class="btn btn-ghost" id="rmodels">${UI.icon('layers')} <span>كل الموديلات</span></button>
         <div class="search-box" style="max-width:260px">${UI.icon('search')}<input id="rq" type="search" placeholder="اسم الصنف أو الموديل"></div>
-      </div><div id="rpick" class="panel-body" hidden><label class="field"><span class="small faint">اختر الإدارات المطلوبة</span><div class="chip-pick" style="margin-top:8px">${Data.list('departments').map((d) => html`<label><input type="checkbox" data-rdep="${d.id}"><span>${d.name}</span></label>`)}</div></label></div><div id="rbody"></div></section>`);
+      </div><div id="rpick" class="panel-body" hidden><label class="field"><span class="small faint">اختر الإدارات المطلوبة، والمخزن إن أردته معها</span><div class="chip-pick" style="margin-top:8px"><label class="invr-store"><input type="checkbox" data-rstore><span>${UI.icon('warehouse')} المخزن</span></label>${Data.list('departments').map((d) => html`<label><input type="checkbox" data-rdep="${d.id}"><span>${d.name}</span></label>`)}</div></label></div><div id="rbody"></div></section>`);
     const $v = (q) => $(q, ctx.view);
     const load = async () => {
       const depts = st.scope === 'store' ? ['__none__'] : st.scope === 'pick' ? [...st.depts] : [];
@@ -25981,6 +25982,8 @@ const INVR = {
       const sub = st.cat ? IC.subtree(st.cat) : null;
       let rows = r.rows.filter((x) => !sub || sub.has(x.item.categoryId));
       if (st.scope === 'store') rows = INVR.scopeRows(rows, 'store');
+      /* الجولة 83: «كل الإدارات» و«إدارات محددة» بلا المخزن إلا إن حُدِّد معها */
+      { const noStore = st.scope === 'depts' || (st.scope === 'pick' && !st.withStore); if (noStore) rows = INVR.scopeRows(rows, 'depts'); INVR._store = !noStore; }
       const brands = [...new Set(rows.map((x) => INVT.of(x.item).brand).filter(Boolean))].sort(AR_COLL.compare);
       if (st.brand && !brands.includes(st.brand)) st.brand = '';
       $v('#rbrand').innerHTML = String(html`<option value="">كل الماركات</option>${brands.map((b) => html`<option value="${b}"${b === st.brand ? raw(' selected') : ''}>${b}</option>`)}`);
@@ -25997,10 +26000,10 @@ const INVR = {
       $v('#rbody').innerHTML = String(html`
         <div class="kpis" style="border:0;border-radius:0;box-shadow:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
           ${UI.kpi({ label: 'فئات', icon: 'grid', tone: 'sky', value: groups.length })}
-          ${UI.kpi({ label: 'موديلات', icon: 'layers', tone: 'violet', value: G.tot[2] })}
-          ${UI.kpi({ label: 'في المخازن', icon: 'warehouse', tone: 'teal', value: sumStore })}
+          ${UI.kpi({ label: 'موديلات', icon: 'layers', tone: 'violet', value: groups.reduce((n, g) => n + g.models.length, 0) })}
+          ${INVR._store ? UI.kpi({ label: 'في المخازن', icon: 'warehouse', tone: 'teal', value: sumStore }) : ''}
           ${UI.kpi({ label: 'بعهدة الإدارات', icon: 'building', tone: 'amber', value: sumDept })}
-          ${UI.kpi({ label: 'الإجمالي الكلي', icon: 'box', tone: 'brass', value: sumStore + sumDept })}
+          ${UI.kpi({ label: 'الإجمالي الكلي', icon: 'box', tone: 'brass', value: (INVR._store ? sumStore : 0) + sumDept })}
         </div>
         ${groups.length ? html`<div class="table-wrap">${INVR.tableHTML(T, 'table inv-scr')}</div>` : html`<div class="panel-body">${UI.noData('لا توجد أرصدة بهذه المعايير')}</div>`}`);
       UI.hydrate($v('#rbody'));
@@ -26008,12 +26011,13 @@ const INVR = {
     UI.on(ctx.view, 'change', 'input[name="rmode"]', (e, el) => { st.mode = el.value; INVR.setMode(st.mode); load(); });
     UI.on(ctx.view, 'change', 'input[name="scope"]', (e, el) => { st.scope = el.value; $v('#rpick').hidden = st.scope !== 'pick'; load(); });
     UI.on(ctx.view, 'change', '[data-rdep]', (e, el) => { if (el.checked) st.depts.add(el.dataset.rdep); else st.depts.delete(el.dataset.rdep); load(); });
+    UI.on(ctx.view, 'change', '[data-rstore]', (e, el) => { st.withStore = el.checked; load(); });
     $v('#rwh').onchange = (e) => { st.warehouseId = e.target.value; load(); };
     $v('#rcat').onchange = (e) => { st.cat = e.target.value; st.brand = ''; st.models = null; load(); };
     $v('#rbrand').onchange = (e) => { st.brand = e.target.value; st.models = null; load(); };
     $v('#rq').addEventListener('input', debounce((e) => { st.q = e.target.value.trim(); load(); }, 300));
     UI.on(ctx.view, 'click', '#rmodels', async () => { const set = await INVR.pickModels(ctx.pool || [], st.models); if (set !== undefined) { st.models = set; load(); } });
-    const filt = () => [{ all: 'المخازن وكل الإدارات', store: 'المخزن فقط', depts: 'كل الإدارات', pick: 'إدارات محددة' }[st.scope], st.warehouseId ? `المخزن: ${Data.nameOf('warehouses', st.warehouseId, '')}` : '', st.cat ? `الفئة: ${IC.label(st.cat)}` : '', st.brand ? `الماركة: ${st.brand}` : '', st.models ? `${fmtNum(st.models.size)} موديل محدد` : '', st.q ? `بحث: ${st.q}` : ''].filter(Boolean).join(' · ');
+    const filt = () => [st.scope === 'pick' ? `${[...st.depts].map((d) => Data.nameOf('departments', d, '')).filter(Boolean).join('، ') || 'إدارات محددة'}${st.withStore ? ' والمخزن' : ''}` : { all: 'المخازن وكل الإدارات', store: 'المخزن فقط', depts: 'كل الإدارات (بلا المخزن)' }[st.scope], st.warehouseId ? `المخزن: ${Data.nameOf('warehouses', st.warehouseId, '')}` : '', st.cat ? `الفئة: ${IC.label(st.cat)}` : '', st.brand ? `الماركة: ${st.brand}` : '', st.models ? `${fmtNum(st.models.size)} موديل محدد` : '', st.q ? `بحث: ${st.q}` : ''].filter(Boolean).join(' · ');
     const go = (out) => { if (!ctx.rep) { UI.toast('اختر إدارة واحدة على الأقل', 'warn'); return; } INVR.run({ mode: st.mode, ...ctx.rep, filt: filt(), out, file: 'تقرير-المخزون-والعهد' }); };
     UI.on(ctx.view, 'click', '[data-act="xls"]', () => go('xls'));
     UI.on(ctx.view, 'click', '[data-act="print"]', () => go('print'));
@@ -31470,6 +31474,13 @@ const CIMP = {
       if (!b) { warn.push({ kind: 'link', line: r.line, msg: `«${t}» في خانة «مرتبط مع» لا يوجد في الملف` }); return; }
       r.devs.forEach((a) => { if (a !== b) { a.links.add(b.id); b.links.add(a.id); } });
     }));
+    /* الجولة 83: ما لم يُربط بخانة «مرتبط مع»: الحاسب (أو الحواسيب المتتالية) مع الشاشة أو الشاشات التي تليه في الموقع نفسه */
+    { let key = null, pcs = [], prevMon = false, nAuto = 0; const kk = (d) => CIMP.kindOf(`${d.type || ''} ${CIMP.itemText(d)}`);
+      recs.forEach((r) => { const k2 = (r.loc || []).join('/'); if (k2 !== key) { key = k2; pcs = []; prevMon = false; }
+        (r.devs || []).forEach((d) => { if (d.virt || (Number(d.qty) || 1) !== 1) return; const t = kk(d);
+          if (t === 'pc') { if (prevMon) { pcs = []; prevMon = false; } pcs.push(d); }
+          else if (t === 'monitor') { prevMon = true; if (d.links.size) return; pcs.forEach((p) => { if (p.links.size && !p._auto) return; p.links.add(d.id); d.links.add(p.id); p._auto = 1; d._auto = 1; nAuto++; }); } }); });
+      if (nAuto) warn.push({ kind: 'auto', line: 0, msg: `ربط تلقائي حسب ترتيب الملف: ${arCount(nAuto, ['رابط واحد', 'رابطان', 'روابط', 'رابطاً'])} بين الحاسب وشاشته في الموقع نفسه (ما لم يُربط بخانة «مرتبط مع»)` }); }
     if (badHost) warn.push({ kind: 'host', line: 0, msg: `${fmtNum(badHost)} خانة في «اسم الجهاز» ليست اسماً في المجال (مثل «لا يوجد الاسم على الشبكة»)؛ سُجّل الجهاز دون اسم` });
     return { devs, warn, rows: recs.length };
   },
@@ -31705,7 +31716,7 @@ const CIMP = {
       try {
         const pairs = [];
         comp.forEach((a) => { if (kd(a) !== 'pc') return; a.links.forEach((j) => { const b = A.B.devs[j]; if (comp.includes(b) && kd(b) === 'monitor') pairs.push({ id: uid('wp'), pc: itemOf(a), scr: itemOf(b), pcSn: a.serial || a.tag || '', scrSn: b.serial || b.tag || '', note: '', at: now(), by: Auth.user.id }); }); });
-        const nw = await CIMP.wsPut({ unitId: u, name, holderId: hs.length === 1 ? hs[0] : '', lines: [...lines].map(([itemId, qty]) => ({ itemId, qty })), pairs, note: (() => { const ns = [...new Set(comp.map((d) => d.note).filter(Boolean))]; return `من استيراد Excel${ns.length ? ` — ${ns.join('؛ ')}` : ''}`.slice(0, 300); })() });
+        const nw = await CIMP.wsPut({ unitId: u, name, holderId: hs.length === 1 ? hs[0] : '', lines: [...lines].map(([itemId, qty]) => ({ itemId, qty })), pairs: [], sets: CIMP.setsOf(comp, A, itemOf, kd), note: (() => { const ns = [...new Set(comp.map((d) => d.note).filter(Boolean))]; return `من استيراد Excel${ns.length ? ` — ${ns.join('؛ ')}` : ''}`.slice(0, 300); })() });
         await CIMP.linkAssets(nw, comp); wsN++;
       } catch (e) { fails.push(`محطة ${name || 'عمل'}: ${e.message || e}`); }
     }
@@ -31730,10 +31741,10 @@ const CIMP = {
     Bus.emit('inventory', {});
     return { ...value, failList: fails };
   },
-  async wsPut({ unitId, name, holderId, lines, pairs, note }) {
+  async wsPut({ unitId, name, holderId, lines, pairs, sets, note }) {
     if (!WS.canEdit()) throw new AppError('محطات العمل لمن يملك صرف العهدة أو إضافتها');
     const unit = await DB.get('deptUnits', unitId); if (!unit) throw new AppError('الموقع غير موجود في الهيكل');
-    const t = now(), out = { id: uid('ws'), departmentId: unit.departmentId, unitId: unit.id, name: String(name || '').trim().slice(0, 60), ...WS.of([holderId || '']), icon: 'o3d:office', tone: 'sky', lines, pairs: pairs || [], note, order: 0, createdAt: t, createdBy: Auth.user.id, updatedAt: t };
+    const t = now(), out = { id: uid('ws'), departmentId: unit.departmentId, unitId: unit.id, name: String(name || '').trim().slice(0, 60), ...WS.of([holderId || '']), icon: 'o3d:office', tone: 'sky', lines, pairs: sets && sets.length ? [] : pairs || [], ...(sets && sets.length ? { sets } : {}), note, order: 0, createdAt: t, createdBy: Auth.user.id, updatedAt: t };
     await DB.put('workstations', out); return out;
   },
   /* ما بقي في عام الإدارة من الاستيراد: يقل تلقائياً كلما وزّعت منه */
@@ -32081,7 +32092,7 @@ const TPI = {
   },
   isInk(i) { if (!i) return false; try { if (IC.subtree(INKCAT.cat).has(i.categoryId)) return true; } catch (_) { /* تجاهل */ } return /^(حبر|toner|ink)\b/i.test(normalizeAr(i.name || '')); },
   row(i, qty, canMove, extra = '') {
-    return html`<div class="list-row">${UI.illu(itemIllu(i), 'mini')}<div class="grow" style="min-width:0"><b class="tpi-name">${i.name}</b><div class="t-sub ltr" style="text-align:start">${i.sku || ''}${extra}</div></div>${UI.meter(i)}${canMove && i.onHand > 0 ? html`<button class="btn btn-sm btn-ok" data-issue="${i.id}" data-qty="${qty}">${UI.icon('upload')} صرف</button>` : ''}</div>`;
+    return html`<div class="list-row">${UI.illu(itemIllu(i), 'mini')}<div class="grow" style="min-width:0"><b class="tpi-name">${i.name}</b><div class="t-sub ltr" style="text-align:start">${i.sku || ''}${extra}</div></div>${UI.qtyOnly(i)}${canMove && i.onHand > 0 ? html`<button class="btn btn-sm btn-ok" data-issue="${i.id}" data-qty="${qty}">${UI.icon('upload')} صرف</button>` : ''}</div>`;
   },
   foot: (canMove, any) => (canMove ? html`<button class="btn ${any ? 'btn-ghost btn-sm' : 'btn-soft'} btn-block mt" data-act="parts">${UI.icon(any ? 'search' : 'box')} ${any ? 'صرف صنف آخر' : 'صرف صنف من المخزن'}</button>` : '')
 };
@@ -32122,6 +32133,193 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 83: تقارير عامة أو تفصيلية بنبذة قبل الطباعة، وعهدة الإدارات بلا المخزن إلا إن اختير، وإيقاف الوقت أثناء انتظار الموظف ══════════
+   ١) مركز التقارير: الطباعة «عامة» (الملخص والفئات والتوزيعات) أو «تفصيلية» (ومعها كل سجل)، لكل الإدارات أو لإدارات تختارها،
+      وكل جدول يُضاف أو يُحذف، ونبذة حية بما سيُطبع وعدد صفحاته التقريبي قبل الطباعة.
+   ٢) نسب المقارنة بالفترة السابقة (▲ 6,000%) حُذفت من كل البطاقات.
+   ٣) تقرير المخزون والعهد: المخزن لا يدخل حين تُختار إدارات إلا إن حُدِّد، والفئات الموجودة فقط، و«تفاصيل التقرير» تضيف الأعمدة أو تحذفها.
+   ٤) تعليق البلاغ (أو «بانتظار رد الموظف» مع الرد) يوقف عدّاد مستوى الخدمة، ويُستأنف من حيث توقف.
+   ٥) استيراد العهدة: الحاسب وشاشته (أو شاشاته) يُربطان طقماً حسب ترتيب الملف.
+   ٦) بلاغات الطابعات: رصيد الحبر رقماً فقط، بلا شريط نسبة يوهم بأنه مستوى الحبر في الطابعة. */
+
+/* ── ١) مركز التقارير ── */
+RCD.GEN_DIMS = ['cat', 'icat', 'wtype', 'vendor', 'dep', 'toDep'];
+RCD.secHTML = (k, rows, tbl = null, kv = true) => {
+  const ts = RCD.spec(k).filter((x) => !tbl || tbl.has(x[0])).map((x) => RCD.table(rows, x)).filter(Boolean);
+  return html`${kv || ts.length ? html`<h4 class="rcd-rh">التفاصيل العامة</h4>` : ''}${kv ? RCD.kvHTML(RCD.kv(k, rows)) : ''}${ts.length ? html`<div class="rcd-grid">${ts.map(RCD.tHTML)}</div>` : ''}`;
+};
+RCD.depName = (k) => (k === '_' ? 'بلا إدارة' : Data.nameOf('departments', k, 'إدارة محذوفة'));
+RCD.depsText = (set) => [...set].map(RCD.depName).join('، ');
+RCD.ask = async (ctx = {}) => {
+  const rows = ctx.rows || [], srcs = ctx.srcs || [];
+  let P = {}; try { P = JSON.parse(localStorage.getItem('sq_rcd2') || '{}'); } catch (_) { P = {}; }
+  const tables = []; srcs.forEach((s) => RCD.spec(s.k).forEach(([title, dim]) => { if (!tables.some((x) => x[0] === title)) tables.push([title, dim]); }));
+  const deps = (() => { const m = new Map(); rows.forEach((r) => { const k = r.dep || '_'; m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); })();
+  const defT = (mode) => new Set(tables.filter(([, dim]) => mode === 'det' || RCD.GEN_DIMS.includes(dim)).map(([t]) => t));
+  const mode0 = P.mode === 'det' ? 'det' : 'gen', saved = Array.isArray(P.tables) ? new Set(P.tables) : null;
+  const tOn = (t) => (saved && P.mode === mode0 ? saved.has(t) : defT(mode0).has(t));
+  const box = (name, label, sub, on, extra = '') => html`<label class="rcd2-chk"><input type="checkbox" name="${name}"${on ? raw(' checked') : ''}${raw(extra)}><span><b>${label}</b>${sub ? html`<small>${sub}</small>` : ''}</span></label>`;
+  return UI.modal({
+    title: 'طباعة التقرير', icon: 'print', size: 'lg',
+    body: html`<div class="rcd2">
+      <div class="rcd2-col">
+        <div class="field"><label>نوع التقرير</label><div class="seg rcd2-mode">${[['gen', 'عام', 'grid', 'الملخص والفئات والتوزيعات'], ['det', 'تفصيلي', 'layers', 'ومعها كل سجل بتاريخه ومرجعه وحالته']].map(([k, l, ic, d]) => html`<label title="${d}"><input type="radio" name="rmode" value="${k}"${mode0 === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div></div>
+        ${deps.length > 1 ? html`<div class="field mt"><label>الإدارات</label><div class="seg sm"><label><input type="radio" name="rdeps" value="all" checked><span>كل الإدارات في التقرير (${fmtNum(deps.length)})</span></label><label><input type="radio" name="rdeps" value="pick"><span>إدارات محددة</span></label></div>
+          <div class="chip-pick rcd2-deps" data-rcd2deps hidden>${deps.map(([k, n]) => html`<label><input type="checkbox" data-rcd2dep="${k}" checked><span>${RCD.depName(k)} <small>${fmtNum(n)}</small></span></label>`)}</div></div>` : ''}
+        <div class="field mt"><label>المحتوى <small class="faint">(أضف أو احذف ما يُطبع)</small></label><div class="rcd2-list">
+          ${box('sum', 'الملخص العام', 'إجمالي السجلات والمنجز والمفتوح والمتأخر', P.sum !== 0)}
+          ${box('srct', 'جدول أنواع التقرير', 'سطر لكل مصدر بعدده وحالته', P.srct !== 0)}
+          ${box('kv', 'مؤشرات كل قسم', 'السجلات والمنجز ومتوسط المدة وأكثر فئة', P.kv !== 0)}
+          ${tables.map(([t, dim]) => box('t', t, RCD.GEN_DIMS.includes(dim) ? 'من التقرير العام' : 'من التقرير التفصيلي', tOn(t), ` value="${esc(t)}" data-dim="${esc(dim)}"`))}
+          ${box('rec', 'قائمة السجلات', 'كل سجل بتاريخه ومرجعه وحالته (حتى 400 لكل قسم)', mode0 === 'det')}
+        </div></div>
+      </div>
+      <aside class="rcd2-pv" data-rcd2pv aria-live="polite"></aside>
+    </div>`,
+    onMount: (f) => {
+      const val = () => {
+        const mode = (f.querySelector('[name="rmode"]:checked') || {}).value || 'gen', pick = (f.querySelector('[name="rdeps"]:checked') || {}).value === 'pick';
+        const dsel = pick ? new Set($$('[data-rcd2dep]:checked', f).map((x) => x.dataset.rcd2dep)) : null;
+        const T = new Set($$('input[name="t"]:checked', f).map((x) => x.value));
+        const on = (n) => !!(f.querySelector(`[name="${n}"]`) || {}).checked;
+        return { mode, deps: dsel, tables: T, sum: on('sum') ? 1 : 0, srct: on('srct') ? 1 : 0, kv: on('kv') ? 1 : 0, rec: on('rec') ? 1 : 0 };
+      };
+      const draw = () => {
+        const v = val(), R = v.deps ? rows.filter((r) => v.deps.has(r.dep || '_')) : rows, S = srcs.filter((s) => R.some((r) => r.src === s.k));
+        const lines = [];
+        if (v.sum) lines.push(['الملخص العام', `${fmtNum(R.length)} سجل · ${fmtNum(R.filter((r) => r.done).length)} منجز · ${fmtNum(R.filter((r) => r.late).length)} متأخر`]);
+        if (v.srct) lines.push(['جدول أنواع التقرير', arCount(S.length, ['نوع واحد', 'نوعان', 'أنواع', 'نوعاً'])]);
+        let pages = v.sum || v.srct ? 0.6 : 0;
+        S.forEach((s) => {
+          const l = R.filter((r) => r.src === s.k), ts = RCD.spec(s.k).filter((x) => v.tables.has(x[0])).map((x) => RCD.table(l, x)).filter(Boolean);
+          const parts = [...(v.kv ? ['المؤشرات'] : []), ...ts.map((t) => `${t.title} (${fmtNum(t.body.length)})`), ...(v.rec ? [`${fmtNum(Math.min(400, l.length))} سجل`] : [])];
+          pages += (v.kv ? 0.15 : 0) + ts.length * 0.22 + (v.rec ? Math.min(400, l.length) / 32 : 0) + 0.1;
+          lines.push([`${s.l} — ${fmtNum(l.length)}`, parts.length ? parts.join(' · ') : 'العنوان والعدد فقط']);
+        });
+        const host = f.querySelector('[data-rcd2pv]');
+        host.innerHTML = String(html`<h5>${UI.icon('eye')} نبذة عمّا سيُطبع</h5><p class="rcd2-pvh"><b>${v.mode === 'det' ? 'تقرير تفصيلي' : 'تقرير عام'}</b> · ${v.deps ? (v.deps.size ? RCD.depsText(v.deps) : 'لم تُختر إدارة') : 'كل الإدارات'}</p>
+          ${R.length ? html`<ul>${lines.map(([a, b]) => html`<li><b>${a}</b><small>${b}</small></li>`)}</ul><p class="rcd2-pg">${UI.icon('file')} نحو ${arCount(Math.max(1, Math.ceil(pages)), ['صفحة واحدة', 'صفحتان', 'صفحات', 'صفحة'])} مع التواقيع</p>` : html`<p class="faint">لا سجلات في الإدارات المختارة</p>`}`);
+      };
+      f.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.name === 'rmode') { const d = defT(t.value); $$('input[name="t"]', f).forEach((x) => { x.checked = d.has(x.value); }); const rc = f.querySelector('[name="rec"]'); if (rc) rc.checked = t.value === 'det'; }
+        if (t.name === 'rdeps') { const p = f.querySelector('[data-rcd2deps]'); if (p) p.hidden = t.value !== 'pick'; }
+        draw();
+      });
+      draw();
+    },
+    actions: [{ label: 'إلغاء', kind: 'ghost', value: null }, { label: 'طباعة', kind: 'primary', icon: 'print', submit: true, handler: (f) => {
+      const mode = (f.querySelector('[name="rmode"]:checked') || {}).value || 'gen', pick = (f.querySelector('[name="rdeps"]:checked') || {}).value === 'pick';
+      const deps2 = pick ? new Set($$('[data-rcd2dep]:checked', f).map((x) => x.dataset.rcd2dep)) : null;
+      if (deps2 && !deps2.size) throw new AppError('اختر إدارة واحدة على الأقل');
+      const T = new Set($$('input[name="t"]:checked', f).map((x) => x.value)), on = (n) => (f.querySelector(`[name="${n}"]`) || {}).checked ? 1 : 0;
+      const o = { mode, deps: deps2, tables: T, sum: on('sum'), srct: on('srct'), kv: on('kv'), rec: on('rec') };
+      if (!o.sum && !o.srct && !o.kv && !T.size && !o.rec) throw new AppError('اختر شيئاً واحداً على الأقل للطباعة');
+      o.det = o.kv || T.size ? 1 : 0;
+      try { localStorage.setItem('sq_rcd2', JSON.stringify({ mode, tables: [...T], sum: o.sum, srct: o.srct, kv: o.kv })); } catch (_) { /* تجاهل */ }
+      return o;
+    } }]
+  });
+};
+
+/* ── ٢) بلا نسب مقارنة بالفترة السابقة ── */
+Stats.delta = () => '';
+
+/* ── ٣) تقرير المخزون والعهد ── */
+INVR._store = true;
+INVR.DET = [['num', 'الترقيم (م)', 1, 'العمود الأول'], ['brand', 'الماركة', 1, 'في التفصيلي'], ['subs', 'الفئة الفرعية تحت الموديل', 1, 'في التفصيلي'], ['count', 'عدد الموديلات', 1, 'في العام'], ['deps', 'عمود لكل إدارة', 1, 'وإلا يكفي الإجمالي'], ['total', 'الإجمالي', 1, 'لكل سطر'], ['subtot', 'إجمالي كل فئة', 1, 'سطر بعد موديلات الفئة'], ['grand', 'الإجمالي العام', 1, 'آخر التقرير']];
+INVR.cfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem('sq_invr_cfg') || '{}'); } catch (_) { c = {}; } const o = {}; INVR.DET.forEach(([k, , d]) => { o[k] = c[k] == null ? d : c[k] ? 1 : 0; }); return o; };
+INVR.cfgModal = async () => {
+  const C = INVR.cfg();
+  const r = await UI.modal({ title: 'تفاصيل التقرير', icon: 'sliders', size: 'sm',
+    body: html`<p class="hint">${UI.icon('info')} أضف ما تريده من تفاصيل أو احذفه. يُطبَّق على الشاشة والطباعة وExcel، ويُحفظ لهذا الجهاز.</p><div class="rcd2-list">${INVR.DET.map(([k, l, , d]) => html`<label class="rcd2-chk"><input type="checkbox" name="${k}"${C[k] ? raw(' checked') : ''}><span><b>${l}</b><small>${d}</small></span></label>`)}</div>`,
+    actions: [{ label: 'إلغاء', kind: 'ghost', value: null }, { label: 'تطبيق', kind: 'primary', icon: 'check', submit: true, handler: (f) => { const o = {}; INVR.DET.forEach(([k]) => { o[k] = f.querySelector(`[name="${k}"]`).checked ? 1 : 0; }); return o; } }] });
+  if (!r) return false;
+  try { localStorage.setItem('sq_invr_cfg', JSON.stringify(r)); } catch (_) { /* تجاهل */ }
+  return true;
+};
+{ const b0 = INVR.build; INVR.build = (rows, dcols) => b0(rows, dcols).map((g) => ({ ...g, models: g.models.filter((m) => m.total > 0) })).filter((g) => g.models.length && g.total > 0); }
+INVR.table = (groups, dcols, mode) => {
+  const C = INVR.cfg(), S = INVR._store !== false, dc = C.deps ? dcols : [], TT = !!C.total || (!S && !dc.length);
+  const nums = (x) => [...(S ? [x.store] : []), ...dc.map((d) => x.d[d] || 0), ...(TT ? [x.total] : [])];
+  const numHead = [...(S ? ['المخازن'] : []), ...dc.map(INVR.dname), ...(TT ? ['الإجمالي'] : [])];
+  const all = { store: 0, total: 0, d: {} }; groups.forEach((g) => { all.store += g.store; all.total += g.total; dcols.forEach((d) => { all.d[d] = (all.d[d] || 0) + (g.d[d] || 0); }); });
+  const models = groups.reduce((n, g) => n + g.models.length, 0), fill = (n) => Array(Math.max(0, n)).fill('');
+  if (mode === 'general') {
+    const lab = [...(C.num ? ['م'] : []), 'الفئة', ...(C.count ? ['عدد الموديلات'] : [])];
+    const tot = C.grand ? ['الإجمالي', ...fill(lab.length - 1), ...nums(all)] : null; if (tot && C.count) tot[lab.length - 1] = models;
+    return { mode, num: !!C.num, lead: lab.length, head: [...lab, ...numHead], rows: groups.map((g, i) => [...(C.num ? [i + 1] : []), g.name, ...(C.count ? [g.models.length] : []), ...nums(g)]), tot, models, pieces: all.total };
+  }
+  const lab = [...(C.num ? ['م'] : []), ...(C.brand ? ['الماركة'] : []), 'الموديل']; let n = 0;
+  return { mode, num: !!C.num, lead: lab.length, mi: lab.length - 1, head: [...lab, ...numHead], tot: C.grand ? ['الإجمالي العام', ...fill(lab.length - 1), ...nums(all)] : null, models, pieces: all.total,
+    groups: groups.map((g) => ({ name: g.name, count: g.models.length, total: g.total, subs: g.models.map((m) => (C.subs ? [...m.subs].join('، ') : '')), rows: g.models.map((m) => [...(C.num ? [++n] : []), ...(C.brand ? [m.brand || '—'] : []), m.model || '—', ...nums(m)]), sub: C.subtot ? [`إجمالي ${g.name}`, ...fill(lab.length - 1), ...nums(g)] : null })) };
+};
+INVR.tableHTML = (T, cls) => {
+  const isN = (i) => (T.num && i === 0) || i >= T.lead;
+  const N = (c, i) => html`<td${isN(i) ? raw(' class="n"') : ''}>${typeof c === 'number' ? fmtNum(c) : c}</td>`;
+  const S = (r) => html`<td class="lbl" colspan="${T.lead}">${r[0]}</td>${r.slice(T.lead).map((c, k) => N(c, k + T.lead))}`;
+  const body = T.mode === 'general' ? html`${T.rows.map((r) => html`<tr>${r.map(N)}</tr>`)}`
+    : html`${T.groups.map((g) => html`<tr class="inv-g"><td colspan="${T.head.length}">${g.name}<small>${fmtNum(g.count)} موديل · ${fmtNum(g.total)} قطعة</small></td></tr>${g.rows.map((r, ri) => html`<tr>${r.map((c, i) => (i === T.mi ? html`<td dir="auto">${c}${g.subs[ri] ? html`<small class="inv-sub">${g.subs[ri]}</small>` : ''}</td>` : N(c, i)))}</tr>`)}${g.sub ? html`<tr class="inv-st">${S(g.sub)}</tr>` : ''}`)}`;
+  return html`<table class="${cls} ${T.mode === 'general' ? 'inv-gen' : 'inv-det'}"><thead><tr>${T.head.map((h, i) => html`<th${isN(i) ? raw(' class="n"') : ''}>${h}</th>`)}</tr></thead><tbody>${body}</tbody>${T.tot ? html`<tfoot><tr>${S(T.tot)}</tr></tfoot>` : ''}</table>`;
+};
+INVR.xlsRows = (T, title, filt, G) => {
+  const top = [[title], ['النطاق', filt], ['أُعد في', fmtDateTime(now())], ['أعدّه', (Auth.user || {}).name || ''], []];
+  if (T.mode === 'general') return [...top, T.head, ...T.rows, ...(T.tot ? [T.tot] : [])];
+  const out = [...top];
+  T.groups.forEach((g) => { out.push([`${g.name} — ${fmtNum(g.count)} موديل · ${fmtNum(g.total)} قطعة`], T.head, ...g.rows.map((r, i) => (g.subs[i] ? r.map((c, k) => (k === T.mi ? `${c} (${g.subs[i]})` : c)) : r)), ...(g.sub ? [g.sub] : []), []); });
+  if (T.tot) out.push(T.tot, []);
+  out.push(['ملخص الفئات'], G.head, ...G.rows, ...(G.tot ? [G.tot] : []));
+  return out;
+};
+INVR.run = ({ mode, rows, dcols, filt = '', out = 'print', file = 'تقرير-المخزون', title = '' }) => {
+  const groups = INVR.build(rows, dcols), T = INVR.table(groups, dcols, mode), G = INVR.table(groups, dcols, 'general');
+  if (!groups.length) { UI.toast('لا توجد أرصدة في هذا النطاق', 'warn'); return; }
+  const ttl = title || INVR.title(mode);
+  const f2 = [filt, `${fmtNum(groups.length)} فئة`, `${fmtNum(T.models)} موديل`, `${fmtNum(T.pieces)} قطعة`].filter(Boolean).join(' · ');
+  if (out === 'xls') { downloadBlob(XL.write([{ name: mode === 'general' ? 'عام بالفئات' : 'تفصيلي', rows: INVR.xlsRows(T, ttl, f2, G) }]), `${file}-${dateInput(now())}.xlsx`); UI.toast('تم تصدير التقرير'); return; }
+  UI.print(html`<h2 style="text-align:center">${ttl}</h2><p class="inv-pf">${f2}</p>${INVR.tableHTML(T, 'inv-pt')}<div class="sign-row two"><div>مسؤول الجرد</div><div>اعتماد المسؤول</div></div>`, ttl);
+};
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-invrcfg]'); if (!b) return;
+  e.preventDefault();
+  if (await INVR.cfgModal()) { const r = document.querySelector('input[name="rmode"]:checked'); if (r) r.dispatchEvent(new Event('change', { bubbles: true })); }
+});
+
+/* ── ٤) إيقاف عداد مستوى الخدمة أثناء التعليق ──
+   عند التعليق يُحفظ المتبقي ويُصفَّر الموعد (فلا يُحسب البلاغ متأخراً ولا يُصعَّد)، وعند الاستئناف (رد الموظف أو استئناف الفني أو الحل)
+   يصير الموعد = الآن + المتبقي. البلاغ المتأخر قبل التعليق يبقى متأخراً كما هو. */
+const SLAH = {
+  hold(t) { if (t.slaHold || !t.dueAt || t.dueAt <= now()) return; t.slaHold = { at: now(), left: t.dueAt - now() }; t.dueAt = 0; },
+  resume(t) { const h = t.slaHold; if (!h) return; const left = t.dueAt ? Math.max(0, t.dueAt - h.at) : Math.max(0, Number(h.left) || 0); t.slaPaused = (t.slaPaused || 0) + Math.max(0, now() - h.at); t.dueAt = now() + left; t.slaHold = null; },
+  apply(t, from, to) { if (to === 'waiting' && from !== 'waiting') SLAH.hold(t); else if (to !== 'waiting' && t.slaHold) SLAH.resume(t); },
+  repri(t) { if (t.slaHold) { t.slaHold.left = Math.max(0, t.dueAt - t.slaHold.at); t.dueAt = 0; } },
+  on: (t) => !!(t && t.slaHold && t.status === 'waiting'),
+  dial(t) {
+    if (!SLAH.on(t)) return slaDial(t);
+    return raw(String(html`<div class="sla-held"><span class="sla-hic">${UI.icon('pause')}</span><b>الوقت موقوف</b><small>معلّق منذ ${timeAgo(t.slaHold.at)} · بانتظار المستفيد</small><em>يتبقى ${fmtDuration(t.slaHold.left)} عند الاستئناف</em></div>`));
+  },
+  dueText: (t) => (SLAH.on(t) ? `موقوف مؤقتاً (يتبقى ${fmtDuration(t.slaHold.left)})` : fmtDateTime(t.dueAt)),
+  waitSwitch(t, staff, rlock) { return !staff || rlock || !OPEN.includes(t.status) || t.status === 'waiting' ? '' : html`<label class="switch" title="يرسل الرد للمستفيد ويعلّق البلاغ: يتوقف عدّاد الوقت حتى يرد الموظف"><input type="checkbox" id="waitreq"><i></i><span class="small">${UI.icon('pause')} بانتظار رد الموظف</span></label>`; }
+};
+{ const s0 = UI.sla; UI.sla = (t) => (SLAH.on(t) ? html`<span class="sla paused" title="الوقت موقوف أثناء التعليق — يتبقى ${fmtDuration(t.slaHold.left)}">${UI.icon('pause')} موقوف</span>` : s0(t)); }
+
+/* ── ٥) استيراد العهدة: الأطقم من الروابط (الحاسب مع شاشته أو شاشاته، وعدة حواسيب مع شاشة مشتركة) ── */
+CIMP.setsOf = (ds, A, itemOf, kd, base = []) => {
+  const ok = ds.filter((d) => ['pc', 'monitor'].includes(kd(d)) && itemOf(d) && (Number(d.qty) || 1) === 1), ids = new Set(ok.map((d) => d.id)), P = new Map(ok.map((d) => [d.id, d.id]));
+  const f = (x) => { let r = x; while (P.get(r) !== r) r = P.get(r); P.set(x, r); return r; };
+  ok.forEach((a) => (a.links || new Set()).forEach((j) => { if (!ids.has(j)) return; const ra = f(a.id), rb = f(j); if (ra !== rb) P.set(ra, rb); }));
+  const G = new Map(); ok.forEach((d) => { const r = f(d.id); if (!G.has(r)) G.set(r, []); G.get(r).push(d); });
+  const sets = [...base];
+  [...G.values()].filter((g) => g.some((d) => kd(d) === 'pc') && g.some((d) => kd(d) === 'monitor')).forEach((g) => {
+    g.sort((a, b) => (kd(a) === 'pc' ? 0 : 1) - (kd(b) === 'pc' ? 0 : 1) || a.line - b.line || a.id - b.id);
+    sets.push({ id: uid('wst'), name: '', color: WSS.nextColor(sets), members: g.map((d) => ({ id: uid('wm'), itemId: itemOf(d), sn: d.serial || d.tag || '', tag: d.tag || '', host: d.host || '' })), at: now() });
+  });
+  return sets;
+};
+
+/* ── ٦) بلاغات الطابعات والأحبار: الرصيد رقماً فقط ── */
+UI.qtyOnly = (it) => html`<span class="tk-qty tone-${it.onHand <= 0 ? 'red' : it.minQty > 0 && it.onHand <= it.minQty ? 'amber' : 'teal'}" title="المتوفر في المخزن">${fmtNum(it.onHand)} <small>${it.unit || ''}</small></span>`;
 
 /* ══════════ الجولة 82: أيقونات تطابق عناوينها، وأيقونة لكل نموذج ونوع، وبطاقات محطة أهدأ ══════════
    ١) رسمة كل صفحة تطابق عنوانها، وشارات القائمة والإشعارات بأيقونة قسمها.
@@ -33175,7 +33373,7 @@ CIMP.wsInto = async (wid, ds, A, itemOf, kd) => {
   const lines = new Map((w.lines || []).map((l) => [l.itemId, Number(l.qty) || 0]));
   ds.forEach((d) => { const it = itemOf(d); if (it) lines.set(it, (lines.get(it) || 0) + d.qty); });
   const sets = JSON.parse(JSON.stringify(WSS.sets(w)));
-  ds.forEach((a) => { if (kd(a) !== 'pc') return; a.links.forEach((j) => { const b = A.B.devs[j]; if (ds.includes(b) && kd(b) === 'monitor' && itemOf(a) && itemOf(b)) sets.push({ id: uid('wst'), name: '', color: WSS.nextColor(sets), members: [{ id: uid('wm'), itemId: itemOf(a), sn: a.serial || a.tag || '', tag: a.tag || '', host: a.host || '' }, { id: uid('wm'), itemId: itemOf(b), sn: b.serial || b.tag || '', tag: b.tag || '' }], at: now() }); }); });
+  sets.splice(0, sets.length, ...CIMP.setsOf(ds, A, itemOf, kd, sets));
   const notes = [...new Set([String(w.note || '').trim(), ...ds.map((d) => String(d.note || '').trim())].filter(Boolean))].join('؛ ').slice(0, 300);
   const out = { ...w, lines: [...lines].filter(([, q]) => q > 0).map(([itemId, qty]) => ({ itemId, qty })), sets: sets.filter((x) => (x.members || []).length > 1), note: notes, updatedAt: now() };
   delete out.pairs;
