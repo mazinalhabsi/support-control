@@ -2254,7 +2254,7 @@ Pages.dashUser = (ctx) => Pages.live(ctx, async () => {
       ${UI.kpi({ label: 'تم حلها', icon: 'check', tone: 'teal', value: rows.filter((t) => ['resolved', 'closed'].includes(t.status)).length })}
       ${UI.kpi({ label: 'متوسط زمن الحل', icon: 'pulse', tone: 'violet', value: Stats.avgRes(rows) / HOUR, dec: 1, suffix: ' س' })}
     </div>
-    ${UI.panel({ cls: 'mt', body: html`<div class="tiles">${Nav.hidden('/chat') ? '' : Pages.chatTile()}${Data.list('categories').filter((c) => !c.hidden).slice(0, 12).map((c) => html`<a class="tile tilt" href="#/tickets/new?cat=${c.id}">${UI.illu('cat:' + c.id)}<b>${c.name}</b></a>`)}</div>` })}
+    ${UI.panel({ cls: 'mt', body: html`<div class="tiles ct84-grid">${Nav.hidden('/chat') ? '' : Pages.chatTile()}${Data.list('categories').filter((c) => !c.hidden).slice(0, 12).map((c) => html`<a class="tile tilt ${CATT.cls(c.id)}" style="${CATT.style(c.id)}" href="#/tickets/new?cat=${c.id}">${CATT.media(c.id)}<b>${c.name}</b></a>`)}</div>` })}
     <div class="grid g-main mt">
       ${UI.panel({ title: 'بلاغاتي الأخيرة', icon: 'ticket', tools: html`<a class="btn btn-ghost btn-sm" href="#/tickets">الكل ${UI.icon('chevron-left')}</a>`, body: rows.length ? html`<div class="list">${rows.slice(0, 6).map((t) => html`<a class="list-row" href="#/tickets/${t.id}">${UI.illu(catIllu(t.categoryId), 'mini')}<div class="grow"><div class="ellipsis"><b>${t.title}</b></div><div class="t-sub"><span class="t-num">${t.number}</span> ${timeAgo(t.createdAt)} ${Pages.noteChip(t)}</div>${Pages.stepper(t, true)}</div>${UI.status(t.status)}</a>`)}</div>` : UI.empty({ illu: 'bell', title: 'لم تقدّم أي بلاغ بعد', text: 'عند مواجهة أي مشكلة تقنية اختر نوعها من الأعلى.' }) })}
       <div class="stack">${Nav.hidden('/chat') ? '' : await Pages.chatPanel()}${await Pages.myDevicesPanel()}${await Pages.myCustodyPanel()}${await LW.panel()}${await Pages.myVouchersPanel()}${Nav.hidden('/kb') ? '' : UI.panel({ title: 'حلول لمشاكل متكررة', icon: 'book', sub: 'خطوات مجرّبة قد تحل مشكلتك دون انتظار', body: html`<div class="stack" style="gap:10px">${kb.map((a) => html`<a class="kb-card" href="#/kb?open=${a.id}"><b>${a.title}</b><p>${a.body}</p></a>`)}</div>` })}</div>
@@ -2400,7 +2400,7 @@ Pages.newTicket = async (ctx) => {
   const head = UI.pageHead({ title: 'بلاغ جديد', illu: 'bell' });
   const save = () => { const form = $('#tkForm', view); if (form) Object.assign(st, UI.formValues(form)); const cf = $('#catFields', view); if (cf) st.x = Forms.values(cf); const pb = $('[data-persons]', view); if (pb) st.persons = Forms.readPersons(pb); const cb2 = $('[data-codes]', view); if (cb2) st.codes = Forms.readCodes(cb2); };
   const step1 = () => {
-    view.innerHTML = String(html`${head}${steps()}${UI.panel({ title: 'ما نوع المشكلة؟', icon: 'grid', sub: 'اختر الفئة الأقرب لمشكلتك', body: html`<div class="tiles stagger">${cats.map((c) => html`<button type="button" class="tile tilt ${st.cat === c.id ? 'selected' : ''}" data-cat="${c.id}">${UI.illu('cat:' + c.id)}<b>${c.name}</b><small>${(QUICK_TITLES[c.id] || [])[0] || 'مشكلة أخرى'}</small></button>`)}</div>` })}`);
+    view.innerHTML = String(html`${head}${steps()}${UI.panel({ title: 'ما نوع المشكلة؟', icon: 'grid', sub: 'اختر الفئة الأقرب لمشكلتك', body: html`<div class="tiles stagger ct84-grid">${cats.map((c) => html`<button type="button" class="tile tilt ${CATT.cls(c.id)} ${st.cat === c.id ? 'selected' : ''}" style="${CATT.style(c.id)}" data-cat="${c.id}">${CATT.media(c.id)}<b>${c.name}</b><small>${CATT.sub(c)}</small></button>`)}</div>` })}`);
   };
   const renderFiles = () => {
     const list = $('#fileList', view); if (!list) return;
@@ -3193,7 +3193,7 @@ async function boot() {
     if (Auth.user && !(await Auth.restore())) { UI.toast('انتهت الجلسة، يرجى تسجيل الدخول مجدداً', 'warn'); Shell.unmount(); Router.resolve(); }
   }, 60000);
   window.addEventListener('unhandledrejection', (e) => { if (e.reason instanceof AppError) { UI.toast(e.reason.message, 'error'); e.preventDefault(); } });
-  window.App = { get DIC() { return DIC; }, get WSS() { return WSS; }, get CMV() { return CMV; }, get NIC() { return NIC; }, get LNM() { return LNM; }, get CIMP() { return CIMP; }, get WSP() { return WSP; }, get NT() { return NT; }, get MDB() { return MDB; }, get MDL() { return MDL; }, get VPV() { return VPV; }, get VFU() { return VFU; }, get SVX() { return SVX; }, get INVT() { return INVT; }, get INVR() { return INVR; }, get OPC() { return OPC; }, get VED() { return VED; }, get VL() { return VL; }, get html() { return html; }, get raw() { return raw; }, InvLock, DB, Data, Auth, Router, UI, Crypto, Pages, Fav, copyText, Snd, TvSound, Stats, Medals, XL, Forms, Spec, Escalate, AutoClose, Cart, Sync, ChatAutoClose, Presence, Custody, Handover, AnnTpl, Nav, NoteSweep, Surveys, Ratings, Engage, PrintCat, PP, VD, VTPL, XM, VAULT, FF, FEAT, XCFG, VL, VLS, OrgScope, OrgLog, PERM_KEYS };
+  window.App = { get DIC() { return DIC; }, get CatIcon() { return CatIcon; }, get ImgLib() { return ImgLib; }, get CATSTYLE() { return CATSTYLE; }, get R3D() { return R3D; }, get CATT() { return CATT; }, get WSS() { return WSS; }, get CMV() { return CMV; }, get NIC() { return NIC; }, get LNM() { return LNM; }, get CIMP() { return CIMP; }, get WSP() { return WSP; }, get NT() { return NT; }, get MDB() { return MDB; }, get MDL() { return MDL; }, get VPV() { return VPV; }, get VFU() { return VFU; }, get SVX() { return SVX; }, get INVT() { return INVT; }, get INVR() { return INVR; }, get OPC() { return OPC; }, get VED() { return VED; }, get VL() { return VL; }, get html() { return html; }, get raw() { return raw; }, InvLock, DB, Data, Auth, Router, UI, Crypto, Pages, Fav, copyText, Snd, TvSound, Stats, Medals, XL, Forms, Spec, Escalate, AutoClose, Cart, Sync, ChatAutoClose, Presence, Custody, Handover, AnnTpl, Nav, NoteSweep, Surveys, Ratings, Engage, PrintCat, PP, VD, VTPL, XM, VAULT, FF, FEAT, XCFG, VL, VLS, OrgScope, OrgLog, PERM_KEYS };
   const b = $('#boot'); if (b) b.remove();
   window.__sqBooted = true; clearTimeout(window.__sqWatch); const slow = $('#bootSlow'); if (slow) slow.remove();
   await Router.resolve();
@@ -6270,7 +6270,7 @@ Data.chat.counts = async () => {
   const rows = await Data.chat.list(), staff = isChatStaff();
   return { total: rows.length, unread: rows.reduce((s, c) => s + (staff ? c.unreadStaff || 0 : c.unreadUser || 0), 0), open: rows.filter((c) => c.status !== 'closed').length };
 };
-Pages.chatTile = (unread = 0) => html`<a class="tile tilt chat-tile" href="#/chat">${unread ? html`<span class="count">${fmtNum(unread)}</span>` : ''}${UI.illu('bell')}<b>استفسار سريع</b><small>اسأل قسم تقنية المعلومات مباشرة</small></a>`;
+Pages.chatTile = (unread = 0) => html`<a class="tile tilt chat-tile${CATSTYLE.real() ? ' ct84' : ''}" style="${CATSTYLE.real() ? CATT.styleOf('r3d:headset') : ''}" href="#/chat">${unread ? html`<span class="count">${fmtNum(unread)}</span>` : ''}${CATSTYLE.real() ? CATT.mediaOf('r3d:headset', 'استفسار سريع') : UI.illu('bell')}<b>استفسار سريع</b><small>اسأل قسم تقنية المعلومات مباشرة</small></a>`;
 
 /* لوحة الاستفسارات لشاشة المراقبة والفنيين */
 Pages.chatPanel = async () => {
@@ -11387,12 +11387,12 @@ const orgUnitPath = async (unitId) => { if (!unitId) return ''; const units = aw
   };
 }
 /* منتقي الصورة: الصور المدمجة + المرفوعة، مع بحث ورفع مباشر */
-UI.imgPicker = (name, value) => html`<div class="img-pick-wrap" data-imgpick="${name}">
+UI.imgPicker = (name, value, mode = '') => html`<div class="img-pick-wrap" data-imgpick="${name}" data-imgmode="${mode}">
   <div class="row" style="gap:8px;margin-bottom:8px"><div class="search-box grow">${UI.icon('search')}<input type="search" data-imgq placeholder="ابحث في الصور: طابعة، شبكة، بصمة..."></div>${ImgLib.canManage() ? html`<label class="btn btn-soft btn-sm" style="cursor:pointer">${UI.icon('upload')} رفع صورة<input type="file" accept="image/*" multiple data-imgup hidden></label>` : ''}</div>
-  <div class="img-pick" data-imggrid>${UI.imgPickItems(name, value)}</div></div>`;
-UI.imgPickItems = (name, value) => {
-  const all = [...ImgLib.custom.map((c) => [`lib:${c.id}`, c.name, 1]), ...Img3D.names.map((n) => [`i3d:${n}`, Img3D.LABELS[n] || n, 0])];
-  return html`${all.map(([ref, label, up]) => html`<label data-q="${label} ${ref}"><input type="radio" name="${name}" value="${ref}"${value === ref ? raw(' checked') : ''}><span>${raw(ImgLib.html(ref, '', label))}<b>${label}</b>${up ? html`<i class="img-tag">مرفوعة</i>` : ''}</span></label>`)}`;
+  <div class="img-pick" data-imggrid>${UI.imgPickItems(name, value, mode)}</div></div>`;
+UI.imgPickItems = (name, value, mode = '') => {
+  const all = [...ImgLib.custom.map((c) => [`lib:${c.id}`, c.name, c.photo ? 2 : 1]), ...ImgLib.builtins(mode)];
+  return html`${all.map(([ref, label, up]) => html`<label data-q="${label} ${ref}"><input type="radio" name="${name}" value="${ref}"${value === ref ? raw(' checked') : ''}><span>${raw(ImgLib.html(ref, '', label))}<b>${label}</b>${up ? html`<i class="img-tag${up === 3 ? ' real' : up === 2 ? ' photo' : ''}">${up === 3 ? 'واقعية' : up === 2 ? 'صورة حقيقية' : 'مرفوعة'}</i>` : ''}</span></label>`)}`;
 };
 UI.bindImgPicker = (root) => {
   $$('[data-imgpick]', root).forEach((w) => {
@@ -11401,7 +11401,7 @@ UI.bindImgPicker = (root) => {
     q.addEventListener('input', filter);
     const cur = grid.querySelector('input:checked'); if (cur) setTimeout(() => cur.closest('label').scrollIntoView({ block: 'nearest' }), 60);
     if (up) up.addEventListener('change', async () => {
-      try { const added = await ImgLib.add([...up.files]); if (!added.length) return; grid.innerHTML = String(UI.imgPickItems(name, `lib:${added[added.length - 1].id}`)); q.value = ''; UI.toast(`أُضيفت ${arCount(added.length, ['صورة واحدة', 'صورتان', 'صور', 'صورة', 'صورة'])} إلى مخزن الصور`); } catch (e) { UI.toast(e.message || 'تعذر رفع الصورة', 'error'); }
+      try { const added = await ImgLib.add([...up.files]); if (!added.length) return; grid.innerHTML = String(UI.imgPickItems(name, `lib:${added[added.length - 1].id}`, w.dataset.imgmode || '')); q.value = ''; UI.toast(`أُضيفت ${arCount(added.length, ['صورة واحدة', 'صورتان', 'صور', 'صورة', 'صورة'])} إلى مخزن الصور`); } catch (e) { UI.toast(e.message || 'تعذر رفع الصورة', 'error'); }
       up.value = '';
     });
   });
@@ -11411,8 +11411,8 @@ UI.bindImgPicker = (root) => {
 Pages.catImageModal = async (catId) => {
   const c = Data.c.categories.get(catId); if (!c) return null;
   return UI.modal({ title: `صورة الفئة: ${c.name}`, icon: 'photo', size: 'lg',
-    body: html`<div class="img-cur">${raw(CatIcon.svg(c.id))}<div class="grow"><b>${c.name}</b><div class="t-sub">الصورة الحالية: ${ImgLib.label(CatIcon.ref(c.id))}</div></div></div>${UI.imgPicker('image', CatIcon.ref(c.id))}`,
-    onMount: (form) => UI.bindImgPicker(form),
+    body: html`${CATT.head(CatIcon.ref(c.id), c.name, CATT.sub(c))}${UI.imgPicker('image', CatIcon.ref(c.id), 'cat')}`,
+    onMount: (form) => { UI.bindImgPicker(form); CATT.bind(form); },
     actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'اعتماد الصورة', kind: 'primary', icon: 'check', submit: true, handler: async (form) => {
       const v = UI.formValues(form); if (!ImgLib.valid(v.image)) throw new AppError('اختر صورة');
       const r = await DB.get('categories', c.id); await DB.put('categories', { ...r, image: v.image, updatedAt: now() });
@@ -11425,14 +11425,18 @@ Pages.imagesTab = (el, ctx) => {
     if (!ctx.alive() || !el.isConnected) return;
     const cats = Data.list('categories'), q = st.q.trim().toLowerCase(), hit = (s) => !q || String(s).toLowerCase().includes(q);
     const card = (ref, label, up) => { const used = ImgLib.usedBy(ref); return html`<div class="img-card${used.length ? ' used' : ''}">${raw(ImgLib.html(ref, '', label))}<b>${label}</b><div class="t-sub">${used.length ? `مستخدمة في: ${used.map((x) => x.name).join('، ')}` : up ? 'مرفوعة — غير مستخدمة' : ''}</div>${up ? html`<div class="img-acts"><button class="btn btn-ghost btn-sm" data-ren="${up}" title="إعادة تسمية">${UI.icon('edit')}</button><button class="btn btn-ghost btn-sm" data-rm="${up}" title="حذف">${UI.icon('trash')}</button></div>` : ''}</div>`; };
-    el.innerHTML = String(html`<div class="toolbar img-bar"><div class="search-box grow">${UI.icon('search')}<input id="imq" type="search" placeholder="ابحث عن صورة" value="${st.q}"></div><label class="btn btn-primary" style="cursor:pointer">${UI.icon('upload')} رفع صور<input id="imup" type="file" accept="image/*" multiple hidden></label></div>
-      ${UI.panel({ title: 'صور فئات البلاغات', icon: 'tag', sub: 'اضغط على أي فئة لتغيير صورتها', body: html`<div class="img-cats">${cats.map((c) => html`<button class="img-cat" data-cat="${c.id}">${raw(CatIcon.svg(c.id))}<b>${c.name}</b><span class="faint small">${UI.icon('edit')} تغيير</span></button>`)}</div>` })}
-      ${UI.panel({ title: 'صوري المرفوعة', icon: 'upload', sub: 'تُصغَّر تلقائياً إلى 256 بكسل. يُفضَّل PNG أو WebP بخلفية شفافة', body: ImgLib.custom.filter((x) => hit(x.name)).length ? html`<div class="img-lib">${ImgLib.custom.filter((x) => hit(x.name)).map((x) => card(`lib:${x.id}`, x.name, x.id))}</div>` : html`<div class="empty-mini">${UI.icon('photo')} ${ImgLib.custom.length ? 'لا نتائج' : 'لم تُرفع صور بعد. استخدم زر «رفع صور» لإضافة صور خاصة بجهتك.'}</div>` })}
-      ${UI.panel({ title: 'الصور المدمجة ثلاثية الأبعاد', icon: 'grid', sub: `${fmtNum(Img3D.names.length)} صورة جاهزة لتقنية المعلومات`, body: html`<div class="img-lib">${Img3D.names.filter((n) => hit(`${n} ${Img3D.LABELS[n]}`)).map((n) => card(`i3d:${n}`, Img3D.LABELS[n] || n, ''))}</div>` })}`);
+    el.innerHTML = String(html`<div class="toolbar img-bar"><div class="search-box grow">${UI.icon('search')}<input id="imq" type="search" placeholder="ابحث عن صورة" value="${st.q}"></div><label class="btn btn-soft" style="cursor:pointer" title="صورة فوتوغرافية تملأ بطاقة الفئة كاملة">${UI.icon('photo')} رفع صورة حقيقية<input id="imph" type="file" accept="image/jpeg,image/png,image/webp" hidden></label><label class="btn btn-primary" style="cursor:pointer">${UI.icon('upload')} رفع صور<input id="imup" type="file" accept="image/*" multiple hidden></label></div>
+      ${CATT.styleBar()}
+      ${UI.panel({ title: 'صور فئات البلاغات', icon: 'tag', sub: 'اضغط على أي فئة لتغيير صورتها أو لرفع صورة حقيقية تملأ بطاقتها', body: html`<div class="img-cats">${cats.map((c) => html`<button class="img-cat${ImgLib.isPhoto(CatIcon.ref(c.id)) ? ' has-photo' : ''}" data-cat="${c.id}">${raw(CatIcon.svg(c.id))}<b>${c.name}</b><span class="faint small">${UI.icon('edit')} تغيير</span></button>`)}</div>` })}
+      ${UI.panel({ title: 'صوري المرفوعة', icon: 'upload', sub: 'الأيقونات تُصغَّر إلى 256 بكسل (يُفضَّل PNG أو WebP بخلفية شفافة)، والصور الحقيقية إلى 640 بكسل', body: ImgLib.custom.filter((x) => hit(x.name)).length ? html`<div class="img-lib">${ImgLib.custom.filter((x) => hit(x.name)).map((x) => card(`lib:${x.id}`, x.name, x.id))}</div>` : html`<div class="empty-mini">${UI.icon('photo')} ${ImgLib.custom.length ? 'لا نتائج' : 'لم تُرفع صور بعد. استخدم زر «رفع صور» لإضافة صور خاصة بجهتك.'}</div>` })}
+      ${UI.panel({ title: 'الصور الواقعية', icon: 'sparkle', sub: `${fmtNum(R3D.names.length)} صورة بإضاءة استوديو، وهي صور الفئات في النمط الواقعي`, body: html`<div class="img-lib img-lib-real">${R3D.names.filter((n) => hit(`${n} ${R3D.LABELS[n]}`)).map((n) => card(`r3d:${n}`, R3D.LABELS[n] || n, ''))}</div>` })}
+      ${UI.panel({ title: 'الصور المدمجة ثلاثية الأبعاد', icon: 'grid', sub: `${fmtNum(Img3D.names.length)} صورة مجسمة لامعة جاهزة لتقنية المعلومات`, body: html`<div class="img-lib">${Img3D.names.filter((n) => hit(`${n} ${Img3D.LABELS[n]}`)).map((n) => card(`i3d:${n}`, Img3D.LABELS[n] || n, ''))}</div>` })}`);
     const qi = $('#imq', el); qi.addEventListener('input', debounce(() => { st.q = qi.value; draw(); const n = $('#imq', el); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
+    $('#imph', el).addEventListener('change', async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; try { const r = await ImgLib.addPhoto(f); UI.toast(`رُفعت «${r.name}». اختر فئة من الأعلى لتجعلها صورة بطاقتها`); } catch (er) { UI.toast(er.message || 'تعذر الرفع', 'error'); } draw(); });
     $('#imup', el).addEventListener('change', async (e) => { try { const a = await ImgLib.add([...e.target.files]); if (a.length) UI.toast(`أُضيفت ${arCount(a.length, ['صورة واحدة', 'صورتان', 'صور', 'صورة', 'صورة'])}`); } catch (er) { UI.toast(er.message || 'تعذر الرفع', 'error'); } draw(); });
   };
   UI.on(el, 'click', '[data-cat]', async (e, el) => { if (await Pages.catImageModal(el.dataset.cat)) draw(); });
+  UI.on(el, 'change', 'input[name="catstyle"]', async (e, x) => { try { await CATSTYLE.set(x.value); UI.toast(x.value === 'gloss' ? 'صور الفئات الآن بالنمط المجسم اللامع' : 'صور الفئات الآن بالنمط الواقعي'); } catch (er) { UI.toast(er.message || 'تعذر الحفظ', 'error'); } draw(); });
   UI.on(el, 'click', '[data-rm]', async (e, el) => { const x = ImgLib.custom.find((i) => i.id === el.dataset.rm); if (!x) return; const used = ImgLib.usedBy(`lib:${x.id}`); if (!(await UI.confirm(`حذف الصورة «${x.name}»؟${used.length ? ` ستعود ${used.map((c) => c.name).join('، ')} إلى صورتها الافتراضية.` : ''}`, { danger: true, ok: 'حذف' }))) return; await ImgLib.remove(x.id); UI.toast('حُذفت الصورة'); draw(); });
   UI.on(el, 'click', '[data-ren]', async (e, el) => { const x = ImgLib.custom.find((i) => i.id === el.dataset.ren); if (!x) return; const r = await UI.modal({ title: 'إعادة تسمية الصورة', icon: 'edit', body: UI.fields([{ name: 'name', label: 'الاسم', required: true, wide: true }], { name: x.name }), actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'حفظ', kind: 'primary', submit: true, handler: async (f) => { await ImgLib.rename(x.id, UI.formValues(f).name); return true; } }] }); if (r) draw(); });
   ctx.onCleanup(Bus.on('imglib', () => draw()));
@@ -11768,7 +11772,7 @@ Pages.catEditor = async (ctx) => {
   Forms.def = (catId) => (catId === '__pv' ? (Forms._pv ? Forms._pv.fields.map((f) => { const b = (CAT_FORMS[Forms._pv.id] || []).find((x) => x.k === f.k); return b && b.by && f.dep ? { ...f, by: b.by, fallback: b.fallback } : f; }).filter((f) => f.l) : []) : defAdmin(catId));
 }
 /* نافذة اختيار صورة (تُعيد المرجع دون حفظ) */
-Pages.imgPickModal = (value, name = '') => UI.modal({ title: name ? `صورة الفئة: ${name}` : 'اختر صورة', icon: 'photo', size: 'lg', body: html`${UI.imgPicker('image', value)}`, onMount: (form) => UI.bindImgPicker(form),
+Pages.imgPickModal = (value, name = '') => UI.modal({ title: name ? `صورة الفئة: ${name}` : 'اختر صورة', icon: 'photo', size: 'lg', body: html`${name ? CATT.head(CATT.norm(value) || 'r3d:box', name) : ''}${UI.imgPicker('image', name ? CATT.norm(value) : value, name ? 'cat' : '')}`, onMount: (form) => { UI.bindImgPicker(form); CATT.bind(form); },
   actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'اختيار', kind: 'primary', icon: 'check', submit: true, handler: (form) => { const v = UI.formValues(form).image; if (!ImgLib.valid(v)) throw new AppError('اختر صورة'); return v; } }] });
 /* ══ إضافة عدة حسابات دفعة واحدة: بيانات مشتركة (الدور، الإدارة، وموضعه في الهيكل) + بيانات شخصية لكل فرد ══ */
 Pages.bulkAddUsers = async () => {
@@ -12394,7 +12398,7 @@ Forms.optIco = (f, o) => {
 /* بنك الأيقونات: رموز النظام والصور المجسمة والصور المرفوعة */
 Pages.iconBank = (current = '') => {
   const syms = [...new Set($$('svg symbol[id^="i-"]').map((s) => s.id.slice(2)))].sort();
-  const imgs = [...ImgLib.custom.map((c) => [`lib:${c.id}`, c.name]), ...Img3D.names.map((n) => [`i3d:${n}`, Img3D.LABELS[n] || n])];
+  const imgs = [...ImgLib.custom.map((c) => [`lib:${c.id}`, c.name]), ...ImgLib.builtins().map(([r, l]) => [r, l])];
   return UI.modal({ title: 'بنك الأيقونات', icon: 'photo', size: 'lg',
     body: html`<div class="row" style="gap:8px;margin-bottom:10px"><div class="search-box grow">${UI.icon('search')}<input type="search" data-ibq placeholder="ابحث: طابعة، شبكة، مفتاح..."></div><button type="button" class="btn btn-ghost btn-sm" data-ibpick="">${UI.icon('x')} بدون أيقونة</button></div>
       <div class="tabs" style="margin-bottom:10px"><button type="button" class="tab active" data-ibtab="sym">${UI.icon('grid')} رموز (${fmtNum(syms.length)})</button><button type="button" class="tab" data-ibtab="img">${UI.icon('photo')} صور مجسمة (${fmtNum(imgs.length)})</button></div>
@@ -20706,10 +20710,10 @@ const refIcon = (ref, label = '') => { const s = String(ref || ''); if (!s || s 
 const ibTone = { get() { try { const v = localStorage.getItem('sq_ib_tone'); return ORG_TONES.includes(v) ? v : 'sky'; } catch (_) { return 'sky'; } }, set(v) { try { localStorage.setItem('sq_ib_tone', v); } catch (_) { /* تجاهل */ } } };
 Pages.iconBank = (current = '') => {
   const syms = [...new Set($$('svg symbol[id^="i-"]').map((s) => s.id.slice(2)))].sort();
-  const imgs = [...ImgLib.custom.map((c) => [`lib:${c.id}`, c.name]), ...Img3D.names.map((n) => [`i3d:${n}`, Img3D.LABELS[n] || n])];
+  const imgs = [...ImgLib.custom.map((c) => [`lib:${c.id}`, c.name]), ...ImgLib.builtins().map(([r, l]) => [r, l])];
   const cur = String(current || ''), curO = cur.startsWith('o3d:') ? cur.slice(4).split(':') : null;
   let tone = curO && ORG_TONES.includes(curO[1]) ? curO[1] : ibTone.get();
-  const tab0 = cur.startsWith('ic:') ? 'sym' : cur.startsWith('i3d:') || cur.startsWith('lib:') ? 'img' : 'o3d';
+  const tab0 = cur.startsWith('ic:') ? 'sym' : /^(i3d|lib|r3d):/.test(cur) ? 'img' : 'o3d';
   const tab = (k, ic, l, n) => html`<button type="button" class="tab${tab0 === k ? ' active' : ''}" data-ibtab="${k}">${UI.icon(ic)} ${l} (${fmtNum(n)})</button>`;
   return UI.modal({ title: 'بنك الأيقونات', icon: 'photo', size: 'lg',
     body: html`<div class="row" style="gap:8px;margin-bottom:10px"><div class="search-box grow">${UI.icon('search')}<input type="search" data-ibq placeholder="ابحث: طابعة، شبكة، مالية، مفتاح..."></div><button type="button" class="btn btn-ghost btn-sm" data-ibpick="">${UI.icon('x')} بدون أيقونة</button></div>
@@ -22057,7 +22061,7 @@ Pages.formStudio = (host, opts) => {
       ${pane('icons', html`<p class="fs-bnote">${UI.icon('info')} اسحب الأيقونة إلى خانة أو خيار أو ملاحظة، أو حدد العنصر ثم اضغط الأيقونة.</p>
         <div class="org-tonepick ib-tones fs-tones">${ORG_TONES.slice(0, 14).map((t) => html`<label title="${TONE_NAMES[t] || t}"><input type="radio" name="fstone" value="${t}"${st.tone === t ? raw(' checked') : ''}><span class="tone-${t}"></span></label>`)}</div>
         <h5>ثلاثية الأبعاد ملونة</h5><div class="fs-icons tone-${st.tone}" data-fso3d>${Org3D.names.map((k) => html`<button type="button" class="fs-ico" draggable="true" data-fsicon="o3d:${k}:${st.tone}" data-q="${Org3D.LABELS[k]} ${k}" title="${Org3D.LABELS[k]}">${raw(Org3D.get(k))}</button>`)}</div>
-        <h5>صور مجسمة</h5><div class="fs-icons">${[...ImgLib.custom.map((c) => [`lib:${c.id}`, c.name]), ...Img3D.names.map((n) => [`i3d:${n}`, Img3D.LABELS[n] || n])].map(([ref, l]) => html`<button type="button" class="fs-ico" draggable="true" data-fsicon="${ref}" data-q="${l}" title="${l}">${raw(ImgLib.html(ref, '', l))}</button>`)}</div>`)}
+        <h5>صور واقعية ومجسمة</h5><div class="fs-icons">${[...ImgLib.custom.map((c) => [`lib:${c.id}`, c.name]), ...ImgLib.builtins().map(([r, l]) => [r, l])].map(([ref, l]) => html`<button type="button" class="fs-ico" draggable="true" data-fsicon="${ref}" data-q="${l}" title="${l}">${raw(ImgLib.html(ref, '', l))}</button>`)}</div>`)}
       </div>`;
   };
   const drawBank = async () => {
@@ -32134,6 +32138,419 @@ document.addEventListener('click', (e) => {
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
 
+/* ══════════ الجولة 84: صور واقعية لفئات البلاغات، وبطاقات فئات بإضاءة استوديو، وصورة حقيقية تملأ البطاقة ══════════
+   ١) 18 صورة مدمجة بأسلوب تصوير استوديو (معدن مصقول، زجاج بانعكاس، ظل تلامس) بمرجع «r3d:الاسم»، وتصبح الافتراضية لكل الفئات.
+   ٢) الصور المجسمة اللامعة المختارة سابقاً تظهر بنظيرها الواقعي، وما رفعه المشرف يبقى. ويمكن العودة للنمط اللامع من «الإعدادات ← الصور».
+   ٣) بطاقة الفئة: إضاءة خلفية بلون صورتها، ظل أرضي، والجسم يرتفع عن ظله عند المرور مع لمعة ضوء.
+   ٤) صورة فوتوغرافية حقيقية لأي فئة: تُرفع من نافذة صورة الفئة فتملأ البطاقة كاملة واسم الفئة فوقها، بمعاينة حية قبل الاعتماد.
+   ٥) الصور الواقعية متاحة في كل منتقيات الصور (الفئات، بنك الأيقونات، الاستوديو، أيقونات الأجهزة). */
+const R3D = (() => {
+  const SH = '<radialGradient id="r3sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0b1220" stop-opacity=".5"/><stop offset=".55" stop-color="#0b1220" stop-opacity=".18"/><stop offset="1" stop-color="#0b1220" stop-opacity="0"/></radialGradient>';
+  const AL = '<linearGradient id="r3al" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d969f"/><stop offset=".3" stop-color="#eef1f4"/><stop offset=".55" stop-color="#c8ced5"/><stop offset=".8" stop-color="#e3e7eb"/><stop offset="1" stop-color="#848d97"/></linearGradient>';
+  const GLARE = '<linearGradient id="r3gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".38" stop-color="#fff" stop-opacity=".08"/><stop offset=".39" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+  const sh = (cx, cy, rx, ry) => `<ellipse class="r3-sh" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#r3sh)"/>`;
+  const D = {
+    /* حاسب مكتبي: شاشة نحيفة على قاعدة ألمنيوم، ولوحة مفاتيح وفأرة */
+    pc: () => `<defs>${SH}${AL}${GLARE}
+      <linearGradient id="r3fr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#454b54"/><stop offset=".45" stop-color="#1d2026"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient>
+      <linearGradient id="r3wp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f3d91"/><stop offset=".45" stop-color="#2d7ff0"/><stop offset=".8" stop-color="#6a5cff"/><stop offset="1" stop-color="#b061ff"/></linearGradient>
+      <linearGradient id="r3kb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfd"/><stop offset=".7" stop-color="#d7dde4"/><stop offset="1" stop-color="#aab3bd"/></linearGradient>
+      <linearGradient id="r3ms" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c1ca"/></linearGradient></defs>
+      ${sh(100, 178, 86, 11)}
+      <path d="M90 124h20l5 36H85z" fill="url(#r3al)"/><path d="M90 124h20l1 8H89z" fill="#000" opacity=".25"/>
+      <ellipse cx="100" cy="161" rx="30" ry="5.5" fill="url(#r3al)"/><ellipse cx="100" cy="160" rx="28" ry="4" fill="#fff" opacity=".35"/>
+      <rect x="18" y="24" width="164" height="104" rx="7" fill="url(#r3fr)"/><rect x="18.5" y="24.5" width="163" height="103" rx="6.5" fill="none" stroke="#7b838d" stroke-opacity=".55"/>
+      <rect x="24" y="30" width="152" height="88" rx="2.5" fill="url(#r3wp)"/>
+      <path d="M24 98c26-20 52-6 78-14s48-22 74-12v46H24z" fill="#fff" opacity=".13"/><path d="M24 108c30-14 60-2 90-10s40-14 62-8v28H24z" fill="#04112c" opacity=".25"/>
+      <rect x="40" y="44" width="72" height="46" rx="4" fill="#fff" opacity=".94"/><rect x="40" y="44" width="72" height="9" rx="4" fill="#e9eef6"/><circle cx="46" cy="48.5" r="1.8" fill="#ff5f57"/><circle cx="52" cy="48.5" r="1.8" fill="#febc2e"/><circle cx="58" cy="48.5" r="1.8" fill="#28c840"/>
+      <rect x="46" y="59" width="38" height="4" rx="2" fill="#2d7ff0"/><rect x="46" y="67" width="58" height="3" rx="1.5" fill="#c9d3e1"/><rect x="46" y="73" width="50" height="3" rx="1.5" fill="#c9d3e1"/><rect x="46" y="79" width="30" height="5" rx="2.5" fill="#1fb57a"/>
+      <rect x="122" y="52" width="40" height="30" rx="4" fill="#fff" opacity=".22"/><rect x="128" y="58" width="22" height="3" rx="1.5" fill="#fff" opacity=".8"/><rect x="128" y="65" width="28" height="3" rx="1.5" fill="#fff" opacity=".5"/>
+      <rect x="24" y="30" width="152" height="88" rx="2.5" fill="url(#r3gl)"/>
+      <rect x="18" y="118" width="164" height="10" rx="0" fill="#0e1014"/><rect x="18" y="121" width="164" height="7" rx="7" fill="#24282e"/><circle cx="100" cy="124" r="1.4" fill="#5ad1ff"/>
+      <path d="M30 172l9-13h104l9 13z" fill="url(#r3kb)"/><path d="M30 172h122v2.5a2 2 0 0 1-2 2H32a2 2 0 0 1-2-2z" fill="#9aa4ae"/>
+      ${[0, 1, 2].map((r) => Array.from({ length: 12 }, (_, i) => `<rect x="${44 + i * 8.6 - r * 2.2}" y="${161.5 + r * 3.6}" width="6.6" height="2.4" rx=".8" fill="#fff" stroke="#c2cad3" stroke-width=".4"/>`).join('')).join('')}
+      <rect x="62" y="172" width="56" height="2.4" rx=".8" fill="#fff" opacity="0"/>
+      <ellipse cx="170" cy="168" rx="9" ry="6" fill="url(#r3ms)"/><path d="M170 162v6" stroke="#aab2bb" stroke-width=".6"/><ellipse cx="167" cy="165" rx="3" ry="1.6" fill="#fff" opacity=".8"/>`,
+
+    /* طابعة ليزر مكتبية: هيكل أبيض، لوحة تحكم بشاشة، ورقة مطبوعة تخرج */
+    printer: () => `<defs>${SH}${GLARE}
+      <linearGradient id="r3pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e6eaef"/><stop offset="1" stop-color="#b7c0ca"/></linearGradient>
+      <linearGradient id="r3ps" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#cfd6de"/><stop offset=".5" stop-color="#f5f7f9"/><stop offset="1" stop-color="#c1c9d2"/></linearGradient>
+      <linearGradient id="r3pt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4048"/><stop offset="1" stop-color="#16181c"/></linearGradient>
+      <linearGradient id="r3pp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9edf2"/></linearGradient>
+      <linearGradient id="r3pl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1fb5d9"/><stop offset="1" stop-color="#2d7ff0"/></linearGradient></defs>
+      ${sh(100, 178, 84, 11)}
+      <path d="M46 30h108l8 26H38z" fill="url(#r3pt)"/><path d="M58 22h84l6 12H52z" fill="url(#r3pp)"/><path d="M58 22h84l6 12H52z" fill="none" stroke="#c6ced8" stroke-width=".8"/>
+      <rect x="66" y="26" width="46" height="2" rx="1" fill="#9fb0c4"/><rect x="66" y="30" width="34" height="1.6" rx=".8" fill="#c3cfdc"/>
+      <rect x="24" y="54" width="152" height="74" rx="12" fill="url(#r3pb)"/><rect x="24.5" y="54.5" width="151" height="73" rx="11.5" fill="none" stroke="#fff" stroke-opacity=".9"/>
+      <path d="M24 66h152" stroke="#cfd6de"/><rect x="118" y="60" width="48" height="20" rx="4" fill="url(#r3pt)"/><rect x="121" y="63" width="24" height="14" rx="2" fill="url(#r3pl)"/><rect x="124" y="66" width="14" height="2" rx="1" fill="#fff" opacity=".9"/><rect x="124" y="70" width="10" height="2" rx="1" fill="#fff" opacity=".6"/>
+      <circle cx="152" cy="66" r="2.6" fill="#28c840"/><circle cx="152" cy="66" r="4.5" fill="#28c840" opacity=".18"/><circle cx="160" cy="66" r="2.2" fill="#e8edf2" stroke="#9aa4ae" stroke-width=".6"/><circle cx="152" cy="74" r="2.2" fill="#e8edf2" stroke="#9aa4ae" stroke-width=".6"/><circle cx="160" cy="74" r="2.2" fill="#e8edf2" stroke="#9aa4ae" stroke-width=".6"/>
+      <rect x="38" y="88" width="124" height="10" rx="3" fill="#20242a"/><rect x="40" y="90" width="120" height="3" rx="1.5" fill="#000" opacity=".5"/>
+      <path d="M50 94h100l10 34H40z" fill="url(#r3pp)"/><path d="M50 94h100l10 34H40z" fill="none" stroke="#cad2dc" stroke-width=".8"/>
+      <rect x="60" y="104" width="54" height="3.2" rx="1.6" fill="#1d2b44" opacity=".85"/><rect x="60" y="111" width="80" height="2.2" rx="1.1" fill="#9fb0c4"/><rect x="60" y="116" width="72" height="2.2" rx="1.1" fill="#9fb0c4"/><rect x="60" y="121" width="40" height="2.2" rx="1.1" fill="#9fb0c4"/><rect x="118" y="102" width="26" height="14" rx="2" fill="url(#r3pl)" opacity=".85"/>
+      <rect x="22" y="126" width="156" height="34" rx="10" fill="url(#r3ps)"/><rect x="22" y="126" width="156" height="34" rx="10" fill="none" stroke="#a9b2bc" stroke-width=".8"/>
+      <rect x="70" y="138" width="60" height="8" rx="4" fill="#c4ccd5"/><rect x="72" y="139.5" width="56" height="3" rx="1.5" fill="#fff" opacity=".7"/>
+      <rect x="24" y="54" width="152" height="74" rx="12" fill="url(#r3gl)" opacity=".7"/>`,
+
+    /* راوتر لاسلكي داكن بثلاثة هوائيات وأضواء، وموجات إشارة متوهجة */
+    router: () => `<defs>${SH}${GLARE}
+      <linearGradient id="r3rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a515c"/><stop offset=".4" stop-color="#252a31"/><stop offset="1" stop-color="#0c0e11"/></linearGradient>
+      <linearGradient id="r3rt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6470"/><stop offset="1" stop-color="#22272e"/></linearGradient>
+      <linearGradient id="r3an" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#15181c"/><stop offset=".45" stop-color="#4d5560"/><stop offset="1" stop-color="#15181c"/></linearGradient>
+      <radialGradient id="r3wf" cx=".5" cy="1" r="1"><stop offset="0" stop-color="#3fd0ff" stop-opacity=".9"/><stop offset="1" stop-color="#3fd0ff" stop-opacity="0"/></radialGradient></defs>
+      ${sh(100, 176, 84, 11)}
+      ${[34, 100, 166].map((x) => `<rect x="${x - 4}" y="${x === 100 ? 58 : 66}" width="8" height="${x === 100 ? 62 : 56}" rx="4" fill="url(#r3an)"/><rect x="${x - 6}" y="${x === 100 ? 112 : 114}" width="12" height="10" rx="2" fill="#1a1d22"/>`).join('')}
+      ${[0, 1, 2].map((i) => `<path d="M${100 - 14 - i * 13} ${52}a${14 + i * 13} ${14 + i * 13} 0 0 1 ${28 + i * 26} 0" fill="none" stroke="#3fd0ff" stroke-width="${4.4 - i}" stroke-linecap="round" opacity="${0.95 - i * 0.25}"/>`).join('')}
+      <circle cx="100" cy="52" r="5" fill="#3fd0ff"/><circle cx="100" cy="52" r="14" fill="url(#r3wf)" opacity=".45"/>
+      <path d="M22 132c0-8 6-12 14-12h128c8 0 14 4 14 12l6 24c1 6-3 10-9 10H25c-6 0-10-4-9-10z" fill="url(#r3rb)"/>
+      <path d="M36 120h128c8 0 14 4 14 12H22c0-8 6-12 14-12z" fill="url(#r3rt)"/>
+      <path d="M36 121h128" stroke="#8b95a1" stroke-opacity=".6"/>
+      ${[0, 1, 2, 3, 4, 5].map((i) => `<circle cx="${58 + i * 17}" cy="146" r="2.6" fill="${i === 4 ? '#ffb020' : '#2ef08a'}"/><circle cx="${58 + i * 17}" cy="146" r="6" fill="${i === 4 ? '#ffb020' : '#2ef08a'}" opacity=".16"/>`).join('')}
+      <path d="M28 158h144" stroke="#000" stroke-opacity=".45"/><path d="M30 131c40-6 100-6 140 0" stroke="#fff" stroke-opacity=".18" stroke-width="2" fill="none"/>`,
+
+    /* حاسب محمول فضي مفتوح، على شاشته محرر برمجيات */
+    laptop: () => `<defs>${SH}${AL}${GLARE}
+      <linearGradient id="r3lb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dee4"/><stop offset="1" stop-color="#9aa3ad"/></linearGradient>
+      <linearGradient id="r3ld" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#151a24"/><stop offset="1" stop-color="#0b0e14"/></linearGradient>
+      <linearGradient id="r3lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1f4"/><stop offset="1" stop-color="#c3cad2"/></linearGradient></defs>
+      ${sh(100, 176, 90, 11)}
+      <rect x="34" y="26" width="132" height="94" rx="7" fill="#0d0f13"/><rect x="34.5" y="26.5" width="131" height="93" rx="6.5" fill="none" stroke="#9aa3ad" stroke-opacity=".6"/>
+      <rect x="40" y="32" width="120" height="80" rx="2" fill="url(#r3ld)"/>
+      <rect x="40" y="32" width="120" height="8" fill="#1f2633"/><circle cx="45" cy="36" r="1.6" fill="#ff5f57"/><circle cx="50" cy="36" r="1.6" fill="#febc2e"/><circle cx="55" cy="36" r="1.6" fill="#28c840"/>
+      <rect x="40" y="40" width="22" height="72" fill="#141a25"/>${[0, 1, 2, 3, 4].map((i) => `<rect x="44" y="${46 + i * 8}" width="${12 - (i % 2) * 4}" height="2.4" rx="1.2" fill="#4f5d75"/>`).join('')}
+      ${[['#c792ea', 70, 22], ['#82aaff', 70, 40], ['#c3e88d', 78, 30], ['#f78c6c', 78, 18], ['#89ddff', 70, 34], ['#c3e88d', 86, 26], ['#ffcb6b', 78, 36], ['#82aaff', 70, 20], ['#c792ea', 78, 28]].map(([c, x, w], i) => `<rect x="${x}" y="${46 + i * 7}" width="${w}" height="2.6" rx="1.3" fill="${c}"/><rect x="${x + w + 3}" y="${46 + i * 7}" width="${(i * 7) % 24 + 8}" height="2.6" rx="1.3" fill="#d6deeb" opacity=".55"/>`).join('')}
+      <rect x="40" y="32" width="120" height="80" rx="2" fill="url(#r3gl)"/>
+      <path d="M18 124h164l-12 34c-1 3-4 4-7 4H37c-3 0-6-1-7-4z" fill="url(#r3lb)"/><path d="M18 124h164v3H18z" fill="url(#r3al)"/>
+      <path d="M30 128h140l-8 20H38z" fill="url(#r3lk)"/>${[0, 1, 2].map((r) => Array.from({ length: 13 }, (_, i) => `<rect x="${36 + i * 9.8 + r * 1.6}" y="${131 + r * 5.4}" width="8" height="4" rx="1" fill="#2a2f37" opacity=".9"/>`).join('')).join('')}
+      <rect x="82" y="150" width="36" height="8" rx="2" fill="#b8c0c9"/><path d="M84 151h32" stroke="#fff" stroke-opacity=".6"/>`,
+
+    /* ظرف بريد ورسالة تخرج منه، وشارة تنبيه حمراء */
+    mail: () => `<defs>${SH}
+      <linearGradient id="r3eb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f2e8"/><stop offset="1" stop-color="#ddd3c1"/></linearGradient>
+      <linearGradient id="r3ef" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6d6"/><stop offset="1" stop-color="#d3c6af"/></linearGradient>
+      <linearGradient id="r3el" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef2f7"/></linearGradient>
+      <radialGradient id="r3rd" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff8a80"/><stop offset=".6" stop-color="#e53935"/><stop offset="1" stop-color="#a31515"/></radialGradient></defs>
+      ${sh(100, 174, 82, 11)}
+      <path d="M24 78L100 30l76 48v82a6 6 0 0 1-6 6H30a6 6 0 0 1-6-6z" fill="url(#r3ef)"/>
+      <rect x="44" y="36" width="112" height="96" rx="4" fill="url(#r3el)" transform="rotate(-4 100 84)"/>
+      <g transform="rotate(-4 100 84)"><rect x="56" y="50" width="52" height="5" rx="2.5" fill="#1d4ed8"/><rect x="56" y="62" width="86" height="3" rx="1.5" fill="#c5cfdb"/><rect x="56" y="70" width="80" height="3" rx="1.5" fill="#c5cfdb"/><rect x="56" y="78" width="88" height="3" rx="1.5" fill="#c5cfdb"/><rect x="56" y="86" width="60" height="3" rx="1.5" fill="#c5cfdb"/><path d="M58 102c8-8 14 6 22-2s12 4 20-2" stroke="#2d7ff0" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+      <path d="M24 82l76 50 76-50v78a6 6 0 0 1-6 6H30a6 6 0 0 1-6-6z" fill="url(#r3eb)"/>
+      <path d="M24 160l62-44M176 160l-62-44" stroke="#c4b79f" stroke-width="1.4"/><path d="M24 82l76 50 76-50" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.4"/>
+      <circle cx="160" cy="44" r="18" fill="url(#r3rd)"/><circle cx="160" cy="44" r="18" fill="none" stroke="#fff" stroke-width="3"/><path d="M155 38l7-3v18" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="154" cy="36" rx="6" ry="3" fill="#fff" opacity=".35"/>`,
+
+    /* بطاقة دخول على حبل تعليق: صورة، شريحة ذهبية، باركود */
+    badge: () => `<defs>${SH}${GLARE}
+      <linearGradient id="r3ly" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#123a8f"/><stop offset=".5" stop-color="#2d6bea"/><stop offset="1" stop-color="#123a8f"/></linearGradient>
+      <linearGradient id="r3cd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e9f0"/></linearGradient>
+      <linearGradient id="r3ch" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e08a"/><stop offset=".5" stop-color="#d6a92e"/><stop offset="1" stop-color="#f3d36e"/></linearGradient>
+      <linearGradient id="r3hd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b4fd1"/><stop offset="1" stop-color="#0f2f80"/></linearGradient>
+      <linearGradient id="r3cl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d969f"/><stop offset=".5" stop-color="#f1f3f5"/><stop offset="1" stop-color="#8d969f"/></linearGradient></defs>
+      ${sh(100, 180, 64, 9)}
+      <path d="M70 6l22 40M130 6l-22 40" stroke="url(#r3ly)" stroke-width="12" stroke-linecap="round"/><path d="M70 6l22 40M130 6l-22 40" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
+      <rect x="90" y="40" width="20" height="16" rx="3" fill="url(#r3cl)"/><rect x="95" y="52" width="10" height="10" rx="2" fill="#7a838d"/>
+      <rect x="46" y="58" width="108" height="114" rx="10" fill="url(#r3cd)"/><rect x="46" y="58" width="108" height="114" rx="10" fill="none" stroke="#c7cfd9"/>
+      <path d="M46 68a10 10 0 0 1 10-10h88a10 10 0 0 1 10 10v16H46z" fill="url(#r3hd)"/><rect x="86" y="63" width="28" height="4" rx="2" fill="#0b1f55"/>
+      <rect x="58" y="94" width="34" height="40" rx="5" fill="#dbe6f7"/><circle cx="75" cy="108" r="8" fill="#9db4d9"/><path d="M62 132c2-10 8-14 13-14s11 4 13 14z" fill="#9db4d9"/>
+      <rect x="100" y="96" width="44" height="5" rx="2.5" fill="#24324d"/><rect x="100" y="106" width="36" height="3.4" rx="1.7" fill="#a7b4c8"/><rect x="100" y="113" width="30" height="3.4" rx="1.7" fill="#a7b4c8"/>
+      <rect x="114" y="120" width="26" height="18" rx="3" fill="url(#r3ch)"/><path d="M114 129h26M127 120v18M120 124h14M120 134h14" stroke="#9c7410" stroke-width=".8" fill="none"/>
+      ${Array.from({ length: 22 }, (_, i) => `<rect x="${60 + i * 3.6}" y="148" width="${[1.2, 2.2, 1.2, 1.6][i % 4]}" height="14" fill="#1f2937"/>`).join('')}
+      <rect x="46" y="58" width="108" height="114" rx="10" fill="url(#r3gl)" opacity=".8"/>`,
+
+    /* هاتف ذكي يعرض رمز تحقق من ست خانات، ودرع موثوق */
+    otp: () => `<defs>${SH}${GLARE}
+      <linearGradient id="r3ph" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a2e35"/><stop offset=".5" stop-color="#6a727d"/><stop offset="1" stop-color="#2a2e35"/></linearGradient>
+      <linearGradient id="r3pd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2c63"/><stop offset=".6" stop-color="#173f8c"/><stop offset="1" stop-color="#0c1f47"/></linearGradient>
+      <radialGradient id="r3sd" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#7cf0b5"/><stop offset=".6" stop-color="#16a36a"/><stop offset="1" stop-color="#0b6b45"/></radialGradient></defs>
+      ${sh(96, 180, 56, 9)}
+      <rect x="54" y="10" width="86" height="166" rx="16" fill="url(#r3ph)"/><rect x="57" y="13" width="80" height="160" rx="13.5" fill="#05070a"/>
+      <rect x="61" y="17" width="72" height="152" rx="10" fill="url(#r3pd)"/><rect x="86" y="21" width="22" height="5" rx="2.5" fill="#05070a"/>
+      <circle cx="97" cy="54" r="13" fill="#fff" opacity=".12"/><path d="M90 54l5 5 9-10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="74" y="78" width="46" height="4" rx="2" fill="#fff" opacity=".85"/><rect x="80" y="86" width="34" height="3" rx="1.5" fill="#fff" opacity=".45"/>
+      ${['4', '8', '2', '7', '1', '9'].map((d, i) => `<rect x="${66 + i * 10.7}" y="98" width="9" height="13" rx="2.4" fill="#fff" opacity=".95"/><text x="${70.5 + i * 10.7}" y="108.2" font-size="9" font-weight="800" text-anchor="middle" fill="#0f2c63" font-family="Arial, sans-serif">${d}</text>`).join('')}
+      <rect x="72" y="124" width="50" height="14" rx="7" fill="#2d7ff0"/><rect x="84" y="129" width="26" height="4" rx="2" fill="#fff"/>
+      <rect x="61" y="17" width="72" height="152" rx="10" fill="url(#r3gl)"/>
+      <path d="M150 104l22 8v18c0 16-10 26-22 32-12-6-22-16-22-32v-18z" fill="url(#r3sd)"/><path d="M150 104l22 8v18c0 16-10 26-22 32z" fill="#000" opacity=".12"/><path d="M141 133l7 7 12-14" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+
+    /* قفل معدني مصقول ومفتاحه: إعادة تعيين كلمة المرور */
+    lock: () => `<defs>${SH}
+      <linearGradient id="r3sk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d8790"/><stop offset=".25" stop-color="#f4f6f8"/><stop offset=".55" stop-color="#a9b2bb"/><stop offset=".8" stop-color="#e5e9ed"/><stop offset="1" stop-color="#6f7881"/></linearGradient>
+      <linearGradient id="r3lb2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd76a"/><stop offset=".35" stop-color="#e3a91f"/><stop offset=".7" stop-color="#b37a0c"/><stop offset="1" stop-color="#f0c650"/></linearGradient>
+      <linearGradient id="r3kk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9edf1"/><stop offset=".5" stop-color="#9ea7b0"/><stop offset="1" stop-color="#dfe4e9"/></linearGradient></defs>
+      ${sh(96, 180, 66, 10)}
+      <path d="M62 84V58a34 34 0 0 1 68 0v26" fill="none" stroke="url(#r3sk)" stroke-width="15" stroke-linecap="round"/><path d="M66 82V58a30 30 0 0 1 60 0" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>
+      <rect x="40" y="80" width="112" height="90" rx="16" fill="url(#r3lb2)"/><rect x="40.5" y="80.5" width="111" height="89" rx="15.5" fill="none" stroke="#fff3c4" stroke-opacity=".7"/>
+      <path d="M46 92c30-8 70-8 100 0" stroke="#fff" stroke-opacity=".45" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="96" cy="118" r="11" fill="#5c3d05"/><path d="M92 124h8l3 22h-14z" fill="#5c3d05"/><circle cx="94" cy="115" r="3" fill="#fff" opacity=".25"/>
+      <rect x="40" y="150" width="112" height="20" rx="10" fill="#000" opacity=".12"/>
+      <g transform="rotate(-28 158 150)"><circle cx="158" cy="132" r="15" fill="url(#r3kk)"/><circle cx="158" cy="132" r="6" fill="#55606b"/><rect x="155" y="146" width="7" height="36" rx="2" fill="url(#r3kk)"/><rect x="162" y="164" width="8" height="5" rx="1" fill="url(#r3kk)"/><rect x="162" y="173" width="6" height="5" rx="1" fill="url(#r3kk)"/></g>`,
+
+    /* خادم بأقراص وأضواء: النسخ الاحتياطي */
+    server: () => `<defs>${SH}${GLARE}
+      <linearGradient id="r3sv" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a1d22"/><stop offset=".5" stop-color="#3a414b"/><stop offset="1" stop-color="#14171b"/></linearGradient>
+      <linearGradient id="r3sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3038"/><stop offset="1" stop-color="#16191e"/></linearGradient></defs>
+      ${sh(100, 178, 70, 10)}
+      <rect x="48" y="14" width="104" height="160" rx="8" fill="url(#r3sv)"/><rect x="48.5" y="14.5" width="103" height="159" rx="7.5" fill="none" stroke="#6b7480" stroke-opacity=".5"/>
+      ${[0, 1, 2, 3].map((i) => `<rect x="58" y="${26 + i * 34}" width="84" height="26" rx="4" fill="url(#r3sf)" stroke="#4a525d" stroke-width=".8"/>${Array.from({ length: 9 }, (_, j) => `<rect x="${64 + j * 6}" y="${32 + i * 34}" width="3" height="14" rx="1" fill="#0b0d10"/>`).join('')}<circle cx="124" cy="${39 + i * 34}" r="2.6" fill="${i === 2 ? '#ffb020' : '#2ef08a'}"/><circle cx="124" cy="${39 + i * 34}" r="6" fill="${i === 2 ? '#ffb020' : '#2ef08a'}" opacity=".18"/><circle cx="133" cy="${39 + i * 34}" r="2.2" fill="#3fd0ff"/>`).join('')}
+      <rect x="48" y="14" width="104" height="160" rx="8" fill="url(#r3gl)" opacity=".5"/>`,
+
+    /* خرطوشتا حبر بملصقيهما */
+    toner: () => `<defs>${SH}
+      <linearGradient id="r3tk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4049"/><stop offset=".5" stop-color="#16191e"/><stop offset="1" stop-color="#0a0b0d"/></linearGradient>
+      <linearGradient id="r3tc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fd3f0"/><stop offset="1" stop-color="#0e7ea6"/></linearGradient>
+      <linearGradient id="r3tm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6fae"/><stop offset="1" stop-color="#b3155f"/></linearGradient>
+      <linearGradient id="r3tl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8ee"/></linearGradient></defs>
+      ${sh(100, 178, 86, 11)}
+      ${[[28, 'r3tm', 0.0], [74, 'r3tc', 0.0], [116, 'r3tk', 1]].map(([x, g, big], i) => `<g><rect x="${x}" y="${i === 2 ? 46 : 70}" width="${i === 2 ? 58 : 44}" height="${i === 2 ? 122 : 98}" rx="7" fill="url(#${g})"/><rect x="${x + 6}" y="${i === 2 ? 70 : 88}" width="${i === 2 ? 46 : 32}" height="${i === 2 ? 52 : 40}" rx="3" fill="url(#r3tl)"/><rect x="${x + 10}" y="${i === 2 ? 78 : 95}" width="${i === 2 ? 24 : 16}" height="4" rx="2" fill="${['#c2185b', '#0b78a1', '#111'][i]}"/><rect x="${x + 10}" y="${i === 2 ? 88 : 104}" width="${i === 2 ? 34 : 22}" height="2.6" rx="1.3" fill="#a9b4c2"/><rect x="${x + 10}" y="${i === 2 ? 95 : 110}" width="${i === 2 ? 28 : 18}" height="2.6" rx="1.3" fill="#a9b4c2"/><rect x="${x}" y="${i === 2 ? 46 : 70}" width="${i === 2 ? 58 : 44}" height="8" rx="4" fill="#fff" opacity=".2"/><rect x="${x + 3}" y="${i === 2 ? 50 : 74}" width="4" height="${i === 2 ? 110 : 88}" rx="2" fill="#fff" opacity=".18"/></g>`).join('')}`,
+
+    /* ماسح ضوئي مسطح بغطاء مرفوع وضوء مسح */
+    scanner: () => `<defs>${SH}${GLARE}
+      <linearGradient id="r3sb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f8fa"/><stop offset="1" stop-color="#b9c2cc"/></linearGradient>
+      <linearGradient id="r3lid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d4dbe3"/></linearGradient>
+      <linearGradient id="r3gls" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a2b44"/><stop offset="1" stop-color="#0d1626"/></linearGradient>
+      <linearGradient id="r3beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4fe3ff" stop-opacity="0"/><stop offset=".5" stop-color="#9ff4ff"/><stop offset="1" stop-color="#4fe3ff" stop-opacity="0"/></linearGradient></defs>
+      ${sh(100, 176, 88, 11)}
+      <path d="M30 96L52 30h108l10 66z" fill="url(#r3lid)"/><path d="M30 96L52 30h108l10 66z" fill="none" stroke="#c3ccd6"/><path d="M44 88l17-50h94l7 50z" fill="#e6ebf0"/>
+      <path d="M18 112c0-8 6-14 14-14h136c8 0 14 6 14 14v36c0 6-4 10-10 10H28c-6 0-10-4-10-10z" fill="url(#r3sb)"/>
+      <path d="M30 102h140l-6 26H36z" fill="url(#r3gls)"/><rect x="40" y="110" width="120" height="5" fill="url(#r3beam)"/><rect x="40" y="108" width="120" height="9" fill="url(#r3beam)" opacity=".35"/>
+      <path d="M30 102h140l-6 26H36z" fill="url(#r3gl)" opacity=".6"/>
+      <rect x="132" y="136" width="30" height="10" rx="5" fill="#c4ccd5"/><circle cx="140" cy="141" r="2.4" fill="#2ef08a"/><circle cx="152" cy="141" r="2.4" fill="#e8edf2" stroke="#9aa4ae" stroke-width=".6"/>
+      <path d="M22 150h156" stroke="#9aa4ae" stroke-opacity=".7"/>`,
+
+    /* جرس استقبال ذهبي: طلب خدمة */
+    bell: () => `<defs>${SH}
+      <radialGradient id="r3gd" cx=".32" cy=".25" r=".95"><stop offset="0" stop-color="#fff6c8"/><stop offset=".25" stop-color="#ffd54a"/><stop offset=".65" stop-color="#d39b0f"/><stop offset="1" stop-color="#8a5c00"/></radialGradient>
+      <linearGradient id="r3bb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f47"/><stop offset="1" stop-color="#0d0f12"/></linearGradient>
+      <linearGradient id="r3br" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9b6b00"/><stop offset=".5" stop-color="#ffe082"/><stop offset="1" stop-color="#9b6b00"/></linearGradient></defs>
+      ${sh(100, 176, 82, 11)}
+      <path d="M30 150h140l8 14c2 4-1 8-6 8H28c-5 0-8-4-6-8z" fill="url(#r3bb)"/><path d="M30 150h140" stroke="#5b636e"/>
+      <rect x="26" y="142" width="148" height="10" rx="5" fill="url(#r3br)"/>
+      <path d="M36 142c0-42 28-70 64-70s64 28 64 70z" fill="url(#r3gd)"/><path d="M52 132c2-28 22-48 46-50" stroke="#fff" stroke-opacity=".7" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <rect x="94" y="56" width="12" height="18" rx="3" fill="url(#r3br)"/><ellipse cx="100" cy="54" rx="13" ry="6" fill="url(#r3gd)"/>
+      ${[[150, 46, 7], [166, 70, 4.5], [40, 60, 5]].map(([x, y, r]) => `<path d="M${x} ${y - r}l${r * 0.3} ${r * 0.7} ${r * 0.7} ${r * 0.3} -${r * 0.7} ${r * 0.3} -${r * 0.3} ${r * 0.7} -${r * 0.3} -${r * 0.7} -${r * 0.7} -${r * 0.3} ${r * 0.7} -${r * 0.3}z" fill="#ffe27a"/>`).join('')}`,
+
+    /* صندوق كرتوني نصف مفتوح بشريط لاصق: أخرى */
+    box: () => `<defs>${SH}
+      <linearGradient id="r3cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a35f"/><stop offset="1" stop-color="#a8712f"/></linearGradient>
+      <linearGradient id="r3cs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b98143"/><stop offset="1" stop-color="#7e5220"/></linearGradient>
+      <linearGradient id="r3ct" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c27f"/><stop offset="1" stop-color="#d29a56"/></linearGradient>
+      <linearGradient id="r3tp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9d7b5" stop-opacity=".85"/><stop offset=".5" stop-color="#fff3dc" stop-opacity=".9"/><stop offset="1" stop-color="#e9d7b5" stop-opacity=".85"/></linearGradient></defs>
+      ${sh(100, 176, 82, 11)}
+      <path d="M40 78l60-22 60 22-60 22z" fill="#6e4618"/>
+      <path d="M40 78l-18-26 62-18 16 22z" fill="url(#r3ct)"/><path d="M160 78l18-26-62-18-16 22z" fill="url(#r3ct)"/>
+      <path d="M40 78l60 22v74l-60-24z" fill="url(#r3cf)"/><path d="M160 78l-60 22v74l60-24z" fill="url(#r3cs)"/>
+      <path d="M40 78l60 22-14 24-62-22z" fill="url(#r3ct)"/><path d="M160 78l-60 22 14 24 62-22z" fill="#c88c49"/>
+      <path d="M62 86l26 9v12l-26-9z" fill="url(#r3tp)"/><path d="M64 128l22 8M64 134l16 6" stroke="#5b3a12" stroke-opacity=".55" stroke-width="2"/>
+      <path d="M100 100v74" stroke="#000" stroke-opacity=".18"/>`,
+
+    /* شاشة عليها تنبيه أحمر ومفتاح ربط: عطل جهاز */
+    fault: () => `<defs>${SH}${AL}${GLARE}
+      <linearGradient id="r3fr2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#454b54"/><stop offset=".45" stop-color="#1d2026"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient>
+      <linearGradient id="r3fs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0f14"/><stop offset=".6" stop-color="#5b1520"/><stop offset="1" stop-color="#1c0b10"/></linearGradient>
+      <linearGradient id="r3wr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d8790"/><stop offset=".35" stop-color="#f1f4f6"/><stop offset=".7" stop-color="#a5aeb7"/><stop offset="1" stop-color="#e2e6ea"/></linearGradient>
+      <linearGradient id="r3wt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf4d"/><stop offset="1" stop-color="#f08c00"/></linearGradient></defs>
+      ${sh(100, 178, 84, 11)}
+      <path d="M90 120h20l5 38H85z" fill="url(#r3al)"/><ellipse cx="100" cy="159" rx="30" ry="5.5" fill="url(#r3al)"/>
+      <rect x="20" y="22" width="160" height="102" rx="7" fill="url(#r3fr2)"/><rect x="26" y="28" width="148" height="84" rx="2.5" fill="url(#r3fs)"/>
+      <path d="M100 40l30 52H70z" fill="url(#r3wt)" stroke="#fff3c4" stroke-width="1.2" stroke-linejoin="round"/><rect x="97" y="56" width="6" height="20" rx="3" fill="#3a1b00"/><circle cx="100" cy="83" r="3.4" fill="#3a1b00"/>
+      ${[0, 1, 2].map((i) => `<path d="M${36 + i * 6} ${100 - i * 4}h${18 + i * 4}" stroke="#ff6b6b" stroke-opacity="${0.35 - i * 0.08}" stroke-width="2"/>`).join('')}
+      <rect x="26" y="28" width="148" height="84" rx="2.5" fill="url(#r3gl)"/><rect x="20" y="114" width="160" height="10" fill="#0e1014"/>
+      <g transform="rotate(38 150 140)"><rect x="144" y="104" width="13" height="66" rx="5" fill="url(#r3wr)"/><path d="M134 104a16 16 0 1 1 33 0l-6 0v-8h-8l0 10h-7v-10h-8v8z" fill="url(#r3wr)" transform="translate(0 -6)"/></g>`,
+
+    /* مجلد أرشيف بمستندات وصورة: الحفظ المرئي والأرشفة */
+    archive: () => `<defs>${SH}${GLARE}
+      <linearGradient id="r3fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d99a2b"/><stop offset="1" stop-color="#b9781a"/></linearGradient>
+      <linearGradient id="r3ff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd77e"/><stop offset=".55" stop-color="#f2b748"/><stop offset="1" stop-color="#dc9a2c"/></linearGradient>
+      <linearGradient id="r3pp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9edf2"/></linearGradient>
+      <linearGradient id="r3sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4ff"/><stop offset="1" stop-color="#cfe9ff"/></linearGradient>
+      <radialGradient id="r3ey" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#6fb2ff"/><stop offset=".6" stop-color="#1f62e0"/><stop offset="1" stop-color="#0f3a96"/></radialGradient></defs>
+      ${sh(100, 178, 84, 11)}
+      <path d="M26 58a8 8 0 0 1 8-8h40l11 13h81a8 8 0 0 1 8 8v94a8 8 0 0 1-8 8H34a8 8 0 0 1-8-8z" fill="url(#r3fb)"/>
+      <g transform="rotate(-7 92 90)"><rect x="46" y="34" width="90" height="112" rx="3" fill="url(#r3pp)"/><rect x="58" y="48" width="48" height="4" rx="2" fill="#24324d"/><rect x="58" y="58" width="66" height="3" rx="1.5" fill="#c3ccd8"/><rect x="58" y="65" width="60" height="3" rx="1.5" fill="#c3ccd8"/><rect x="58" y="72" width="64" height="3" rx="1.5" fill="#c3ccd8"/></g>
+      <g transform="rotate(6 116 92)"><rect x="70" y="40" width="92" height="96" rx="3" fill="url(#r3pp)"/><rect x="78" y="48" width="76" height="52" rx="2" fill="url(#r3sk2)"/><circle cx="140" cy="60" r="7" fill="#ffd34d"/><path d="M78 100l22-26 14 14 12-10 28 22z" fill="#2f9e5b"/><path d="M78 100l22-26 10 10-14 16z" fill="#1f7a43"/><rect x="78" y="108" width="54" height="3.4" rx="1.7" fill="#c3ccd8"/><rect x="78" y="115" width="42" height="3.4" rx="1.7" fill="#c3ccd8"/></g>
+      <path d="M20 98a8 8 0 0 1 8-8h146a8 8 0 0 1 8 8.6l-7 68a8 8 0 0 1-8 7.4H35a8 8 0 0 1-8-7.4z" fill="url(#r3ff)"/>
+      <path d="M24 96c40-4 112-4 154 0" stroke="#fff3cf" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".9"/>
+      <rect x="72" y="118" width="58" height="26" rx="4" fill="#fffaf0" opacity=".92"/><rect x="80" y="125" width="34" height="3.4" rx="1.7" fill="#9c6a16"/><rect x="80" y="133" width="42" height="3" rx="1.5" fill="#d6b06a"/>
+      <circle cx="160" cy="58" r="20" fill="url(#r3ey)"/><circle cx="160" cy="58" r="20" fill="none" stroke="#fff" stroke-width="3"/><path d="M147 58c7-9 19-9 26 0-7 9-19 9-26 0z" fill="#fff"/><circle cx="160" cy="58" r="4.6" fill="#0f3a96"/><circle cx="158.5" cy="56.5" r="1.4" fill="#fff"/>`,
+
+    /* كاميرا مراقبة بحامل جداري وعدسة زجاجية */
+    cctv: () => `<defs>${SH}${GLARE}
+      <linearGradient id="r3cb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e3e8ee"/><stop offset="1" stop-color="#b9c2cc"/></linearGradient>
+      <linearGradient id="r3cs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f9"/><stop offset="1" stop-color="#cfd6de"/></linearGradient>
+      <radialGradient id="r3cl2" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="#5ab4ff"/><stop offset=".35" stop-color="#173a7a"/><stop offset=".8" stop-color="#05080f"/><stop offset="1" stop-color="#000"/></radialGradient></defs>
+      ${sh(104, 180, 70, 9)}
+      <rect x="18" y="52" width="22" height="74" rx="6" fill="url(#r3cs)"/><rect x="18.5" y="52.5" width="21" height="73" rx="5.5" fill="none" stroke="#a9b3be"/><circle cx="29" cy="62" r="2.4" fill="#8b95a1"/><circle cx="29" cy="116" r="2.4" fill="#8b95a1"/>
+      <path d="M38 86h22l18 18" stroke="#aeb7c1" stroke-width="12" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M38 84h22l18 18" stroke="#fff" stroke-opacity=".6" stroke-width="2" fill="none"/>
+      <g transform="rotate(14 112 96)">
+        <rect x="62" y="74" width="112" height="46" rx="16" fill="url(#r3cb)"/>
+        <path d="M58 70a8 8 0 0 1 8-8h118a6 6 0 0 1 4 10l-6 6H66a8 8 0 0 1-8-8z" fill="url(#r3cs)"/><path d="M60 66h126" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        <rect x="160" y="78" width="22" height="38" rx="8" fill="#20252c"/>
+        <circle cx="172" cy="97" r="16" fill="#0b0e13"/><circle cx="172" cy="97" r="12" fill="url(#r3cl2)"/><circle cx="167" cy="92" r="3.4" fill="#fff" opacity=".75"/><circle cx="176" cy="101" r="1.6" fill="#7fd0ff" opacity=".8"/>
+        <circle cx="148" cy="108" r="2.6" fill="#ff3b30"/><circle cx="148" cy="108" r="6" fill="#ff3b30" opacity=".2"/>
+        <rect x="62" y="74" width="112" height="46" rx="16" fill="url(#r3gl)" opacity=".7"/>
+      </g>`,
+
+    /* سماعة رأس بميكروفون: الدعم الفني */
+    headset: () => `<defs>${SH}
+      <linearGradient id="r3hb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1b1f26"/><stop offset=".5" stop-color="#4a525e"/><stop offset="1" stop-color="#1b1f26"/></linearGradient>
+      <linearGradient id="r3hc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a414c"/><stop offset=".5" stop-color="#1a1e24"/><stop offset="1" stop-color="#0b0d10"/></linearGradient>
+      <radialGradient id="r3hp" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#4d5562"/><stop offset="1" stop-color="#15181d"/></radialGradient>
+      <linearGradient id="r3hm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9aa3ad"/><stop offset=".5" stop-color="#eef1f4"/><stop offset="1" stop-color="#8a939d"/></linearGradient></defs>
+      ${sh(100, 180, 74, 10)}
+      <path d="M40 112V96a60 60 0 0 1 120 0v16" fill="none" stroke="url(#r3hb)" stroke-width="13" stroke-linecap="round"/>
+      <path d="M46 96a54 54 0 0 1 108 0" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2.2"/>
+      <path d="M56 60a54 54 0 0 1 88 0" fill="none" stroke="#2d7ff0" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+      <rect x="22" y="98" width="40" height="64" rx="18" fill="url(#r3hc)"/><rect x="50" y="104" width="16" height="52" rx="8" fill="url(#r3hp)"/>
+      <rect x="138" y="98" width="40" height="64" rx="18" fill="url(#r3hc)"/><rect x="134" y="104" width="16" height="52" rx="8" fill="url(#r3hp)"/>
+      <path d="M28 108c2-6 8-8 12-8" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M144 108c2-6 8-8 12-8" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M40 150c4 22 26 30 52 28" fill="none" stroke="url(#r3hm)" stroke-width="5" stroke-linecap="round"/>
+      <rect x="88" y="170" width="22" height="13" rx="6.5" fill="#20252c"/><rect x="91" y="172" width="16" height="4" rx="2" fill="#4a525e"/>
+      <circle cx="166" cy="116" r="3" fill="#2ef08a"/><circle cx="166" cy="116" r="7" fill="#2ef08a" opacity=".2"/>`,
+
+    /* هاتف مكتبي بشاشة ولوحة أرقام */
+    phone: () => `<defs>${SH}${GLARE}
+      <linearGradient id="r3pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a515c"/><stop offset=".4" stop-color="#262b32"/><stop offset="1" stop-color="#121418"/></linearGradient>
+      <linearGradient id="r3pt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6370"/><stop offset="1" stop-color="#2b3038"/></linearGradient>
+      <linearGradient id="r3pl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f6fe5"/><stop offset="1" stop-color="#0a2d6e"/></linearGradient>
+      <linearGradient id="r3pk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f8fa"/><stop offset="1" stop-color="#c9d0d8"/></linearGradient></defs>
+      ${sh(104, 178, 86, 11)}
+      <path d="M38 78a10 10 0 0 1 10-9h126a10 10 0 0 1 10 9l8 84a8 8 0 0 1-8 9H38a8 8 0 0 1-8-9z" fill="url(#r3pb)"/>
+      <path d="M40 76a8 8 0 0 1 8-6h126a8 8 0 0 1 8 6" stroke="#fff" stroke-opacity=".28" stroke-width="2" fill="none"/>
+      <rect x="82" y="80" width="88" height="34" rx="5" fill="#0b0d10"/><rect x="85" y="83" width="82" height="28" rx="3" fill="url(#r3pl)"/>
+      <rect x="91" y="89" width="38" height="4" rx="2" fill="#fff" opacity=".9"/><rect x="91" y="97" width="56" height="3" rx="1.5" fill="#bcd6ff" opacity=".7"/><rect x="91" y="103" width="44" height="3" rx="1.5" fill="#bcd6ff" opacity=".5"/>
+      <rect x="85" y="83" width="82" height="28" rx="3" fill="url(#r3gl)"/>
+      ${Array.from({ length: 12 }, (_, i) => `<rect x="${92 + (i % 3) * 24}" y="${122 + Math.floor(i / 3) * 12}" width="19" height="9" rx="3" fill="url(#r3pk)"/>`).join('')}
+      ${[0, 1, 2].map((i) => `<rect x="${166}" y="${124 + i * 14}" width="14" height="9" rx="3" fill="${['#2ef08a', '#ffb020', '#ff4d4f'][i]}" opacity=".9"/>`).join('')}
+      <path d="M22 70c0-10 8-16 18-16h10c10 0 16 8 14 18l-6 82c-1 10-8 16-18 16h-4c-10 0-16-6-16-16z" fill="url(#r3pt)"/>
+      <path d="M28 72c0-6 4-10 10-10h8" stroke="#fff" stroke-opacity=".35" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <ellipse cx="42" cy="76" rx="12" ry="7" fill="#1a1d22" opacity=".55"/><ellipse cx="38" cy="158" rx="11" ry="7" fill="#1a1d22" opacity=".55"/>`
+  };
+  const LABELS = { pc: 'حاسب مكتبي', printer: 'طابعة', router: 'شبكة وواي فاي', laptop: 'برامج وأنظمة', mail: 'بريد إلكتروني', badge: 'بطاقة دخول', otp: 'رمز تحقق', lock: 'كلمة مرور', server: 'خوادم ونسخ احتياطي', toner: 'أحبار', scanner: 'ماسح ضوئي', bell: 'طلب خدمة', box: 'أخرى', fault: 'عطل جهاز', archive: 'أرشفة وحفظ مرئي', cctv: 'كاميرات مراقبة', headset: 'دعم فني', phone: 'هاتف مكتبي' };
+  const cache = new Map(); let seq = 0;
+  const get = (name, cls = '', label = '') => {
+    const k = D[name] ? name : 'box';
+    /* الجسم في مجموعة مستقلة عن ظله الأرضي: يرتفع عند المرور ويبقى الظل على الأرض */
+    if (!cache.has(k)) { const r = D[k](), m = r.indexOf('class="r3-sh"'), e = m < 0 ? -1 : r.indexOf('/>', m) + 2; cache.set(k, e > 1 ? `${r.slice(0, e)}<g class="r3-obj">${r.slice(e)}</g>` : r); }
+    const u = (seq = (seq + 1) % 1e9).toString(36);
+    const body = cache.get(k).replace(/(id="|url\(#|href="#)r3/g, `$1r3${u}_`);
+    return `<svg class="iso img3d r3d ${cls}" viewBox="0 0 200 200" role="img" aria-label="${esc(label || LABELS[k] || '')}" focusable="false">${body}</svg>`;
+  };
+  return { get, names: Object.keys(D), LABELS };
+})();
+
+/* مطابقة الصور المجسمة اللامعة ورسوم الأيقونات المسطحة بنظيرها الواقعي */
+R3D.MAP = { computer: 'pc', display: 'pc', monitor: 'pc', tower: 'pc', laptop: 'laptop', software: 'laptop', printer: 'printer', cprinter: 'printer', network: 'router', router: 'router', wifi: 'router', netswitch: 'router', patchpanel: 'router', email: 'mail', envelope: 'mail', mailIn: 'mail', mailOut: 'mail', card: 'badge', smartcard: 'badge', barcode: 'badge', passcode: 'otp', lock: 'lock', key: 'lock', archive: 'archive', folder: 'archive', server: 'server', database: 'server', ink: 'toner', toner: 'toner', scanner: 'scanner', bell: 'bell', box: 'box', shelf: 'box', toolbox: 'fault', tools: 'fault', bug: 'fault', cctv: 'cctv', camera: 'cctv', headset: 'headset', phone: 'phone' };
+/* لون الإضاءة خلف كل صورة في بطاقتها */
+R3D.GLOW = { pc: '45,127,240', printer: '14,165,233', router: '6,182,212', laptop: '124,92,255', mail: '239,68,68', badge: '37,99,235', otp: '22,163,106', lock: '217,152,20', server: '16,185,129', toner: '219,39,119', scanner: '8,145,178', bell: '202,138,4', box: '217,119,6', fault: '220,38,38', archive: '234,150,20', cctv: '14,165,233', headset: '59,130,246', phone: '37,99,235' };
+
+/* نمط صور الفئات: «واقعي» افتراضياً، أو «مجسم لامع» كما كان قبل هذه الجولة */
+const CATSTYLE = {
+  v: 'real',
+  real: () => CATSTYLE.v !== 'gloss',
+  async load() { try { const r = await DB.get('meta', 'catstyle'); CATSTYLE.v = r && r.value === 'gloss' ? 'gloss' : 'real'; } catch (_) { CATSTYLE.v = 'real'; } },
+  async set(v) {
+    ImgLib.guard(); const val = v === 'gloss' ? 'gloss' : 'real';
+    await DB.put('meta', { key: 'catstyle', value: val }); CATSTYLE.v = val;
+    await Data.log('update', 'settings', 'catstyle', `نمط صور فئات البلاغات: ${val === 'real' ? 'واقعي' : 'مجسم لامع'}`); Bus.emit('imglib', {});
+  }
+};
+
+/* مخزن الصور يعرف «r3d:» ويعرض الصورة الحقيقية مقصوصة بلا تشويه */
+{
+  const v0 = ImgLib.valid.bind(ImgLib), l0 = ImgLib.label.bind(ImgLib), h0 = ImgLib.html.bind(ImgLib), ld0 = ImgLib.load.bind(ImgLib);
+  ImgLib.valid = (ref) => { const s = String(ref || ''); return s.startsWith('r3d:') ? R3D.names.includes(s.slice(4)) : v0(s); };
+  ImgLib.label = (ref) => { const s = String(ref || ''); return s.startsWith('r3d:') ? R3D.LABELS[s.slice(4)] || '' : l0(s); };
+  ImgLib.html = (ref, cls = '', label = '') => {
+    const s = String(ref || '');
+    if (s.startsWith('r3d:')) return R3D.get(s.slice(4), cls, label);
+    const c = ImgLib.find(s);
+    if (c && c.photo) return `<img class="iso img3d img-up img-photo ${cls}" src="${esc(c.data)}" alt="${esc(label || c.name)}" loading="lazy" draggable="false">`;
+    return h0(s, cls, label);
+  };
+  ImgLib.load = async () => { await ld0(); await CATSTYLE.load(); };
+  /* الصور المدمجة لأي منتقٍ: الواقعية أولاً. في منتقي صور الفئات بالنمط الواقعي تُخفى اللامعة التي لها نظير واقعي (لأنها تظهر بنسختها الواقعية) */
+  ImgLib.builtins = (mode = '') => {
+    const R = R3D.names.map((n) => [`r3d:${n}`, R3D.LABELS[n] || n, 3]);
+    const cat = mode === 'cat', G = Img3D.names.filter((n) => !(cat && CATSTYLE.real() && R3D.MAP[n])).map((n) => [`i3d:${n}`, Img3D.LABELS[n] || n, 0]);
+    return cat && !CATSTYLE.real() ? [...G, ...R] : [...R, ...G];
+  };
+  ImgLib.isPhoto = (ref) => { const c = ImgLib.find(ref); return !!(c && c.photo); };
+  /* صورة حقيقية لبطاقة فئة: تُصغَّر إلى 640 بكسل (WebP، وإلا JPEG) لتبقى خفيفة في المزامنة */
+  ImgLib.addPhoto = async (file) => {
+    ImgLib.guard();
+    if (!file || !/^image\/(jpeg|png|webp|gif|bmp|avif)$/.test(file.type)) throw new AppError('اختر صورة فوتوغرافية بصيغة JPG أو PNG أو WebP');
+    if (file.size > 12 * 1024 * 1024) throw new AppError(`«${file.name}» أكبر من 12 ميجابايت`);
+    const src = await fileToData(file);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new AppError(`تعذر قراءة «${file.name}»`)); i.src = src; });
+    const W = img.naturalWidth, H = img.naturalHeight;
+    if (Math.max(W, H) < 200) throw new AppError('الصورة صغيرة جداً لتملأ البطاقة: اختر صورة لا يقل عرضها عن 400 بكسل');
+    const k = Math.min(1, 640 / Math.max(W, H)), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(W * k)); cv.height = Math.max(1, Math.round(H * k));
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, cv.width, cv.height);
+    let out = cv.toDataURL('image/webp', 0.82); if (!out.startsWith('data:image/webp')) out = cv.toDataURL('image/jpeg', 0.85);
+    if (JSON.stringify(ImgLib.custom).length + out.length > 6e6) throw new AppError('مخزن الصور ممتلئ: احذف صوراً غير مستخدمة من «الإعدادات ← الصور» أولاً');
+    const rec = { id: uid('img'), name: String(file.name).replace(/\.[^.]+$/, '').slice(0, 40) || 'صورة', data: out, photo: 1, w: cv.width, h: cv.height, at: now(), by: (Auth.user || {}).id || '' };
+    await ImgLib.persist([...ImgLib.custom, rec], 'رفع صورة حقيقية إلى مخزن الصور'); return rec;
+  };
+}
+{ const n0 = Sync.notifyStores; Sync.notifyStores = function (stores) { if ((stores || []).includes('meta')) ImgLib.load(); return n0.call(this, stores); }; }
+
+/* صورة الفئة: ما رفعه المشرف أو اختاره واقعياً يبقى كما هو، والمجسمة اللامعة تظهر بنظيرها الواقعي في النمط الواقعي */
+{
+  const ref0 = CatIcon.ref;
+  const DEFR = { hardware: 'pc', printer: 'printer', network: 'router', software: 'laptop', email: 'mail', card: 'badge', path_code: 'otp', pw_reset: 'lock', backup: 'archive', ink: 'toner', scanner: 'scanner', service_request: 'bell', other: 'box' };
+  CatIcon.DEFR = DEFR;
+  CatIcon.ref = (id) => {
+    if (!CATSTYLE.real()) return ref0(id);
+    const c = Data.c.categories.get(id) || {}, img = c.image && ImgLib.valid(c.image) ? String(c.image) : '';
+    if (img.startsWith('lib:') || img.startsWith('r3d:')) return img;
+    if (img.startsWith('i3d:')) { const r = R3D.MAP[img.slice(4)]; return r ? `r3d:${r}` : img; }
+    if (DEFR[id]) return `r3d:${DEFR[id]}`;
+    const r = R3D.MAP[c.illustration]; return r ? `r3d:${r}` : ref0(id);
+  };
+  CatIcon.svg = (id, cls = '') => ImgLib.html(CatIcon.ref(id), `cat-ic ${cls}`, Data.nameOf('categories', id, ''));
+}
+{ const il1 = UI.illu; UI.illu = (n, cls = '', label = '') => { const s = String(n || ''); return s.startsWith('r3d:') ? raw(ImgLib.html(s, `dic-im ${cls}`, label)) : il1(n, cls, label); }; }
+
+/* بطاقة الفئة: إضاءة استوديو بلون صورتها، ظل أرضي، والجسم يرتفع عند المرور؛ والصورة الحقيقية تملأ البطاقة كاملة */
+const CATT = {
+  glowOf(ref) { const s = String(ref || ''); if (s.startsWith('r3d:')) return R3D.GLOW[s.slice(4)] || ''; if (s.startsWith('i3d:')) return R3D.GLOW[R3D.MAP[s.slice(4)]] || ''; return ''; },
+  sub: (c) => (((c && c.form) || {}).quickTitles || [])[0] || (QUICK_TITLES[(c || {}).id] || [])[0] || 'مشكلة أخرى',
+  clsOf: (ref) => (ImgLib.isPhoto(ref) ? 'ct84 ct84-photo' : 'ct84'),
+  styleOf: (ref) => { const g = CATT.glowOf(ref); return g ? `--g:${g}` : ''; },
+  mediaOf(ref, label = '') {
+    const c = ImgLib.find(ref);
+    if (c && c.photo) return raw(`<span class="ct84-ph"><img src="${esc(c.data)}" alt="" loading="lazy" draggable="false"></span>`);
+    return raw(`<span class="ct84-st">${ImgLib.html(ref, 'cat-ic', label)}</span>`);
+  },
+  /* صورة الفئة المختارة كما تُعرض فعلاً: اللامعة بنظيرها الواقعي في النمط الواقعي */
+  norm(ref) { const s = String(ref || ''); if (!ImgLib.valid(s)) return ''; const r = s.startsWith('i3d:') && CATSTYLE.real() ? R3D.MAP[s.slice(4)] : ''; return r ? `r3d:${r}` : s; },
+  cls: (id) => CATT.clsOf(CatIcon.ref(id)),
+  style: (id) => CATT.styleOf(CatIcon.ref(id)),
+  media: (id) => CATT.mediaOf(CatIcon.ref(id), Data.nameOf('categories', id, '')),
+  /* معاينة البطاقة كما ستظهر في «بلاغ جديد»، مع رفع صورة حقيقية */
+  pv: (ref, name, sub) => html`<div class="tile ct84-pvt ${CATT.clsOf(ref)}" style="${CATT.styleOf(ref)}" aria-hidden="true">${CATT.mediaOf(ref, name)}<b>${name}</b>${sub ? html`<small>${sub}</small>` : ''}</div>`,
+  head: (ref, name, sub = '') => html`<div class="ct84-head" data-ct84head data-name="${name}" data-sub="${sub}"><div class="ct84-pv" data-ct84pv>${CATT.pv(ref, name, sub)}</div>
+    <div class="grow"><b class="ct84-hn">${name}</b><p class="t-sub">هكذا تظهر بطاقة الفئة في «بلاغ جديد». اختر من الصور الواقعية بالأسفل، أو ارفع صورة فوتوغرافية حقيقية فتملأ البطاقة كاملة واسم الفئة فوقها.</p>
+    ${ImgLib.canManage() ? html`<label class="btn btn-soft btn-sm ct84-up">${UI.icon('upload')} رفع صورة حقيقية تملأ البطاقة<input type="file" accept="image/jpeg,image/png,image/webp" data-imgphoto hidden></label><small class="faint ct84-tip">يُفضَّل صورة واضحة لا يقل عرضها عن 600 بكسل. تُصغَّر تلقائياً وتُحفظ في مخزن الصور.</small>` : ''}</div></div>`,
+  bind(form) {
+    const hd = form.querySelector('[data-ct84head]'); if (!hd) return;
+    const pv = hd.querySelector('[data-ct84pv]'), draw = () => { const v = (form.querySelector('[data-imgpick] input:checked') || {}).value || ''; if (v) pv.innerHTML = String(CATT.pv(v, hd.dataset.name, hd.dataset.sub)); };
+    form.addEventListener('change', (e) => { if (e.target.matches('[data-imgpick] input[type="radio"]')) draw(); });
+    const up = hd.querySelector('[data-imgphoto]');
+    if (up) up.addEventListener('change', async () => {
+      const f = up.files && up.files[0]; up.value = ''; if (!f) return;
+      try {
+        const rec = await ImgLib.addPhoto(f), w = form.querySelector('[data-imgpick]');
+        if (w) { const grid = w.querySelector('[data-imggrid]'), q = w.querySelector('[data-imgq]'); if (q) q.value = ''; grid.innerHTML = String(UI.imgPickItems(w.dataset.imgpick, `lib:${rec.id}`, w.dataset.imgmode || '')); const cur = grid.querySelector('input:checked'); if (cur) cur.closest('label').scrollIntoView({ block: 'nearest' }); }
+        draw(); UI.toast('رُفعت الصورة واختيرت للفئة. اعتمدها لتظهر في البطاقة');
+      } catch (e) { UI.toast(e.message || 'تعذر رفع الصورة', 'error'); }
+    });
+  },
+  /* نمط الصور في صفحة الإعدادات */
+  styleBar: () => html`<div class="ct84-style"><div class="grow"><b>${UI.icon('sparkle')} نمط صور فئات البلاغات</b><small>الواقعي يعرض كل فئة بصورة بإضاءة استوديو. ما رفعته من صور يبقى كما هو في النمطين.</small></div>
+    <div class="seg">${[['real', 'واقعي', 'photo'], ['gloss', 'مجسم لامع', 'sparkle']].map(([k, l, ic]) => html`<label><input type="radio" name="catstyle" value="${k}"${(CATSTYLE.real() ? 'real' : 'gloss') === k ? raw(' checked') : ''}${ImgLib.canManage() ? '' : raw(' disabled')}><span>${UI.icon(ic)}${l}</span></label>`)}</div></div>`
+};
+
 /* ══════════ الجولة 83: تقارير عامة أو تفصيلية بنبذة قبل الطباعة، وعهدة الإدارات بلا المخزن إلا إن اختير، وإيقاف الوقت أثناء انتظار الموظف ══════════
    ١) مركز التقارير: الطباعة «عامة» (الملخص والفئات والتوزيعات) أو «تفصيلية» (ومعها كل سجل)، لكل الإدارات أو لإدارات تختارها،
       وكل جدول يُضاف أو يُحذف، ونبذة حية بما سيُطبع وعدد صفحاته التقريبي قبل الطباعة.
@@ -32356,6 +32773,7 @@ const DIC = {
     const tile = (ref, label) => html`<label class="dic-t" title="${label}"><input type="radio" name="dic" value="${ref}"${cur === ref ? raw(' checked') : ''}><span>${ref ? UI.illu(ref, 'dic-pv') : html`<i class="dic-def">${UI.icon('undo')}</i>`}<small>${label}</small></span></label>`;
     const libs = ImgLib.custom.map((c) => [`lib:${c.id}`, c.name]);
     return html`<div class="dic-grp"><h5>${UI.icon('box')} أجهزة</h5><div class="dic-grid">${tile('', 'الافتراضية')}${DIC.ISO.map((k) => tile(`iso:${k}`, ILLU_LABELS[k] || k))}</div></div>
+      <div class="dic-grp"><h5>${UI.icon('photo')} واقعية</h5><div class="dic-grid">${R3D.names.map((k) => tile(`r3d:${k}`, R3D.LABELS[k] || k))}</div></div>
       <div class="dic-grp"><h5>${UI.icon('sparkle')} مجسمة لامعة</h5><div class="dic-grid">${Img3D.names.map((k) => tile(`i3d:${k}`, Img3D.LABELS[k] || k))}</div></div>
       ${libs.length ? html`<div class="dic-grp"><h5>${UI.icon('palette')} صور مخزن الصور</h5><div class="dic-grid">${libs.map(([r, l]) => tile(r, l))}</div></div>` : ''}`;
   },

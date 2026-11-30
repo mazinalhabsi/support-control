@@ -8157,6 +8157,89 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .tk-al.tone-red svg{animation:tt-ring 1.8s ease-in-out infinite;transform-origin:50% 20%}
 @media (prefers-reduced-motion:reduce){.tab.tt.alarm .tt-ic svg,.tab.tt.alarm .count.on,.tk-al.tone-red svg{animation:none}}
 
+/* ══════════ الجولة 84: صور فئات واقعية، وبطاقات بإضاءة استوديو، وصورة حقيقية تملأ البطاقة ══════════ */
+/* الجسم يرتفع عن ظله الأرضي */
+.r3d .r3-obj,.r3d .r3-sh{transform-box:fill-box;transform-origin:50% 50%;transition:transform .5s var(--spring),opacity .5s var(--ease)}
+.img-photo{object-fit:cover;border-radius:22%;background:var(--surface-3)}
+
+/* شبكة البطاقات */
+.tiles.ct84-grid{grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:16px}
+.tile.ct84{--g:var(--accent);padding:10px 12px 16px;gap:4px;border-radius:22px;border-color:rgba(var(--g),.22);
+  background:radial-gradient(85% 62% at 50% 36%,rgba(var(--g),.22),rgba(var(--g),.06) 58%,transparent 78%),linear-gradient(180deg,var(--surface-solid),var(--surface-2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 12px 26px -22px rgba(var(--g),.6)}
+.tile.ct84:hover{border-color:rgba(var(--g),.62);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 28px 48px -26px rgba(var(--g),.78)}
+.tile.ct84.selected{border-color:rgb(var(--g));box-shadow:0 0 0 3px rgba(var(--g),.26),0 26px 46px -26px rgba(var(--g),.85)}
+/* المسرح: أرضية مضيئة خفيفة */
+.ct84-st{position:relative;display:grid;place-items:center;width:100%;height:128px;transform:translateZ(40px);transition:transform .45s var(--spring)}
+.ct84-st::before{content:"";position:absolute;left:10%;right:10%;bottom:10px;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--g),.38),transparent)}
+.tile.ct84 .ct84-st .iso.cat-ic{width:124px;height:124px;margin:0;transform:none;filter:drop-shadow(0 12px 12px rgba(15,23,42,.16))}
+.tile.ct84:hover .ct84-st{transform:translateZ(58px)}
+.tile.ct84:hover .ct84-st .iso.cat-ic{transform:scale(1.05)}
+.tile.ct84:hover .r3d .r3-obj{transform:translateY(-12px)}
+.tile.ct84:hover .r3d .r3-sh{transform:scale(.74);opacity:.6}
+/* صورة مرفوعة أو مجسمة لا تحمل ظلها: ظل أرضي من البطاقة */
+.ct84-st:not(:has(.r3d))::after{content:"";position:absolute;left:26%;right:26%;bottom:6px;height:12px;border-radius:50%;background:radial-gradient(closest-side,rgba(15,23,42,.28),transparent);z-index:-1}
+.tile.ct84 b{font-size:14.5px;font-weight:800;letter-spacing:-.1px}
+.tile.ct84 small{line-height:1.35}
+/* لمعة ضوء تعبر البطاقة عند المرور */
+.tile.ct84::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;background:linear-gradient(112deg,transparent 32%,rgba(255,255,255,.42) 46%,rgba(255,255,255,.08) 54%,transparent 64%) no-repeat;background-size:260% 100%;background-position:160% 0;transition:background-position .95s var(--ease)}
+.tile.ct84:hover::before{background-position:-60% 0}
+
+/* بطاقة بصورة حقيقية تملأها */
+.tile.ct84.ct84-photo{justify-content:flex-end;min-height:196px;padding:0 12px 14px;border-color:transparent;background:#0f172a;color:#fff;box-shadow:0 14px 30px -20px rgba(2,6,23,.7)}
+.ct84-ph{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:0}
+.ct84-ph img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.01);transition:transform .7s var(--ease)}
+.ct84-ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,6,23,0) 30%,rgba(2,6,23,.5) 60%,rgba(2,6,23,.9))}
+.tile.ct84-photo:hover .ct84-ph img{transform:scale(1.08)}
+.tile.ct84-photo b,.tile.ct84-photo small{position:relative;z-index:1;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.5);transform:translateZ(30px)}
+.tile.ct84-photo small{color:rgba(255,255,255,.82)}
+.tile.ct84-photo:hover{box-shadow:0 30px 50px -26px rgba(2,6,23,.85)}
+.tile.ct84-photo.selected{box-shadow:0 0 0 3px rgb(var(--accent)),0 26px 46px -26px rgba(2,6,23,.85)}
+
+/* الوضع الداكن: إضاءة أقوى حتى تبرز الأجهزة الداكنة */
+:root[data-theme="dark"] .tile.ct84:not(.ct84-photo){background:radial-gradient(85% 62% at 50% 36%,rgba(var(--g),.34),rgba(var(--g),.1) 58%,transparent 80%),linear-gradient(180deg,var(--surface-solid),var(--surface-2));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 12px 26px -20px rgba(var(--g),.55)}
+:root[data-theme="dark"] .tile.ct84 .ct84-st .iso.cat-ic{filter:drop-shadow(0 0 16px rgba(var(--g),.28)) drop-shadow(0 12px 12px rgba(0,0,0,.35))}
+:root[data-theme="dark"] .tile.ct84::before{background-image:linear-gradient(112deg,transparent 32%,rgba(255,255,255,.14) 46%,transparent 62%)}
+
+/* بطاقة الاستفسار السريع ضمن البطاقات الواقعية */
+.tile.chat-tile.ct84 b{color:rgb(var(--g))}
+
+/* الهاتف: عمودان */
+@media (max-width:560px){
+  .tiles.ct84-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ct84-st{height:104px}
+  .tile.ct84 .ct84-st .iso.cat-ic{width:100px;height:100px}
+  .tile.ct84.ct84-photo{min-height:168px}
+}
+@media (prefers-reduced-motion:reduce){.tile.ct84::before,.ct84-ph img,.r3d .r3-obj,.r3d .r3-sh,.ct84-st{transition:none!important}}
+:root[data-motion="off"] .tile.ct84::before{display:none}
+:root[data-motion="off"] .tile.ct84:hover .r3d .r3-obj,:root[data-motion="off"] .tile.ct84:hover .r3d .r3-sh,:root[data-motion="off"] .tile.ct84-photo:hover .ct84-ph img{transform:none}
+
+/* نافذة صورة الفئة: معاينة البطاقة ورفع صورة حقيقية */
+.ct84-head{display:flex;align-items:center;gap:16px;padding:12px;margin-bottom:12px;border-radius:16px;border:1px solid var(--line);background:var(--surface-2)}
+.ct84-head .grow{min-width:0}
+.ct84-head .ct84-hn{display:block;font-size:16px;margin-bottom:2px}
+.ct84-head .t-sub{margin:0 0 8px;font-size:12.5px;line-height:1.6}
+.ct84-head .ct84-up{cursor:pointer}
+.ct84-tip{display:block;margin-top:6px;font-size:11.5px}
+.ct84-pv{flex:none;width:176px}
+.ct84-pvt{pointer-events:none;height:auto!important;min-height:196px;border-color:rgba(var(--g),.3)!important}
+.ct84-pvt.ct84-photo{border-color:transparent!important}
+@media (max-width:560px){.ct84-head{flex-direction:column;align-items:stretch}.ct84-pv{width:100%;max-width:220px;margin:0 auto}}
+
+/* منتقي الصور: شارات «واقعية» و«صورة حقيقية» */
+.img-tag.real{background:rgba(16,185,129,.16);color:rgb(5,150,105)}
+.img-tag.photo{background:rgba(234,88,12,.15);color:rgb(194,65,12)}
+:root[data-theme="dark"] .img-tag.real{color:rgb(52,211,153)}
+:root[data-theme="dark"] .img-tag.photo{color:rgb(251,146,60)}
+.img-pick .img-photo,.img-lib .img-photo,.img-cats .img-photo{border-radius:14px}
+
+/* نمط صور الفئات في الإعدادات */
+.ct84-style{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 14px;margin:0 0 14px;border-radius:16px;border:1px solid rgba(var(--accent),.28);background:linear-gradient(120deg,rgba(var(--accent),.08),transparent 60%),var(--surface)}
+.ct84-style b{display:flex;align-items:center;gap:6px;font-size:14.5px}
+.ct84-style small{display:block;margin-top:2px;color:var(--ink-3);font-size:12px}
+.img-cat.has-photo .img-photo{box-shadow:0 0 0 2px rgba(234,88,12,.45)}
+
 /* ══════════ الجولة 83: طباعة التقارير بنبذة، وتفاصيل تقرير العهدة، والوقت الموقوف ══════════ */
 .rcd2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:760px){.rcd2{grid-template-columns:1fr}}
