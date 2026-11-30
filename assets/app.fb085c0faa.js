@@ -1322,6 +1322,8 @@ const Img3D = (() => {
     tower: () => { const s = mk('tw'); s.shadow(64, 117, 38); s.slab(34, 8, 60, 102, 11, 'graphite', { d: 7, gloss: 0.2 }); s.raw('<rect x="34" y="8" width="11" height="102" rx="6" fill="#1D222B" opacity=".35"/><rect x="50" y="20" width="36" height="7" rx="3.5" fill="#5A6478"/><rect x="50" y="31" width="36" height="7" rx="3.5" fill="#5A6478"/><rect x="78" y="22.5" width="5" height="2" rx="1" fill="#23B866"/>'); s.circle(68, 60, 10, 'sky', { depth: 2 }); s.raw('<path d="M68 54.5v6.5M63 57.4a6.6 6.6 0 1 0 10 0" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/><rect x="54" y="80" width="10" height="5" rx="2" fill="#A8B2C1"/><rect x="70" y="80" width="10" height="5" rx="2" fill="#A8B2C1"/>' + [92, 97, 102].map((y) => `<rect x="50" y="${y}" width="36" height="2.4" rx="1.2" fill="#2A303C"/>`).join('')); return s; },
     laptop: () => { const s = mk('lt'); s.shadow(64, 112, 54); s.slab(26, 16, 76, 58, 9, 'graphite', { d: 0, gloss: 0.15 }).screen(32, 22, 64, 46, 5, 'violet'); s.shape('M14 80 H114 L104 100 Q103 103 99 103 H29 Q25 103 24 100 Z', 'silver', { depth: 5 }); s.raw('<rect x="46" y="86" width="36" height="4" rx="2" fill="#A8B2C1"/><rect x="54" y="93" width="20" height="5" rx="2.5" fill="#C9D1DD"/>'); return s; },
     printer: () => { const s = mk('pr'); s.shadow(64, 114, 50); s.slab(34, 10, 60, 40, 4, 'white', { d: 0, gloss: 0 }); s.raw('<rect x="42" y="20" width="36" height="3" rx="1.5" fill="#B8C3D4"/><rect x="42" y="28" width="44" height="3" rx="1.5" fill="#D2DAE6"/>'); s.slab(12, 40, 104, 50, 14, 'silver', { d: 8 }); s.raw('<rect x="26" y="62" width="76" height="7" rx="3.5" fill="#2E3B58"/><circle cx="98" cy="50" r="3.2" fill="#23B866"/><circle cx="88" cy="50" r="3.2" fill="#F3B33A"/>'); s.shape('M30 70 H98 L104 104 H24 Z', 'white', { depth: 0 }); s.raw('<rect x="38" y="80" width="38" height="3" rx="1.5" fill="#C3CCDA"/><rect x="38" y="88" width="50" height="3" rx="1.5" fill="#DDE3EC"/>'); return s; },
+    /* طابعة ملوّنة: ورق ملوّن وأزرار الألوان الأربعة */
+    cprinter: () => { const s = mk('cpr'); s.shadow(64, 114, 50); s.slab(34, 10, 60, 40, 4, 'white', { d: 0, gloss: 0 }); s.raw('<rect x="42" y="17" width="13" height="13" rx="3" fill="#23B3E7"/><rect x="58" y="17" width="13" height="13" rx="3" fill="#E4499B"/><rect x="74" y="17" width="13" height="13" rx="3" fill="#F3B33A"/>'); s.slab(12, 40, 104, 50, 14, 'silver', { d: 8 }); s.raw('<rect x="22" y="62" width="60" height="7" rx="3.5" fill="#2E3B58"/>' + [['#1D222B', 76], ['#23B3E7', 86], ['#E4499B', 96], ['#F3B33A', 106]].map(([c, x]) => `<circle cx="${x}" cy="50" r="3.6" fill="${c}"/>`).join('')); s.shape('M30 70 H98 L104 104 H24 Z', 'white', { depth: 0 }); s.raw('<rect x="36" y="78" width="17" height="13" rx="2.5" fill="#23B3E7"/><rect x="56" y="78" width="17" height="13" rx="2.5" fill="#E4499B"/><rect x="76" y="78" width="17" height="13" rx="2.5" fill="#F3B33A"/><rect x="36" y="95" width="52" height="3" rx="1.5" fill="#C3CCDA"/>'); return s; },
     network: () => { const s = mk('nw'); s.shadow(64, 114, 50); s.slab(26, 34, 8, 44, 4, 'graphite', { d: 0 }).slab(94, 34, 8, 44, 4, 'graphite', { d: 0 }); s.slab(14, 70, 100, 30, 13, 'white', { d: 8 }); s.raw([34, 46, 58, 70].map((x, i) => `<circle cx="${x}" cy="85" r="3.3" fill="${i < 3 ? '#19B9A6' : '#F3B33A'}"/>`).join('')); const g = s.lin([[0, '#8AF3E3'], [1, '#19B9A6']]); s.raw(`<g fill="none" stroke="${g}" stroke-linecap="round"><path d="M42 42a31 31 0 0 1 44 0" stroke-width="7"/><path d="M50 52a19 19 0 0 1 28 0" stroke-width="7"/></g><circle cx="64" cy="60" r="5.5" fill="#19B9A6"/>`); return s; },
     software: () => { const s = mk('sw'); s.shadow(64, 114, 48); s.slab(12, 18, 92, 76, 12, 'white', { d: 7 }); s.raw(`<path d="M12 30a12 12 0 0 1 12-12h68a12 12 0 0 1 12 12v4H12z" fill="${s.lin([[0, '#9D83FF'], [1, '#6B47E8']])}"/><circle cx="24" cy="26" r="3" fill="#fff" opacity=".9"/><circle cx="34" cy="26" r="3" fill="#fff" opacity=".7"/><circle cx="44" cy="26" r="3" fill="#fff" opacity=".5"/><g fill="none" stroke="#7D5CF2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M40 52l-12 12 12 12M72 52l12 12-12 12"/></g><path d="M61 48l-10 32" stroke="#F3B33A" stroke-width="7" stroke-linecap="round"/>`); s.circle(98, 88, 16, 'orange', { depth: 4 }); s.raw('<circle cx="98" cy="88" r="6" fill="#BE490C" opacity=".55"/>'); return s; },
     email: () => { const s = mk('em'); s.shadow(64, 112, 52); s.slab(12, 32, 104, 68, 12, 'white', { d: 8 }); s.raw(`<path d="M16 38l48 34 48-34" fill="none" stroke="#C3CCDA" stroke-width="5" stroke-linejoin="round"/><path d="M16 96l36-30M112 96L76 66" stroke="#DDE3EC" stroke-width="4"/>`); s.circle(98, 32, 18, 'red', { depth: 4 }); s.raw('<text x="98" y="39.5" text-anchor="middle" font-family="Arial" font-weight="800" font-size="20" fill="#fff">@</text>'); return s; },
@@ -1365,7 +1367,7 @@ const Img3D = (() => {
     battery: () => { const s = mk('bt'); s.shadow(64, 116, 50); s.slab(12, 36, 96, 60, 12, 'graphite', { d: 7, gloss: 0.18 }); s.slab(108, 54, 10, 24, 4, 'graphite', { d: 3 }); s.raw([0, 1, 2].map((i) => `<rect x="${22 + i * 27}" y="46" width="21" height="40" rx="5" fill="${i < 2 ? '#23B866' : '#566175'}"/>`).join('')); return s; },
     box: () => { const s = mk('bx'); s.shadow(64, 116, 50); s.raw(`<path d="M64 16 L112 38 L64 60 L16 38 Z" fill="${s.lin([[0, '#F7DDB0'], [1, '#D9A55B']])}"/><path d="M16 38 L64 60 V112 L16 90 Z" fill="${s.lin([[0, '#D9A55B'], [1, '#976525']])}"/><path d="M112 38 L64 60 V112 L112 90 Z" fill="${s.lin([[0, '#C28D45'], [1, '#7C521D']])}"/><path d="M40 27 L88 49 V64 L80 60 V52 L32 30 Z" fill="#F7DDB0" opacity=".85"/>`); return s; }
   };
-  const LABELS = { computer: 'حاسب مكتبي', tower: 'صندوق حاسب', laptop: 'حاسب محمول', printer: 'طابعة', network: 'شبكة وواي فاي', software: 'برامج وأنظمة', email: 'بريد إلكتروني', card: 'بطاقة دخول', passcode: 'رمز تحقق', archive: 'أرشفة وحفظ', ink: 'أحبار', scanner: 'ماسح ضوئي', bell: 'طلب خدمة', toolbox: 'صيانة وأدوات', server: 'خوادم', database: 'قواعد بيانات', shield: 'أمن المعلومات', headset: 'دعم فني', projector: 'جهاز عرض', cctv: 'كاميرات مراقبة', phone: 'هاتف', tablet: 'جهاز لوحي', keyboard: 'لوحة مفاتيح', mouse: 'ماوس', usb: 'فلاش USB', harddisk: 'قرص تخزين', globe: 'إنترنت', gear: 'إعدادات', fingerprint: 'بصمة', ups: 'طاقة احتياطية', cable: 'كابلات', display: 'شاشة', speaker: 'صوتيات', calendar: 'مواعيد', chart: 'تقارير', folder: 'مجلدات', bug: 'أعطال برمجية', cloud: 'سحابة ونسخ', lock: 'صلاحيات', key: 'مفاتيح ورموز', ticket: 'بلاغات', cpu: 'معالجات وقطع', webcam: 'كاميرا ويب', mic: 'مايكروفون', battery: 'بطارية', box: 'أخرى' };
+  const LABELS = { computer: 'حاسب مكتبي', tower: 'صندوق حاسب', laptop: 'حاسب محمول', printer: 'طابعة', cprinter: 'طابعة ملوّنة', network: 'شبكة وواي فاي', software: 'برامج وأنظمة', email: 'بريد إلكتروني', card: 'بطاقة دخول', passcode: 'رمز تحقق', archive: 'أرشفة وحفظ', ink: 'أحبار', scanner: 'ماسح ضوئي', bell: 'طلب خدمة', toolbox: 'صيانة وأدوات', server: 'خوادم', database: 'قواعد بيانات', shield: 'أمن المعلومات', headset: 'دعم فني', projector: 'جهاز عرض', cctv: 'كاميرات مراقبة', phone: 'هاتف', tablet: 'جهاز لوحي', keyboard: 'لوحة مفاتيح', mouse: 'ماوس', usb: 'فلاش USB', harddisk: 'قرص تخزين', globe: 'إنترنت', gear: 'إعدادات', fingerprint: 'بصمة', ups: 'طاقة احتياطية', cable: 'كابلات', display: 'شاشة', speaker: 'صوتيات', calendar: 'مواعيد', chart: 'تقارير', folder: 'مجلدات', bug: 'أعطال برمجية', cloud: 'سحابة ونسخ', lock: 'صلاحيات', key: 'مفاتيح ورموز', ticket: 'بلاغات', cpu: 'معالجات وقطع', webcam: 'كاميرا ويب', mic: 'مايكروفون', battery: 'بطارية', box: 'أخرى' };
   const cache = new Map();
   /* كل نسخة بمعرّفات تدرّج خاصة بها: المعرّفات كانت ثابتة لكل أيقونة، فإن كانت أول نسخة في الصفحة داخل عنصر مخفي (قائمة الإشعارات المغلقة مثلاً)
      فقدت النسخ الظاهرة تدرّجها وظهرت باهتة مسطحة */
@@ -17036,7 +17038,7 @@ const InkReq = {
         ${ok ? html`<span class="ir-ok">${UI.icon('check')}</span>` : ''}
         <button type="button" class="icon-btn" data-ir="dup" title="نسخ هذه الطابعة">${UI.icon('copy')}</button>${n > 1 ? html`<button type="button" class="icon-btn danger" data-ir="rm" title="حذف">${UI.icon('trash')}</button>` : ''}</div>
       <div class="ir-sec ir-sbrand"><div class="ir-sl">١ · الماركة <em class="req-star" title="إلزامي">*</em></div><div class="ir-brands">${bo.brands.map((b) => html`<button type="button" class="ir-b${l.brand === b ? ' on' : ''}" data-irb="${b}" title="${b}">${Forms.optIco(f, b)}<span>${b}</span></button>`)}</div></div>
-      ${l.brand ? html`<div class="ir-sec ir-smodel"><div class="ir-sl">٢ · الموديل <em class="req-star" title="إلزامي">*</em></div><div class="ir-mrow"><select data-irm><option value="">${models.length ? 'اختر الموديل...' : 'لا توجد موديلات مسجلة'}</option>${models.map((x) => html`<option value="${x.name}"${l.model === x.name ? raw(' selected') : ''}>${x.name}${x.kind === 'color' ? ' — ملوّنة' : ''}</option>`)}<option value="__other"${l.model === '__other' || (!models.length && l.brand) ? raw(' selected') : ''}>أخرى / غير مدرج</option></select>${l.model === '__other' || (!models.length && l.brand) ? html`<input class="input ltr" data-irmo placeholder="اكتب اسم الموديل" value="${l.mOther || ''}">` : ''}</div></div>` : ''}
+      ${l.brand ? html`<div class="ir-sec ir-smodel"><div class="ir-sl">٢ · الموديل <em class="req-star" title="إلزامي">*</em></div>${PMP.ink(l, models)}</div>` : ''}
       ${l.brand && (m || l.model === '__other' || !models.length) ? html`<div class="ir-sec"><div class="ir-sl">٣ · الحبر والكمية${colors.length > 1 ? html`<button type="button" class="btn btn-soft btn-xs" data-ir="set">${UI.icon('layers')} الطقم كاملاً</button>` : ''}</div>
         ${inks.length ? html`<div class="ir-inks">${inks.map((k) => { const q = Number(l.inks[InkReq.inkKey(k)]) || 0, c = INK_COLORS_MAP[k.color] || INK_COLORS_MAP.other; return html`<div class="ir-ink${q ? ' on' : ''}" data-irk="${InkReq.inkKey(k)}"><i class="pc-dot lg" style="background:${c[1]}"></i><div class="grow"><b class="ltr">${k.code}</b><div class="t-sub">${c[0]}${k.note ? ` · ${k.note}` : ''}</div></div><div class="ir-step"><button type="button" data-ir="dec" aria-label="إنقاص">−</button><input type="number" min="0" max="99" data-irq value="${q}"><button type="button" data-ir="inc" aria-label="زيادة">+</button></div></div>`; })}</div>` : ''}
         <div class="ir-free${String(l.free || '').trim() ? ' has' : ''}"><input class="input" data-irfree placeholder="${inks.length ? 'حبر آخر غير مدرج؟ اكتب رقمه (اختياري)' : 'اكتب رقم الحبر أو لونه'}" value="${l.free || ''}"><div class="ir-step"><button type="button" data-ir="fdec">−</button><input type="number" min="1" max="99" data-irfq value="${l.freeQty || 1}"><button type="button" data-ir="finc">+</button></div></div>
@@ -32030,6 +32032,133 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 80: منتقي موديلات الطابعات المرئي ══════════
+   بدل القائمة المنسدلة الطويلة: بطاقات مجمعة — الملوّنة أولاً ثم الأبيض والأسود — لكل بطاقة صورة (مجسمة ملوّنة أو عادية، أو صورة الموديل
+   إن رفعها المشرف)، واسم الموديل بلا الماركة، وأرقام أحباره، وشارة «متعددة الوظائف» للـMFP، و«سبق أن طلبتها» لطابعات الموظف.
+   البحث برقم الموديل أو برقم الحبر المكتوب على العلبة (مثال: 402 أو 26A)، وEnter يختار أول نتيجة.
+   يعمل في طلب الأحبار وفي خانة «موديل الطابعة» في فئة الطابعات وأي قائمة موديلات طابعات. */
+const PMP = {
+  meta(name) { const r = PrintCat.findModel(name); return r ? r.m : { name, kind: '', inks: [] }; },
+  isColor: (m) => m.kind === 'color' || (m.inks || []).some((k) => ['cyan', 'magenta', 'yellow'].includes(k.color)) || /color|colour|ملون/i.test(m.name),
+  isMfp: (m) => /\bmfp\b|multifunction|\bmf\d|متعدد/i.test(m.name),
+  short(brand, name) { const b = String(brand || '').trim(); let s = String(name || '').trim(); if (b) s = s.replace(new RegExp(`^(?:${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+)+`, 'i'), ''); return s || name; },
+  /* الرقم المميز للموديل كبيراً والسلسلة صغيرة: «Color LaserJet Pro MFP» + «M283fdw» */
+  split(sh) { const ts = String(sh || '').split(/\s+/).filter(Boolean), num = ts.filter((t) => /\d/.test(t)).map((t) => t.replace(/[()]/g, '')), ser = ts.filter((t) => !/\d/.test(t)); return num.length ? { num: num.join(' ').replace(/-\s+/g, '-'), ser: ser.join(' ') } : { num: sh, ser: '' }; },
+  codes: (m) => [...new Set((m.inks || []).map((k) => String(k.code || '').trim()).filter(Boolean))],
+  img(m) { if (m.image && ImgLib.valid(m.image)) return raw(ImgLib.html(m.image, 'pmp-im', m.name)); return raw(Img3D.get(PMP.isColor(m) ? 'cprinter' : 'printer', 'pmp-im')); },
+  hist() { if (InkReq._hist === undefined && !PMP._hl) { PMP._hl = 1; InkReq.loadHist().then((h) => { InkReq._hist = h; }); } return InkReq._hist || []; },
+  card(brand, m, { on = false, hist = false } = {}) {
+    const color = PMP.isColor(m), codes = PMP.codes(m), sh = PMP.short(brand, m.name);
+    const s = normalizeAr(`${m.name} ${sh} ${codes.join(' ')} ${codes.map((c) => c.replace(/^[a-z]+\s*/i, '')).join(' ')} ${color ? 'ملونه color' : 'ابيض واسود mono'} ${PMP.isMfp(m) ? 'mfp متعدده' : ''} ${m.note || ''}`).toLowerCase();
+    return html`<button type="button" class="pmp-c${color ? ' color' : ''}${on ? ' on' : ''}${hist ? ' hist' : ''}" data-pmpv="${m.name}" data-pmps="${s}" title="${m.name}${codes.length ? ` — الحبر: ${codes.join('، ')}` : ''}">
+      <span class="pmp-ic">${PMP.img(m)}${color ? html`<i class="pmp-cmyk" aria-hidden="true"><span></span><span></span><span></span><span></span></i>` : ''}</span>
+      <span class="pmp-tx">${PMP.split(sh).ser ? html`<small class="pmp-ser" dir="ltr">${PMP.split(sh).ser}</small>` : ''}<b dir="ltr">${PMP.split(sh).num}</b>${codes.length ? html`<small class="pmp-inks" dir="ltr">${codes.slice(0, 4).map((c) => PMP.short(brand, c)).join(' · ')}${codes.length > 4 ? ' …' : ''}</small>` : html`<small class="faint">لا أحبار مسجلة</small>`}${m.note ? html`<em>${m.note}</em>` : ''}</span>
+      <span class="pmp-tags">${PMP.isMfp(m) ? html`<i class="pmp-tag">متعددة الوظائف</i>` : ''}${hist ? html`<i class="pmp-tag hist">${UI.icon('clock')} سبق أن طلبتها</i>` : ''}</span>
+    </button>`;
+  },
+  /* اللوحة: بحث، ثم الملوّنة، ثم الأبيض والأسود، ثم «موديل آخر» */
+  panel(brand, names, sel = '', { other = true, key = '' } = {}) {
+    const hist = new Set(PMP.hist().filter((h) => h.brand === brand).map((h) => h.model));
+    const ms = names.map((n) => PMP.meta(n)), cmp = (a, b) => (hist.has(b.name) - hist.has(a.name)) || PMP.short(brand, a.name).localeCompare(PMP.short(brand, b.name), 'en', { numeric: true, sensitivity: 'base' });
+    const col = ms.filter(PMP.isColor).sort(cmp), mono = ms.filter((m) => !PMP.isColor(m)).sort(cmp);
+    const grp = (list, title, cls) => (list.length ? html`<section class="pmp-g ${cls}"><h6>${cls === 'col' ? html`<i class="pmp-cmyk sm"><span></span><span></span><span></span><span></span></i>` : html`<i class="pmp-dot"></i>`}${title}<small>${fmtNum(list.length)}</small></h6><div class="pmp-grid">${list.map((m) => PMP.card(brand, m, { on: m.name === sel, hist: hist.has(m.name) }))}</div></section>` : '');
+    return html`<div class="pmp" data-pmp="${key}">
+      ${names.length > 6 ? html`<div class="pmp-s">${UI.icon('search')}<input class="input" type="search" data-pmpq placeholder="ابحث برقم الموديل أو برقم الحبر — مثال: 402 أو 26A" autocomplete="off" aria-label="ابحث عن الموديل"></div>` : ''}
+      ${grp(col, 'ملوّنة', 'col')}${grp(mono, 'أبيض وأسود', 'mono')}
+      <p class="pmp-none faint" hidden>${UI.icon('search')} لا موديل مطابق. جرّب رقم الحبر، أو اختر «موديل آخر».</p>
+      ${other ? html`<button type="button" class="pmp-other" data-pmpv="__other">${UI.icon('edit')} موديل آخر غير مدرج — أكتبه</button>` : ''}
+    </div>`;
+  },
+  chosen(brand, m, cls = '') { return html`<div class="pmp-sel ${cls}">${PMP.card(brand, m, { on: true })}<button type="button" class="btn btn-sm btn-soft" data-pmpchg>${UI.icon('swap')} تغيير الموديل</button></div>`; },
+  filter(input) {
+    const box = input.closest('.pmp'), ws = normalizeAr(input.value.trim()).toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
+    box.querySelectorAll('.pmp-c').forEach((c) => { const ok = ws.every((w) => c.dataset.pmps.includes(w)); c.hidden = !ok; if (ok) n++; });
+    box.querySelectorAll('.pmp-g').forEach((g) => { g.hidden = !g.querySelector('.pmp-c:not([hidden])'); });
+    box.querySelector('.pmp-none').hidden = n > 0 || !ws.length;
+  },
+  /* طلب الأحبار: قسم الموديل في سطر الطابعة */
+  ink(l, models) {
+    if (!models.length) return html`<div class="ir-mrow"><input class="input ltr" data-irmo placeholder="لا موديلات مسجلة لهذه الماركة — اكتب اسم الموديل" value="${l.mOther || ''}"></div>`;
+    if (l.model === '__other') return html`<div class="ir-mrow pmp-orow"><input class="input ltr" data-irmo placeholder="اكتب اسم الموديل كما هو على واجهة الطابعة" value="${l.mOther || ''}"><button type="button" class="btn btn-sm btn-ghost" data-pmpchg>${UI.icon('grid')} العودة للقائمة</button></div>`;
+    const m = l.model ? models.find((x) => x.name === l.model) : null;
+    if (m) return PMP.chosen(l.brand, m);
+    return PMP.panel(l.brand, models.map((x) => x.name), '', { key: 'ink' });
+  }
+};
+/* صورة مجسمة لطابعة ملوّنة (تميزها عن الأبيض والأسود) */
+/* (تُضاف إلى مخزن الصور المدمجة في تعريفه) */
+{
+  const lineIdx = (el) => Number(el.closest('[data-irl]').dataset.irl);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-pmpv],[data-pmpchg]'); if (!b) return;
+    const box = b.closest('[data-inklines]');
+    if (box) {
+      e.preventDefault(); e.stopPropagation();
+      const lines = InkReq.state(box), i = lineIdx(b), l = lines[i]; if (!l) return;
+      if (b.matches('[data-pmpchg]')) { l.model = ''; l.mOther = ''; l.inks = {}; InkReq.commit(box, lines, true); const q = $(`[data-irl="${i}"] [data-pmpq]`, box); if (q) q.focus(); return; }
+      const v = b.dataset.pmpv; l.model = v; l.inks = {}; l.mOther = v === '__other' ? '' : l.mOther;
+      if (v !== '__other') { const m = InkReq.model(l.brand, v); if (m && (m.inks || []).length === 1) l.inks[InkReq.inkKey(m.inks[0])] = 1; }
+      InkReq.commit(box, lines, true);
+      const nb = $(`[data-irl="${i}"]`, box); if (nb) { const t = v === '__other' ? $('[data-irmo]', nb) : $('[data-irk] [data-ir="inc"], [data-irq]', nb); if (t) t.focus({ preventScroll: true }); nb.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+      return;
+    }
+    /* خانة موديل الطابعة العادية (قائمة منسدلة محسّنة) */
+    const host = b.closest('.pmp-host'); if (!host) return;
+    e.preventDefault();
+    const sel = host.previousElementSibling && host.previousElementSibling.matches('select') ? host.previousElementSibling : null; if (!sel) return;
+    if (b.matches('[data-pmpchg]')) { host.dataset.open = '1'; PMP.drawHost(sel, host); const q = $('[data-pmpq]', host); if (q) q.focus(); return; }
+    const v = b.dataset.pmpv;
+    if (v === '__other') { if ([...sel.options].some((o) => o.value === '__other')) { sel.value = '__other'; const o = sel.parentElement.querySelector('.cf-other'); if (o) { o.hidden = false; o.focus(); } } host.dataset.open = ''; PMP.drawHost(sel, host); return; }
+    sel.value = v; host.dataset.open = ''; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    if (sel.isConnected) PMP.drawHost(sel, host);
+  }, true);
+  document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('[data-pmpq]')) PMP.filter(e.target); });
+  document.addEventListener('keydown', (e) => {
+    if (!(e.target.matches && e.target.matches('[data-pmpq]'))) return;
+    if (e.key === 'Enter') { e.preventDefault(); const c = e.target.closest('.pmp').querySelector('.pmp-c:not([hidden])'); if (c) c.click(); }
+    if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; PMP.filter(e.target); }
+  }, true);
+}
+/* تحسين أي قائمة موديلات طابعات (خانة «موديل الطابعة» في نموذج البلاغ وتعديله) */
+PMP.brandOf = (sel) => { const root = sel.closest('[data-catfields],[data-tkecf],form') || document; const b = root.querySelector('select[name="x_brand"]') || root.querySelector('input[name="x_brand"]:checked'); return b ? b.value : ''; };
+PMP.drawHost = (sel, host) => {
+  const brand = PMP.brandOf(sel), names = [...sel.options].map((o) => o.value).filter((v) => v && v !== '__other');
+  if (!brand || !names.length) { host.innerHTML = ''; sel.classList.remove('pmp-hidden'); return; }
+  sel.classList.add('pmp-hidden');
+  const cur = sel.value && sel.value !== '__other' ? sel.value : '';
+  host.innerHTML = String(cur && host.dataset.open !== '1' ? PMP.chosen(brand, PMP.meta(cur)) : PMP.panel(brand, names, cur, { other: [...sel.options].some((o) => o.value === '__other') }));
+};
+PMP.enhance = () => {
+  document.querySelectorAll('select[name="x_model"]:not([data-pmpd])').forEach((sel) => {
+    const f = sel.closest('.cf'); if (!f || !/طابع|printer/i.test((f.querySelector('label') || {}).textContent || '')) return;
+    sel.dataset.pmpd = '1';
+    const host = document.createElement('div'); host.className = 'pmp-host'; sel.after(host); PMP.drawHost(sel, host);
+  });
+};
+{ let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; PMP.enhance(); }); }).observe(document.documentElement, { childList: true, subtree: true }); }
+/* صورة اختيارية لكل موديل من إعدادات الطابعات */
+{
+  const pm0 = Pages.printerModelModal;
+  Pages.printerModelModal = (brand, m = {}) => UI.modal({
+    title: m.id ? `تعديل ${m.name}` : `موديل جديد — ${brand.name}`, icon: 'printer', size: 'md',
+    body: html`${UI.fields([{ name: 'name', label: 'اسم الموديل', required: true, dir: 'ltr', placeholder: 'LaserJet Pro M404' }], m)}
+      <div class="field mt"><label>نوع الطباعة</label><div class="seg">${Object.entries(PRINTER_KINDS).map(([k, l]) => html`<label><input type="radio" name="kind" value="${k}"${(m.kind || 'mono') === k ? raw(' checked') : ''}><span>${l}</span></label>`)}</div></div>
+      ${UI.fields([{ name: 'note', label: 'ملاحظة', placeholder: 'مثال: الطابعة المشتركة في الطابق الثاني', wide: true }], m)}
+      <details class="pmp-imgbox mt"${m.image ? raw(' open') : ''}><summary>${UI.icon('photo')} <b>صورة الموديل</b> <span class="faint small">اختيارية — تظهر للموظف عند اختيار الموديل. بدونها تظهر صورة طابعة ${'ملوّنة أو عادية'} حسب النوع</span></summary>
+        <label class="pmp-noimg"><input type="radio" name="image" value=""${m.image ? '' : raw(' checked')}><span>${UI.icon('x')} بلا صورة خاصة</span></label>${UI.imgPicker('image', m.image || '')}</details>`,
+    onMount: (form) => UI.bindImgPicker(form),
+    actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'حفظ', kind: 'primary', icon: 'check', submit: true, handler: async (form) => {
+      const v = UI.formValues(form), name = String(v.name || '').trim(); if (!name) throw new AppError('اكتب اسم الموديل');
+      const b = await DB.get('printers', brand.id), models = PrintCat.models(b).map((x) => ({ ...x, id: x.id || uid('pm') }));
+      if (models.some((x) => x.id !== m.id && x.name.toLowerCase() === name.toLowerCase())) throw new AppError('هذا الموديل موجود في الماركة');
+      const rec = { ...(models.find((x) => x.id === m.id) || { id: uid('pm'), inks: [] }), name, kind: v.kind || 'mono', note: String(v.note || '').trim(), image: ImgLib.valid(v.image) ? v.image : '' };
+      const i = models.findIndex((x) => x.id === rec.id); if (i < 0) models.push(rec); else models[i] = rec;
+      await PrintCat.save({ ...b, models }, m.id ? 'تعديل موديل طابعة' : 'إضافة موديل طابعة'); return rec;
+    } }]
+  });
+  Pages.printerModelModal0 = pm0;
+}
 
 /* ══════════ الجولة 79: الماركة والموديل إلزاميان، وتعديل البلاغ بعد إرساله ══════════
    - طلب الأحبار: لكل طابعة ماركة وموديل وحبر بكميته، والطابعة الناقصة تمنع المتابعة مع ذكر رقمها وما ينقصها.
