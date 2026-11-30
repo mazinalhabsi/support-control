@@ -1649,7 +1649,7 @@ UI.confetti = (x = innerWidth / 2, y = innerHeight / 3) => {
   if (UI.reduced()) return;
   const c = document.createElement('canvas'), dpr = window.devicePixelRatio || 1; c.className = 'fx'; c.width = innerWidth * dpr; c.height = innerHeight * dpr; document.body.appendChild(c);
   const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
-  const colors = ['#D4AE5A', '#1FB5A4', '#3B8BEB', '#E0483E', '#F4F7FB', '#7C6CF0', '#E9A23B'];
+  const colors = ['#B2E2FA', '#5CB8EC', '#E2283E', '#F4F9FC', '#7FD6F5', '#1FB5A4', '#D4AE5A'];
   const ps = Array.from({ length: 140 }, () => ({ x, y, vx: (Math.random() - 0.5) * 15, vy: -Math.random() * 13 - 4, s: 4 + Math.random() * 6, c: colors[(Math.random() * colors.length) | 0], a: Math.random() * 6.3, va: (Math.random() - 0.5) * 0.35, round: Math.random() < 0.3 }));
   const t0 = performance.now();
   const frame = (t) => {
@@ -1665,7 +1665,7 @@ UI.sound = (kind = 'notify', force = false) => {
   Snd.play(kind === 'alert' ? 'urgent' : kind);
 };
 UI.theme = {
-  apply() { const h = document.documentElement; h.dataset.theme = localStorage.getItem('sq_theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); h.dataset.accent = localStorage.getItem('sq_accent') || 'brass'; h.dataset.motion = localStorage.getItem('sq_motion') || (UI.theme.weak() ? 'off' : 'on'); h.dataset.lite = h.dataset.motion === 'off' ? '1' : ''; },
+  apply() { const h = document.documentElement; h.dataset.theme = localStorage.getItem('sq_theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); h.dataset.accent = localStorage.getItem('sq_accent') || 'ice'; h.dataset.motion = localStorage.getItem('sq_motion') || (UI.theme.weak() ? 'off' : 'on'); h.dataset.lite = h.dataset.motion === 'off' ? '1' : ''; },
   /* جهاز ضعيف (أنوية أو ذاكرة قليلة): تُخفف المؤثرات تلقائياً ما لم يختر المستخدم غير ذلك */
   weak() { try { return (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4; } catch (_) { return false; } },
   set(k, v) { localStorage.setItem(`sq_${k}`, v); this.apply(); Bus.emit('theme'); },
@@ -2949,7 +2949,7 @@ Pages.profile = async (ctx) => {
       <div class="grid g-2">
         ${UI.panel({ title: 'تخصيص المظهر', icon: 'sliders', body: html`<div class="stack" style="gap:18px">
           <div class="field"><label>المظهر</label><div class="seg">${[['dark', 'داكن', 'moon'], ['light', 'فاتح', 'sun'], ['auto', 'حسب الجهاز', 'monitor']].map(([k, l, ic]) => html`<label><input type="radio" name="theme" value="${k}"${theme === k ? raw(' checked') : ''}><span>${UI.icon(ic)}${l}</span></label>`)}</div></div>
-          <div class="field"><label>لون التمييز</label><div class="swatches">${[['brass', 'نحاسي'], ['teal', 'فيروزي'], ['sky', 'سماوي'], ['violet', 'بنفسجي'], ['red', 'قرمزي']].map(([k, l]) => html`<button class="swatch tone-${k} ${accent === k ? 'active' : ''}" data-accent="${k}" title="${l}" aria-label="${l}"></button>`)}</div></div>
+          <div class="field"><label>لون التمييز</label><div class="swatches">${[['ice', 'جليدي'], ['ruby', 'ياقوتي'], ['brass', 'نحاسي'], ['teal', 'فيروزي'], ['sky', 'سماوي'], ['violet', 'بنفسجي'], ['red', 'قرمزي']].map(([k, l]) => html`<button class="swatch tone-${k} ${accent === k ? 'active' : ''}" data-accent="${k}" title="${l}" aria-label="${l}"></button>`)}</div></div>
           <div class="field"><label>لون الصورة الرمزية</label><div class="hues">${[210, 250, 280, 330, 0, 25, 45, 150, 175, 195].map((h) => html`<button style="--h:${h}" class="${h === hue ? 'active' : ''}" data-hue="${h}" aria-label="لون ${h}"></button>`)}</div></div>
           <div class="row" style="gap:22px">${UI.field({ name: 'motion', type: 'switch', text: 'الحركات والمؤثرات' }, document.documentElement.dataset.motion !== 'off')}</div>
           ${u.photo ? html`<button class="btn btn-ghost btn-sm" data-act="nophoto" style="align-self:flex-start">${UI.icon('trash')} حذف الصورة الشخصية</button>` : ''}
@@ -5096,13 +5096,13 @@ const Sync = {
     let box = document.getElementById('srvWait'), wake = null;
     if (!box) {
       box = document.createElement('div'); box.id = 'srvWait'; box.setAttribute('dir', 'rtl'); box.setAttribute('role', 'alert');
-      box.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:560px;margin:auto;padding:16px 18px;border-radius:14px;background:#0F1F36;color:#E9EFF7;font:14px/1.8 Tahoma,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.5);border:1px solid rgba(212,174,90,.5)';
+      box.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:560px;margin:auto;padding:16px 18px;border-radius:16px;background:#0B131A;color:#EAF3F8;font:14px/1.8 Tahoma,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(190,228,250,.12);border:1px solid rgba(178,226,250,.3)';
       document.body.appendChild(box);
       box.addEventListener('click', (e) => { if (e.target.closest('[data-srv-retry]') && wake) wake(); });
     }
     for (let n = 1; ; n++) {
       const sec = Math.min(10, n + 2), why = lastErr && lastErr instanceof AppError && lastErr.status >= 500 ? String(lastErr.message || '') : '';
-      box.innerHTML = `<b>جارٍ الاتصال بخادم النظام…</b><div>الخادم لا يستجيب الآن، وستُعاد المحاولة تلقائياً خلال ${sec} ثوانٍ (محاولة ${n}). لا حاجة لتحديث الصفحة.</div>${why ? `<div style="opacity:.8;font-size:12.5px">${esc(why)}</div>` : ''}<div style="margin-top:10px"><button type="button" data-srv-retry style="padding:8px 14px;border-radius:9px;border:0;background:#D4AE5A;color:#1B1406;font-weight:700;cursor:pointer">إعادة المحاولة الآن</button></div>`;
+      box.innerHTML = `<b>جارٍ الاتصال بخادم النظام…</b><div>الخادم لا يستجيب الآن، وستُعاد المحاولة تلقائياً خلال ${sec} ثوانٍ (محاولة ${n}). لا حاجة لتحديث الصفحة.</div>${why ? `<div style="opacity:.8;font-size:12.5px">${esc(why)}</div>` : ''}<div style="margin-top:10px"><button type="button" data-srv-retry style="padding:8px 14px;border-radius:10px;border:0;background:linear-gradient(180deg,#B2E2FA,#5CB8EC);color:#03131D;font-weight:700;cursor:pointer">إعادة المحاولة الآن</button></div>`;
       await new Promise((res) => { const t = setTimeout(res, sec * 1000); wake = () => { clearTimeout(t); res(); }; });
       wake = null;
       try { const r = await this.pingOnce(); if (r && r.ok) { box.remove(); return r; } } catch (e) { lastErr = e; }

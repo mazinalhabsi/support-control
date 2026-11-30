@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="dark" data-accent="brass">
+<html lang="ar" dir="rtl" data-theme="dark" data-accent="ice">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,7 +14,7 @@
 <meta name="application-name" content="قسم تقنية المعلومات">
 <meta name="apple-mobile-web-app-title" content="قسم تقنية المعلومات">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0B1628">
+<meta name="theme-color" content="#05090D">
 <link rel="manifest" href="assets/manifest.783bcce687.webmanifest">
 <script>/* إن منع المتصفح حفظ بيانات المواقع (إعداد أو سياسة في Chrome) يرمي localStorage خطأً عند أول قراءة فيتوقف النظام على شاشة التحميل.
    هنا يُستبدل بتخزين في الذاكرة حتى يعمل النظام في كل الأحوال */
@@ -37,17 +37,17 @@ window.__sqRepair=function(){try{Object.keys(localStorage).forEach(function(k){i
 var done=function(){location.replace(location.href.split('#')[0])};try{var r=indexedDB.deleteDatabase('sqapa_it_system');r.onsuccess=r.onerror=r.onblocked=done;setTimeout(done,4000)}catch(e){done()}};
 /* مراقب الإقلاع: إن لم يكتمل التحميل خلال 30 ثانية تظهر رسالة واضحة بدل شاشة تحميل لا تنتهي */
 window.__sqWatch=setTimeout(function(){if(window.__sqBooted)return;var d=document.createElement('div');d.id='bootSlow';d.setAttribute('dir','rtl');
-d.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:560px;margin:auto;padding:16px 18px;border-radius:14px;background:#0F1F36;color:#E9EFF7;font:14px/1.8 Tahoma,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.5);border:1px solid rgba(212,174,90,.5)';
+d.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:560px;margin:auto;padding:16px 18px;border-radius:14px;background:#0B131A;color:#EAF3F8;font:14px/1.8 Tahoma,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.5);border:1px solid rgba(178,226,250,.35)';
 var ua=navigator.userAgent,m=ua.match(/Edg\/(\d+)/),ver=m?'Edge '+m[1]:(m=ua.match(/Chrome\/(\d+)/))?'Chrome '+m[1]:ua.slice(0,60),diag=ver+(location.protocol==='https:'?' · https':' · http')+(window.__sqErrs.length?' · '+window.__sqErrs.slice(0,2).join(' | '):'');
-d.innerHTML='<b>التحميل يستغرق وقتاً أطول من المعتاد</b><div>إن بقيت الشاشة هكذا: أعد المحاولة، أو اضغط «إصلاح بيانات المتصفح» (لا تُحذف بيانات النظام، فهي محفوظة على الخادم).</div><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" onclick="location.reload()" style="padding:8px 14px;border-radius:9px;border:0;background:#D4AE5A;color:#1B1406;font-weight:700;cursor:pointer">إعادة المحاولة</button><button type="button" onclick="window.__sqRepair()" style="padding:8px 14px;border-radius:9px;border:1px solid #7589A4;background:none;color:#E9EFF7;cursor:pointer">إصلاح بيانات المتصفح</button></div><div dir="ltr" style="margin-top:8px;font:12px/1.6 monospace;opacity:.75">'+diag.replace(/[<>&]/g,'')+'</div>';
+d.innerHTML='<b>التحميل يستغرق وقتاً أطول من المعتاد</b><div>إن بقيت الشاشة هكذا: أعد المحاولة، أو اضغط «إصلاح بيانات المتصفح» (لا تُحذف بيانات النظام، فهي محفوظة على الخادم).</div><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" onclick="location.reload()" style="padding:8px 14px;border-radius:9px;border:0;background:linear-gradient(180deg,#B2E2FA,#5CB8EC);color:#03131D;font-weight:700;cursor:pointer">إعادة المحاولة</button><button type="button" onclick="window.__sqRepair()" style="padding:8px 14px;border-radius:9px;border:1px solid #73899B;background:none;color:#EAF3F8;cursor:pointer">إصلاح بيانات المتصفح</button></div><div dir="ltr" style="margin-top:8px;font:12px/1.6 monospace;opacity:.75">'+diag.replace(/[<>&]/g,'')+'</div>';
 (document.body||document.documentElement).appendChild(d)},30000);
 })();</script>
-<script>(function(){var h=document.documentElement;try{var t=localStorage.getItem('sq_theme');h.dataset.theme=t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');h.dataset.accent=localStorage.getItem('sq_accent')||'brass';h.dataset.motion=localStorage.getItem('sq_motion')||'on';}catch(e){h.dataset.theme='dark';}
+<script>(function(){var h=document.documentElement;try{var t=localStorage.getItem('sq_theme');h.dataset.theme=t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');h.dataset.accent=localStorage.getItem('sq_accent')||'ice';h.dataset.motion=localStorage.getItem('sq_motion')||'on';}catch(e){h.dataset.theme='dark';}
 try{var f=localStorage.getItem('sq_favicon');if(f&&f.indexOf('data:image/png;base64,')===0){var ls=document.querySelectorAll('link[rel="icon"]');for(var i=0;i<ls.length;i++)ls[i].rel='sq-icon';var l=document.createElement('link');l.id='sqFav';l.rel='icon';l.type='image/png';l.href=f;document.head.appendChild(l);}}catch(e){}})();</script>
 <script>window.__ASSETS={logo:document.getElementById('sqLogo').href,idbMemory:'assets/idb-memory.930512d41a.js',pdfjs:'assets/pdf.min.978fd1b2d1.js',pdfWorker:'assets/pdf.worker.min.38cde53119.js'};</script>
 <link rel="preload" href="assets/fonts/f.6010e7fd0d.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/f.04c730b429.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.91128e965a.css">
+<link rel="stylesheet" href="assets/app.1a77ba0faf.css">
 </head>
 <body>
 <div id="boot" class="boot" role="status" aria-label="جارٍ التحميل"><img id="bootLogo" alt=""><div class="boot-bar"></div></div>
@@ -58,6 +58,6 @@ try{var f=localStorage.getItem('sq_favicon');if(f&&f.indexOf('data:image/png;bas
 <script type="application/octet-stream" data-form data-name="طلب خدمة الشبكة (الشرطة - الاكاديمية)" data-size="303894" data-src="assets/forms/form-1.aea4dbd8e2.pdf"></script>
 <script type="application/octet-stream" data-form data-name="استمارة المجلد المشترك" data-size="982367" data-src="assets/forms/form-2.72f749edea.pdf"></script>
 <script type="application/octet-stream" data-form data-name="استمارة بطاقة الدخول والخروج" data-size="686707" data-src="assets/forms/form-3.a7066773cb.pdf"></script>
-<script src="assets/app.674ac57fe2.js"></script>
+<script src="assets/app.f4f2a01caa.js"></script>
 </body>
 </html>
