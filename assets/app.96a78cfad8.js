@@ -2462,6 +2462,7 @@ const EVENT_VIEW = {
   rating: (e) => ['star', 'brass', html`<b>${Data.userName(e.userId)}</b> قيّم الخدمة ${UI.stars(e.stars)}${(e.tags || []).length ? html`<span class="rt-evtags">${e.tags.map((g) => html`<i>${g}</i>`)}</span>` : ''}`],
   attachment: (e) => ['clip', 'sky', html`<b>${Data.userName(e.userId)}</b> أضاف مرفقات`],
   takeover: (e) => ['swap', 'amber', html`<b>${Data.userName(e.to)}</b> استكمل البلاغ بدلاً من <b>${Data.userName(e.from)}</b>`],
+  edit: (e) => ['edit', 'sky', html`<b>${Data.userName(e.userId)}</b> عدّل البلاغ${(e.changes || []).length ? html`: <span class="tk-evch">${e.changes.map((x) => html`<i>${x}</i>`)}</span>` : ''}`],
   handover: (e) => ['clipboard', 'violet', html`<b>${Data.userName(e.userId)}</b> ${e.text ? 'كتب ملاحظة تسليم' : 'أزال ملاحظة التسليم'}${e.release ? html` ${UI.chip('violet', 'أتاح البلاغ للاستكمال', 'swap')}` : ''}`]
 };
 /* سبب تعليق البلاغ: من صفحته ومن لوحة البلاغات */
@@ -2494,6 +2495,7 @@ Pages.ticket = async (ctx) => {
     if (can && t.status === 'resolved') acts.push(html`<button class="btn" data-act="close">${UI.icon('lock')} إغلاق</button>`);
     if (staff && ['closed', 'cancelled'].includes(t.status)) acts.push(html`<button class="btn btn-ghost" data-act="reopen">${UI.icon('undo')} إعادة فتح</button>`);
     if ((mine && ['new', 'assigned'].includes(t.status)) || (mgr && OPEN.includes(t.status))) acts.push(html`<button class="btn btn-ghost" data-act="cancel">${UI.icon('x')} إلغاء</button>`);
+    if (TKE.can(t)) acts.push(html`<button class="btn btn-ghost" data-tkedit="${t.id}" title="تعديل تفاصيل البلاغ">${UI.icon('edit')} تعديل البلاغ</button>`);
     acts.push(html`<button class="icon-btn" data-act="print" title="طباعة" aria-label="طباعة">${UI.icon('print')}</button>`);
     const gallery = atts.map((a) => { let thumb = UI.icon('file'); if (a.blob && String(a.type).startsWith('image/')) { a._url = URL.createObjectURL(a.blob); urls.push(a._url); thumb = html`<img src="${a._url}" alt="">`; } return html`<div class="file" data-att="${a.id}" title="${a.name}"><div class="thumb">${thumb}</div><div class="fname">${a.name}</div></div>`; });
     const tl = events.filter((e) => (staff || !e.internal) && (staff || !e.removed)).map((e) => { if (e.removed) return html`<div class="tl tl-removed"><span class="tl-icon tone-slate">${UI.icon('trash')}</span><div class="tl-head faint">${e.removedBy && e.removedBy !== e.userId ? `حذف ${Data.userName(e.removedBy)} رداً كتبه ${Data.userName(e.userId)}` : `حذف ${Data.userName(e.userId)} رداً`}<span class="tl-time" title="${fmtDateTime(e.removedAt || e.at)}">${timeAgo(e.removedAt || e.at)}</span></div></div>`; const [ic, tone, headline] = (EVENT_VIEW[e.type] || EVENT_VIEW.comment)(e), hot = noteEv && e === noteEv, ed = TKR.can(e); return html`<div class="tl${hot ? ` tl-note tone-${nk === 'staff' ? 'amber' : 'teal'}` : ''}"${hot ? raw(' id="tlNote"') : ''} data-evid="${e.id}"><span class="tl-icon tone-${tone}">${UI.icon(ic)}</span><div style="min-width:0"><div class="tl-head">${headline}${hot ? html` <span class="tl-flag">${nFresh ? 'جديدة' : 'بانتظار الرد'}</span>` : ''}${e.editedAt ? html` <span class="tl-edited" title="عدّله ${Data.userName(e.editedBy || e.userId)} — ${fmtDateTime(e.editedAt)}">${UI.icon('edit')} معدّل</span>` : ''}<span class="tl-time" title="${fmtDateTime(e.at)}">${timeAgo(e.at)}</span>${ed ? html`<span class="tl-evacts"><button type="button" class="icon-btn" data-evedit="${e.id}" title="تعديل الرد" aria-label="تعديل الرد">${UI.icon('edit')}</button><button type="button" class="icon-btn danger" data-evdel="${e.id}" title="حذف الرد" aria-label="حذف الرد">${UI.icon('trash')}</button></span>` : ''}</div>${e.text ? html`<div class="bubble ${e.type === 'handover' ? 'ho' : e.internal ? 'internal' : e.userId === me.id ? 'mine' : ''}">${e.text}</div>` : ''}</div></div>`; });
@@ -17012,7 +17014,7 @@ const InkReq = {
   blank: () => ({ brand: '', model: '', mOther: '', inks: {}, free: '', freeQty: 1, where: '' }),
   parse(s) { try { const a = JSON.parse(s); return Array.isArray(a) ? a : []; } catch (_) { return []; } },
   inkKey: (k) => `${k.code}|${k.color || ''}`,
-  modelName: (l) => (l.model === '__other' ? l.mOther : l.model) || '',
+  modelName: (l) => String((l.model === '__other' || (!l.model && l.mOther) ? l.mOther : l.model) || '').trim(),
   /* أحبار السطر المختارة بكمياتها */
   picked(l) {
     const m = l.model && l.model !== '__other' ? InkReq.model(l.brand, l.model) : null, out = [];
@@ -17033,8 +17035,8 @@ const InkReq = {
       <div class="ir-lh"><span class="ir-n">${i + 1}</span><div class="grow"><b>الطابعة ${i + 1}</b><div class="t-sub">${l.brand ? html`<bdi dir="ltr">${[l.brand, InkReq.modelName(l)].filter(Boolean).join(' ')}</bdi>` : 'اختر الماركة'}${tot ? ` · ${fmtNum(tot)} عبوة` : ''}</div></div>
         ${ok ? html`<span class="ir-ok">${UI.icon('check')}</span>` : ''}
         <button type="button" class="icon-btn" data-ir="dup" title="نسخ هذه الطابعة">${UI.icon('copy')}</button>${n > 1 ? html`<button type="button" class="icon-btn danger" data-ir="rm" title="حذف">${UI.icon('trash')}</button>` : ''}</div>
-      <div class="ir-sec"><div class="ir-sl">١ · الماركة</div><div class="ir-brands">${bo.brands.map((b) => html`<button type="button" class="ir-b${l.brand === b ? ' on' : ''}" data-irb="${b}" title="${b}">${Forms.optIco(f, b)}<span>${b}</span></button>`)}</div></div>
-      ${l.brand ? html`<div class="ir-sec"><div class="ir-sl">٢ · الموديل</div><div class="ir-mrow"><select data-irm><option value="">${models.length ? 'اختر الموديل...' : 'لا توجد موديلات مسجلة'}</option>${models.map((x) => html`<option value="${x.name}"${l.model === x.name ? raw(' selected') : ''}>${x.name}${x.kind === 'color' ? ' — ملوّنة' : ''}</option>`)}<option value="__other"${l.model === '__other' || (!models.length && l.brand) ? raw(' selected') : ''}>أخرى / غير مدرج</option></select>${l.model === '__other' || (!models.length && l.brand) ? html`<input class="input ltr" data-irmo placeholder="اكتب اسم الموديل" value="${l.mOther || ''}">` : ''}</div></div>` : ''}
+      <div class="ir-sec ir-sbrand"><div class="ir-sl">١ · الماركة <em class="req-star" title="إلزامي">*</em></div><div class="ir-brands">${bo.brands.map((b) => html`<button type="button" class="ir-b${l.brand === b ? ' on' : ''}" data-irb="${b}" title="${b}">${Forms.optIco(f, b)}<span>${b}</span></button>`)}</div></div>
+      ${l.brand ? html`<div class="ir-sec ir-smodel"><div class="ir-sl">٢ · الموديل <em class="req-star" title="إلزامي">*</em></div><div class="ir-mrow"><select data-irm><option value="">${models.length ? 'اختر الموديل...' : 'لا توجد موديلات مسجلة'}</option>${models.map((x) => html`<option value="${x.name}"${l.model === x.name ? raw(' selected') : ''}>${x.name}${x.kind === 'color' ? ' — ملوّنة' : ''}</option>`)}<option value="__other"${l.model === '__other' || (!models.length && l.brand) ? raw(' selected') : ''}>أخرى / غير مدرج</option></select>${l.model === '__other' || (!models.length && l.brand) ? html`<input class="input ltr" data-irmo placeholder="اكتب اسم الموديل" value="${l.mOther || ''}">` : ''}</div></div>` : ''}
       ${l.brand && (m || l.model === '__other' || !models.length) ? html`<div class="ir-sec"><div class="ir-sl">٣ · الحبر والكمية${colors.length > 1 ? html`<button type="button" class="btn btn-soft btn-xs" data-ir="set">${UI.icon('layers')} الطقم كاملاً</button>` : ''}</div>
         ${inks.length ? html`<div class="ir-inks">${inks.map((k) => { const q = Number(l.inks[InkReq.inkKey(k)]) || 0, c = INK_COLORS_MAP[k.color] || INK_COLORS_MAP.other; return html`<div class="ir-ink${q ? ' on' : ''}" data-irk="${InkReq.inkKey(k)}"><i class="pc-dot lg" style="background:${c[1]}"></i><div class="grow"><b class="ltr">${k.code}</b><div class="t-sub">${c[0]}${k.note ? ` · ${k.note}` : ''}</div></div><div class="ir-step"><button type="button" data-ir="dec" aria-label="إنقاص">−</button><input type="number" min="0" max="99" data-irq value="${q}"><button type="button" data-ir="inc" aria-label="زيادة">+</button></div></div>`; })}</div>` : ''}
         <div class="ir-free${String(l.free || '').trim() ? ' has' : ''}"><input class="input" data-irfree placeholder="${inks.length ? 'حبر آخر غير مدرج؟ اكتب رقمه (اختياري)' : 'اكتب رقم الحبر أو لونه'}" value="${l.free || ''}"><div class="ir-step"><button type="button" data-ir="fdec">−</button><input type="number" min="1" max="99" data-irfq value="${l.freeQty || 1}"><button type="button" data-ir="finc">+</button></div></div>
@@ -17164,13 +17166,11 @@ const InkReq = {
   /* السطر الناقص يمنع الانتقال للمراجعة مع تمييزه */
   document.addEventListener('click', (e) => {
     const btn = e.target.closest && e.target.closest('[data-act="review"]'); if (!btn) return;
-    const box = document.querySelector('[data-inklines]'); if (!box) return;
-    const lines = InkReq.state(box), bad = lines.map((l, i) => (l.brand && !InkReq.done(l) ? i : -1)).filter((i) => i >= 0);
-    if (!bad.length || !lines.some(InkReq.done)) return;
-    e.stopPropagation(); e.preventDefault();
-    bad.forEach((i) => { const lb = $(`[data-irl="${i}"]`, box); if (lb) lb.classList.add('miss'); });
-    const first = $(`[data-irl="${bad[0]}"]`, box); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    UI.toast(`أكمل الطابعة ${bad.map((i) => fmtNum(i + 1)).join('، ')}: اختر الموديل والحبر وكميته، أو احذفها`, 'warn', 6000);
+    const box = document.querySelector('[data-inklines]'); if (!box || btn.closest('dialog')) return;
+    const bad = InkReq.problems(InkReq.state(box)); if (!bad.length) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    InkReq.markBad(box, bad);
+    UI.toast(InkReq.badText(bad, InkReq.state(box).length), 'warn', 7000);
   }, true);
   /* طابعات الموظف السابقة تُحمَّل عند فتح فئة الأحبار */
   new MutationObserver(() => {
@@ -32030,6 +32030,127 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 79: الماركة والموديل إلزاميان، وتعديل البلاغ بعد إرساله ══════════
+   - طلب الأحبار: لكل طابعة ماركة وموديل وحبر بكميته، والطابعة الناقصة تمنع المتابعة مع ذكر رقمها وما ينقصها.
+     الماركة بلا موديلات مسجلة يُكتب موديلها يدوياً ويُحسب.
+   - فئة الطابعات: الماركة والموديل إلزاميان دائماً.
+   - «تعديل البلاغ»: لمقدمه ما دام مفتوحاً، وللفني المستلم ومسؤول البلاغات. يعدّل العنوان والوصف وخانات الفئة (ومنها الأحبار)
+     واسم الجهاز والتواصل، وللفني تغيير الفئة. يُسجَّل في سجل البلاغ ما تغيّر، ويُبلَّغ الطرف الآخر. */
+Object.assign(InkReq, {
+  problems(lines) {
+    const out = [];
+    lines.forEach((l, i) => {
+      if (!l.brand) out.push([i, 'brand', 'اختر الماركة']);
+      else if (!InkReq.modelName(l)) out.push([i, 'model', 'اختر الموديل']);
+      else if (!InkReq.picked(l).length) out.push([i, 'ink', 'اختر الحبر وكميته']);
+    });
+    return out;
+  },
+  badText: (bad, n = 1) => (bad.length === 1 ? `الطابعة ${fmtNum(bad[0][0] + 1)}: ${bad[0][2]}` : `أكمل الطابعات: ${bad.map(([i, , m]) => `${fmtNum(i + 1)} (${m})`).join('، ')}`) + (n > 1 ? ' — أو احذف الطابعة الزائدة.' : '.'),
+  markBad(box, bad) {
+    $$('[data-irl]', box).forEach((lb) => { lb.classList.remove('miss', 'miss-brand', 'miss-model', 'miss-ink'); const m = $('.ir-err', lb); if (m) m.remove(); });
+    bad.forEach(([i, k, msg]) => { const lb = $(`[data-irl="${i}"]`, box); if (!lb) return; lb.classList.add('miss', `miss-${k}`); const h = $('.ir-lh', lb); if (h) h.insertAdjacentHTML('afterend', String(html`<div class="ir-err" role="alert">${UI.icon('alert')} ${msg}</div>`)); });
+    const first = $(`[data-irl="${bad[0][0]}"]`, box); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+});
+/* فئة الطابعات: الماركة والموديل إلزاميان */
+{
+  const d0 = Forms.def;
+  Forms.def = (catId) => { const defs = d0(catId); return catId === 'printer' ? defs.map((f) => (['brand', 'model'].includes(f.k) ? { ...f, req: 1 } : f)) : defs; };
+}
+const TKE = {
+  can(t) {
+    const me = Auth.user; if (!t || !me) return false;
+    if (Auth.can('tickets.manage')) return t.status !== 'cancelled';
+    if (!OPEN.includes(t.status)) return false;
+    if (t.requesterId === me.id) return true;
+    return Auth.can('tickets.work') && (!t.assigneeId || t.assigneeId === me.id);
+  },
+  /* قيم الخانات من البلاغ المحفوظ (الجداول صفوفها، والتواريخ بصيغة الإدخال، والأحبار أسطرها) */
+  values(t, catId = t.categoryId) {
+    const e = t.extra || {}, v = {}, defs = Forms.def(catId);
+    (e.fields || []).forEach((f) => { if (f.key) v[f.key] = Array.isArray(f.rows) ? f.rows : f.value; });
+    defs.forEach((d) => { if (d.t === 'date' && /^\d{2}\/\d{2}\/\d{4}$/.test(String(v[d.k] || ''))) v[d.k] = String(v[d.k]).split('/').reverse().join('-'); });
+    const ik = defs.find((d) => d.t === 'inklines'); if (ik && Array.isArray(e.inkLines) && e.inkLines.length) v[ik.k] = JSON.stringify(e.inkLines);
+    return v;
+  },
+  text: (f) => (Array.isArray(f.rows) ? JSON.stringify(f.rows) : String(f.value == null ? '' : f.value)),
+  async modal(id) {
+    const t0 = await DB.get('tickets', id); if (!t0) return null;
+    if (!TKE.can(t0)) { UI.toast('لم يعد تعديل هذا البلاغ متاحاً', 'warn'); return null; }
+    const staff = Auth.can('tickets.work'), mine = t0.requesterId === Auth.user.id;
+    const cats = Data.list('categories').filter((c) => !c.hidden || c.id === t0.categoryId);
+    let cat = t0.categoryId;
+    const dev = (c) => Forms.baseShow(c).includes('deviceName');
+    return UI.modal({
+      title: `تعديل البلاغ ${t0.number || ''}`, icon: 'edit', size: 'lg',
+      body: html`<div class="tke">
+        ${staff && !mine ? html`<div class="field"><label>الفئة</label><select class="input" name="tkcat">${cats.map((c) => html`<option value="${c.id}"${c.id === cat ? raw(' selected') : ''}>${c.name}</option>`)}</select><small class="hint">تغيير الفئة يعرض خاناتها، وما تشابه اسمه يبقى كما هو.</small></div>` : ''}
+        <div class="field"><label data-tketl>${Forms.titleLabel(cat)} <em class="req-star">*</em></label><input class="input" name="tktitle" value="${t0.title || ''}" maxlength="160" autocomplete="off"></div>
+        <div class="tke-cf" data-tkecf>${Forms.render(cat, TKE.values(t0))}</div>
+        <div class="field" data-tkedev${dev(cat) ? '' : raw(' hidden')}><label>اسم الجهاز على الشبكة</label><input class="input ltr" name="tkdev" value="${t0.deviceName || ''}" autocomplete="off"></div>
+        <div class="field"><label>وصف المشكلة</label><textarea class="input" name="tkdesc" rows="4">${t0.description || ''}</textarea></div>
+        <div class="field"><label>رقم التواصل</label><input class="input ltr" name="tkcontact" value="${t0.contact || ''}" autocomplete="off"></div>
+        <p class="hint">${UI.icon('info')} يُسجَّل ما تغيّر في سجل البلاغ${mine ? (t0.assigneeId ? '، ويصل إشعار إلى الفني المستلم' : '') : '، ويصل إشعار إلى مقدم البلاغ'}.</p></div>`,
+      onMount: (form) => {
+        const cf = $('[data-tkecf]', form);
+        cf.addEventListener('change', (e) => {
+          if (e.target.closest('[data-inklines],[data-cftable]')) return;
+          const key = String((e.target || {}).name || '').slice(2), defs = Forms.def(cat);
+          if (defs.some((f) => f.dep === key || (f.showIf && Object.keys(f.showIf).includes(key)))) cf.innerHTML = String(Forms.render(cat, Forms.values(cf)));
+        });
+        const cs = form.querySelector('[name="tkcat"]');
+        if (cs) cs.addEventListener('change', () => { const keep = Forms.values(cf); cat = cs.value; cf.innerHTML = String(Forms.render(cat, keep)); $('[data-tketl]', form).innerHTML = String(html`${Forms.titleLabel(cat)} <em class="req-star">*</em>`); $('[data-tkedev]', form).hidden = !dev(cat); UI.hydrate(cf); });
+      },
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'حفظ التعديل', kind: 'primary', icon: 'check', submit: true, handler: async (form) => {
+        const cf = $('[data-tkecf]', form), v = Forms.values(cf), title = String(form.querySelector('[name="tktitle"]').value || '').trim();
+        if (title.length < 3) throw new AppError('اكتب عنواناً واضحاً (3 أحرف على الأقل)');
+        const ib = $('[data-inklines]', cf);
+        if (ib) { const bad = InkReq.problems(InkReq.state(ib)); if (bad.length) { InkReq.markBad(ib, bad); throw new AppError(InkReq.badText(bad, InkReq.state(ib).length)); } }
+        const miss = Forms.missing(cat, v); if (miss.length) throw new AppError(`أكمل: ${miss.join('، ')}`);
+        if (cat === PWR.ID) { const tb = $('[data-cftable="people"]', cf), c = PWR.cols(Forms.def(cat).find((f) => f.k === 'people')); if (tb && c.ni >= 0 && c.mi >= 0 && [...tb.querySelectorAll('tbody tr')].some((tr) => { const x = [...tr.querySelectorAll('[data-cfcell]')], n = String((x[c.ni] || {}).value || '').trim(), m = String((x[c.mi] || {}).value || '').trim(); return (n || m) && !(n && m); })) throw new AppError('اكتب الاسم والرقم العسكري لكل شخص'); }
+        const r = await TKE.save(id, { categoryId: cat, title, description: String(form.querySelector('[name="tkdesc"]').value || '').trim(), deviceName: dev(cat) ? String(form.querySelector('[name="tkdev"]').value || '').trim() : t0.deviceName || '', contact: String(form.querySelector('[name="tkcontact"]').value || '').trim(), extra: Forms.extra(cat, v) || {} });
+        UI.toast(r.length ? `حُفظ التعديل: ${r.join('، ')}` : 'لم يتغير شيء', r.length ? 'ok' : 'info');
+        return true;
+      } }]
+    });
+  },
+  /* الحفظ: ما تغيّر فقط، مع نسخة مما كان قبله في الحدث */
+  async save(id, p) {
+    let changes = [], who = [];
+    await DB.run(['tickets', 'ticketEvents'], async (T) => {
+      const t = await T.get('tickets', id); if (!t) throw new AppError('البلاغ غير موجود');
+      if (!TKE.can(t)) throw new AppError('لم يعد تعديل هذا البلاغ متاحاً');
+      const prev = { categoryId: t.categoryId, title: t.title, description: t.description || '', deviceName: t.deviceName || '', contact: t.contact || '', fields: (t.extra || {}).fields || [], inkLines: (t.extra || {}).inkLines || null };
+      const ch = [];
+      if (p.categoryId !== t.categoryId) ch.push('الفئة');
+      if (p.title !== t.title) ch.push('العنوان');
+      if (p.description !== (t.description || '')) ch.push('الوصف');
+      if (p.deviceName !== (t.deviceName || '')) ch.push('اسم الجهاز');
+      if (p.contact !== (t.contact || '')) ch.push('رقم التواصل');
+      const oldF = new Map(((t.extra || {}).fields || []).filter((f) => !/^ink\d+$/.test(f.key)).map((f) => [f.key, f])), newF = new Map((p.extra.fields || []).filter((f) => !/^ink\d+$/.test(f.key)).map((f) => [f.key, f]));
+      new Set([...oldF.keys(), ...newF.keys()]).forEach((k) => { const a = oldF.get(k), b = newF.get(k); if (!a || !b || TKE.text(a) !== TKE.text(b)) ch.push((b || a).label); });
+      if (JSON.stringify((t.extra || {}).inkLines || []) !== JSON.stringify(p.extra.inkLines || [])) ch.push('الأحبار المطلوبة');
+      changes = [...new Set(ch)];
+      if (!changes.length) return;
+      const keep = { ...(t.extra || {}) }; delete keep.fields; delete keep.inkLines;
+      Object.assign(t, { categoryId: p.categoryId, title: p.title, description: p.description, deviceName: p.deviceName, contact: p.contact, extra: { ...keep, ...p.extra }, editedAt: now(), editedBy: Auth.user.id });
+      if (prev.categoryId !== p.categoryId) { delete t.extra.persons; delete t.extra.codes; }
+      await T.put('tickets', Data.tickets.finalize(t));
+      await T.put('ticketEvents', { id: uid('ev'), ticketId: id, at: now(), userId: Auth.user.id, type: 'edit', text: '', changes, prev });
+      who = (Auth.user.id === t.requesterId ? [t.assigneeId] : [t.requesterId, t.assigneeId]).filter((x) => x && x !== Auth.user.id);
+      TKE._t = t;
+    });
+    if (changes.length) {
+      const t = TKE._t;
+      if (who.length) await Data.notify(who, { title: `${t.number}: عُدّل البلاغ`, body: `${Data.userName(Auth.user.id)} عدّل: ${changes.join('، ')}`, link: `/tickets/${id}`, kind: 'ticket' });
+      Bus.emit('tickets', { id });
+    }
+    return changes;
+  }
+};
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-tkedit]'); if (!b) return; e.preventDefault(); TKE.modal(b.dataset.tkedit).catch(UI.error); });
 
 /* ══════════ الجولة 78: فئة «إعادة تعيين كلمة المرور» ══════════
    - فئة بلاغ مخصصة: الحساب المطلوب (شبكة الشرطة، شبكة الأكاديمية، نظام البلاغات، الإيميل) بأيقونات مجسمة واختيار أكثر من حساب،

@@ -8157,6 +8157,20 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .tk-al.tone-red svg{animation:tt-ring 1.8s ease-in-out infinite;transform-origin:50% 20%}
 @media (prefers-reduced-motion:reduce){.tab.tt.alarm .tt-ic svg,.tab.tt.alarm .count.on,.tk-al.tone-red svg{animation:none}}
 
+/* ══════════ الجولة 79: الماركة والموديل إلزاميان، وتعديل البلاغ ══════════ */
+.ir-sl .req-star{color:#e5484d;font-style:normal;margin-inline-start:2px}
+.ir-err{display:flex;align-items:center;gap:6px;margin:8px 0 0;padding:8px 12px;border-radius:10px;background:rgba(229,72,77,.1);border:1px solid rgba(229,72,77,.35);color:#b42318;font-weight:700;font-size:13px}
+[data-theme=dark] .ir-err{color:#ff9b9b}
+.ir-err .ic{width:16px;height:16px;flex:none}
+.ir-line.miss{border-color:rgba(229,72,77,.6)!important;box-shadow:0 0 0 4px rgba(229,72,77,.1)}
+.ir-line.miss-brand .ir-brands{outline:2px dashed rgba(229,72,77,.7);outline-offset:4px;border-radius:12px}
+.ir-line.miss-model .ir-mrow select,.ir-line.miss-model .ir-mrow input{border-color:#e5484d;box-shadow:0 0 0 3px rgba(229,72,77,.15)}
+.ir-line.miss-ink .ir-inks{outline:2px dashed rgba(229,72,77,.7);outline-offset:4px;border-radius:12px}
+.tk-evch{display:inline-flex;flex-wrap:wrap;gap:4px;vertical-align:middle}
+.tk-evch i{font-style:normal;font-size:12px;padding:1px 8px;border-radius:999px;background:rgba(var(--accent),.12);border:1px solid rgba(var(--accent),.28)}
+.tke{display:grid;gap:2px}
+.tke .tke-cf{margin:4px 0 6px}
+
 /* ══════════ الجولة 78: فئة إعادة تعيين كلمة المرور ══════════ */
 .tk-ochips{display:inline-flex;flex-wrap:wrap;gap:6px}
 .tk-ochip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 6px;border-radius:999px;background:rgba(var(--accent),.1);border:1px solid rgba(var(--accent),.28);font-weight:600;font-size:13px}
