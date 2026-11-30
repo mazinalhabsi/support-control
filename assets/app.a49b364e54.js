@@ -11797,7 +11797,7 @@ const eformOn = (catId) => !!(eformOf(catId) || {}).on;
 const docLocked = (catId) => !!(eformOf(catId) || {}).noDownload;
 /* أعمدة حقل الجدول: عمود في كل سطر، والخيارات بعد علامة = مفصولة بـ / */
 const tableCols = (f) => ((f.o && f.o.length ? f.o : ['الرقم العسكري', 'الرتبة', 'الاسم'])).map((line) => { const [l, ch] = String(line).split('='); return { l: l.trim(), o: ch ? ch.split('/').map((x) => x.trim()).filter(Boolean) : /الرتبة/.test(l) ? Data.list('ranks').map((r) => r.name) : null }; });
-const tableRowHTML = (f, cols, r = []) => `<tr>${cols.map((c, i) => `<td>${c.o ? `<select data-cfcell aria-label="${esc(c.l)}"><option value=""></option>${c.o.map((o) => `<option${r[i] === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input data-cfcell aria-label="${esc(c.l)}" value="${esc(r[i] || '')}"${/الرقم|الهاتف/.test(c.l) ? ' dir="ltr"' : ''}>`}</td>`).join('')}<td><button type="button" class="icon-btn" data-cftdel title="حذف الصف">${UI.icon('trash')}</button></td></tr>`;
+const tableRowHTML = (f, cols, r = []) => `<tr>${cols.map((c, i) => `<td>${c.o ? `<select data-cfcell aria-label="${esc(c.l)}"><option value=""></option>${c.o.map((o) => `<option${r[i] === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input data-cfcell autocomplete="off" aria-label="${esc(c.l)}" value="${esc(r[i] || '')}"${/الرقم|الهاتف/.test(c.l) ? ' dir="ltr"' : ''}>`}</td>`).join('')}<td><button type="button" class="icon-btn" data-cftdel title="حذف الصف">${UI.icon('trash')}</button></td></tr>`;
 Forms.tableHTML = (f, val) => { const cols = tableCols(f), rows = Array.isArray(val) && val.length ? val : [[]]; return raw(`<div class="cf-table" data-cftable="${esc(f.k)}"><div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c.l)}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r) => tableRowHTML(f, cols, r)).join('')}</tbody></table></div><button type="button" class="btn btn-soft btn-sm" data-cftadd>${UI.icon('plus')} إضافة صف</button></div>`); };
 document.addEventListener('click', (e) => {
   const add = e.target.closest('[data-cftadd]');
@@ -15673,11 +15673,13 @@ const VL = {
     const p = L.page, { W, H } = VL.dims(p), F = VL.fields(d), f = p.font || {};
     const frame = p.frame && p.frame.style && p.frame.style !== 'none' ? `<div class="vl-frame vl-fr-${p.frame.style}" style="--fc:${p.frame.color || '#000'};--fw:${p.frame.w || 0.6}mm;border-radius:${p.frame.radius || 0}mm"></div>` : '';
     const wm = p.wm && (p.wm.text || p.wm.img) ? `<div class="vl-wm" style="opacity:${(Number(p.wm.opacity) || 7) / 100}"><div style="transform:rotate(${p.wm.angle != null ? p.wm.angle : -30}deg)">${p.wm.img ? `<img src="${esc(p.wm.img === 'logo' ? ASSETS.logo : p.wm.img)}" alt="" style="width:${p.wm.size || 90}mm">` : ''}${p.wm.text ? `<span style="font-size:${p.wm.fs || 64}pt;color:${p.wm.color || '#000'}">${esc(p.wm.text)}</span>` : ''}</div></div>` : '';
-    const body = (L.bands || []).map((b) => VL.band(b, d, F, opt)).join('');
+    let pinned = false;
+    const body = (L.bands || []).map((b) => { const h = VL.band(b, d, F, opt); if (b.bottom && h && !pinned) { pinned = true; return `<div class="vl-push"></div>${h}`; } return h; }).join('');
+    const pinCss = (mm) => (pinned ? `;display:flex;flex-direction:column;min-height:${Math.max(20, mm)}mm` : '');
     const base = `${VL.font({ font: f.family || 'IBM Plex Sans Arabic', size: f.size || 10.5, color: f.color || '#111' })}`;
     /* في الطباعة: الإطار ثابت فيتكرر في كل صفحة، ومسافة المحتوى عنه أعلى وأسفل كل صفحة عبر رأس وتذييل جدول يتكرران */
-    if (opt.print) { const pd = Number(p.pad) || 0, sp = `<tr><td style="height:${pd}mm"></td></tr>`; return { css: `@page{size:${W}mm ${H}mm;margin:${p.mt}mm ${p.mr}mm ${p.mb}mm ${p.ml}mm}${p.bg && p.bg !== '#ffffff' ? `html,body{background:${p.bg}!important}` : ''}`, html: `<div class="vl-print" style="${base}">${frame}${wm}<table class="vl-pt">${pd ? `<thead>${sp}</thead><tfoot>${sp}</tfoot>` : ''}<tbody><tr><td><div class="vl-doc" style="padding:0 ${pd}mm">${body}</div></td></tr></tbody></table></div>` }; }
-    return `<div class="vl-page" style="width:${W}mm;min-height:${H}mm;padding:${p.mt}mm ${p.mr}mm ${p.mb}mm ${p.ml}mm;background:${p.bg || '#fff'};${base}"><div class="vl-pin" style="min-height:${H - p.mt - p.mb}mm">${frame}${wm}<div class="vl-doc" style="padding:${p.pad || 0}mm">${body}</div></div>${opt.edit ? `<div class="vl-pbreak" style="top:${H}mm"><span>نهاية الصفحة الأولى</span></div>` : ''}</div>`;
+    if (opt.print) { const pd = Number(p.pad) || 0, sp = `<tr><td style="height:${pd}mm"></td></tr>`; return { css: `@page{size:${W}mm ${H}mm;margin:${p.mt}mm ${p.mr}mm ${p.mb}mm ${p.ml}mm}${p.bg && p.bg !== '#ffffff' ? `html,body{background:${p.bg}!important}` : ''}`, html: `<div class="vl-print" style="${base}">${frame}${wm}<table class="vl-pt">${pd ? `<thead>${sp}</thead><tfoot>${sp}</tfoot>` : ''}<tbody><tr><td><div class="vl-doc" style="padding:0 ${pd}mm${pinCss(H - (Number(p.mt) || 0) - (Number(p.mb) || 0) - 2 * pd - 1.5)}">${body}</div></td></tr></tbody></table></div>` }; }
+    return `<div class="vl-page" style="width:${W}mm;min-height:${H}mm;padding:${p.mt}mm ${p.mr}mm ${p.mb}mm ${p.ml}mm;background:${p.bg || '#fff'};${base}"><div class="vl-pin" style="min-height:${H - p.mt - p.mb}mm">${frame}${wm}<div class="vl-doc" style="padding:${p.pad || 0}mm${pinCss(H - (Number(p.mt) || 0) - (Number(p.mb) || 0))}">${body}</div></div>${opt.edit ? `<div class="vl-pbreak" style="top:${H}mm"><span>نهاية الصفحة الأولى</span></div>` : ''}</div>`;
   },
   print(tpl, d) {
     const out = VL.doc(tpl.layout, d, { print: true });
@@ -15850,6 +15852,7 @@ Pages.voucherDesigner = async (ctx) => {
     if (st._drawing) { setTimeout(drawCanvas, 0); return; }
     st._drawing = true; try { drawCanvas0(z); } finally { st._drawing = false; }
   };
+  VL._ed = { hist: (f) => hist(f), redraw: () => { drawCanvas(); drawInsp(); }, band: (id) => band(id), ro, live: () => ctx.view.isConnected && !!ctx.view.querySelector('.vle-zoom') };
   const drawCanvas0 = (z) => {
     const sb = st.sel ? st.sel.b : '', se = st.sel ? st.sel.e : '';
     z.innerHTML = VL.doc(L(), sample(), { edit: true, data: st.data, sel: se, selBand: sb && !se ? sb : '', cell: st.cell });
@@ -15979,10 +15982,10 @@ Pages.voucherDesigner = async (ctx) => {
         : b.type === 'facts' ? html`${fld('B.cfg.style', 'الشكل', 'select', [['cards', 'بطاقات'], ['table', 'جدول'], ['line', 'سطر واحد']])}${fld('B.cfg.cols', 'عدد الأعمدة', 'num', 1)}${fld('B.cfg.bg', 'الخلفية', 'color')}${fld('B.cfg.lbg', 'خلفية العناوين (الجدول)', 'color')}${fld('B.cfg.lc', 'لون العناوين', 'color')}${fld('B.cfg.bc', 'لون الحدود', 'color')}${fld('B.cfg.radius', 'تدوير الزوايا', 'num', 0.5)}<p class="faint small">تتغير البيانات حسب نوع الاستمارة تلقائياً (الإدارة، القسم، المرجع، موعد الإرجاع…).</p>`
           : b.type === 'items' ? html`<p class="faint small">يمتد الجدول تلقائياً بعدد الأصناف ويدفع ما بعده للأسفل. في الاستبدال يظهر جدول الجهاز القديم تحته.</p>${colsEditor('B.cfg.cols', b.cfg.cols || (b.cfg.cols = VL_ITEM_COLS.map(([k, l, w]) => ({ k, l, w, on: k === 'sku' ? 0 : 1 }))), true)}${fld('B.cfg.hbg', 'خلفية العناوين', 'color')}${fld('B.cfg.hc', 'لون نص العناوين', 'color')}${fld('B.cfg.bc', 'لون الحدود', 'color')}<div class="vle-row">${fld('B.cfg.bw', 'سمك الحد', 'num', 0.1)}${fld('B.cfg.fs', 'حجم الخط', 'num', 0.5)}${fld('B.cfg.rowH', 'ارتفاع الصف', 'num', 0.5)}</div>${fld('B.cfg.minRows', 'أقل عدد أسطر (تكمَّل بأسطر فارغة)', 'num', 1)}${fld('B.cfg.total', 'سطر الإجمالي', 'check', null, b.cfg.total !== 0)}${fld('B.cfg.zebra', 'تظليل الأسطر بالتناوب', 'check')}`
             : b.type === 'notes' ? html`${fld('B.cfg.label', 'عنوان الخانة')}${fld('B.cfg.minH', 'أقل ارتفاع (مم)', 'num', 1)}${fld('B.cfg.lc', 'لون العنوان', 'color')}${fld('B.cfg.bg', 'الخلفية', 'color')}${fld('B.cfg.bc', 'لون الحد', 'color')}<div class="vle-row">${fld('B.cfg.bw', 'سمك الحد', 'num', 0.1)}${fld('B.cfg.radius', 'التدوير', 'num', 0.5)}</div>`
-              : html`${b.type === 'ret' ? html`${fld('B.cfg.title', 'عنوان الخانة', 'text', null, b.cfg.title || 'يُعبَّأ عند الإرجاع')}${fld('B.cfg.t1', 'تسمية المُعيد', 'text', null, b.cfg.t1 || 'المُعيد')}${fld('B.cfg.t2', 'تسمية مستلم الإرجاع', 'text', null, b.cfg.t2 || 'مستلم الإرجاع')}` : html`${fld('B.cfg.recv', 'تسمية المستلم', 'text', null, b.cfg.recv || 'المستلم')}${fld('B.cfg.deliv', 'تسمية المُسلِّم', 'text', null, b.cfg.deliv || 'المُسلِّم')}${fld('B.cfg.appr', 'تسمية المسؤول', 'text', null, b.cfg.appr || 'اعتماد المسؤول')}${fld('B.cfg.approver', 'سطر اعتماد المسؤول (توقيع فقط)', 'check', null, b.cfg.approver !== 0)}${fld('B.cfg.subs', 'إظهار جهة كل طرف', 'check', null, b.cfg.subs !== 0)}${fld('B.cfg.extra', 'تواقيع إضافية (سطر لكل صفة)', 'area')}`}
+              : html`${b.type === 'ret' ? html`${fld('B.cfg.title', 'عنوان الخانة', 'text', null, b.cfg.title || 'يُعبَّأ عند الإرجاع')}${fld('B.cfg.t1', 'تسمية المُعيد', 'text', null, b.cfg.t1 || 'المُعيد')}${fld('B.cfg.t2', 'تسمية مستلم الإرجاع', 'text', null, b.cfg.t2 || 'مستلم الإرجاع')}${fld('B.cfg.approver', 'سطر اعتماد المسؤول (توقيع فقط)', 'check', null, b.cfg.approver !== 0)}${fld('B.cfg.extra', 'تواقيع إضافية (سطر لكل صفة)', 'area')}` : html`${fld('B.cfg.recv', 'تسمية المستلم', 'text', null, b.cfg.recv || 'المستلم')}${fld('B.cfg.deliv', 'تسمية المُسلِّم', 'text', null, b.cfg.deliv || 'المُسلِّم')}${fld('B.cfg.appr', 'تسمية المسؤول', 'text', null, b.cfg.appr || 'اعتماد المسؤول')}${fld('B.cfg.approver', 'سطر اعتماد المسؤول (توقيع فقط)', 'check', null, b.cfg.approver !== 0)}${fld('B.cfg.subs', 'إظهار جهة كل طرف', 'check', null, b.cfg.subs !== 0)}${fld('B.cfg.extra', 'تواقيع إضافية (سطر لكل صفة)', 'area')}`}
                 <label class="vle-sl">الأعمدة</label>${colsEditor('B.cfg.cols', b.cfg.cols || (b.cfg.cols = VL_SIG_COLS.map(([k, l]) => ({ k, l, on: k === 'date' ? 0 : 1 }))), b.cfg.layout !== 'cols')}${fld('B.cfg.roleL', 'عنوان عمود الصفة', 'text', null, b.cfg.roleL || 'الصفة')}<div class="vle-row">${fld('B.cfg.rowH', 'ارتفاع الصف', 'num', 0.5)}${fld('B.cfg.fs', 'حجم الخط', 'num', 0.5)}${fld('B.cfg.bw', 'سمك الحد', 'num', 0.1)}</div>${fld('B.cfg.hbg', 'خلفية العناوين', 'color')}${fld('B.cfg.rbg', 'خلفية عمود الصفة', 'color')}${fld('B.cfg.bc', 'لون الحدود', 'color')}${fld('B.cfg.hc', 'لون التمييز', 'color')}`;
       body = html`<div class="vle-ih">${UI.icon(ti)}<b>${tl}</b><span class="grow"></span><button type="button" class="icon-btn" data-bmv="-1" title="نقل للأعلى">↑</button><button type="button" class="icon-btn" data-bmv="1" title="نقل للأسفل">↓</button><button type="button" class="icon-btn" data-bdup title="تكرار القسم">${UI.icon('copy')}</button><button type="button" class="icon-btn" data-bdel title="حذف القسم">${UI.icon('trash')}</button></div>
-        ${sec('bmain', 'إعدادات القسم', 'sliders', html`${fld('B.name', 'اسم القسم (للتنظيم)', 'text', null, b.name || tl)}${fld('B.mt', 'المسافة قبل القسم (مم)', 'num', 0.5)}${cfgBody}`, true)}
+        ${sec('bmain', 'إعدادات القسم', 'sliders', html`${fld('B.name', 'اسم القسم (للتنظيم)', 'text', null, b.name || tl)}${fld('B.mt', 'المسافة قبل القسم (مم)', 'num', 0.5)}${fld('B.bottom', 'في أسفل الصفحة (ينزل بعد الجدول إن كثرت الأصناف، ولا يغطيه)', 'check', null, !!b.bottom)}${cfgBody}`, true)}
         ${['sigs', 'ret', 'items'].includes(b.type) ? shapeSec(b.type) : ''}${b.type !== 'free' && !ro ? Pages.vleConvBtn(b) : ''}
         ${sec('bkinds', 'يظهر في', 'eye', kindsBox('B', b))}`;
     } else {
@@ -26406,7 +26409,7 @@ const VED = {
           ${fresh ? html`<div class="vpv-fresh">${UI.icon('check')}<div><b>نُفّذت العملية وحُفظ السند</b><span class="small faint">عدّل ما تشاء ثم اطبع؛ تُحفظ التعديلات مع السند</span></div></div>` : ''}
           <div class="ved-bar"><span class="chip tone-slate" data-vedn>بلا تعديلات</span><span class="grow"></span><button type="button" class="btn btn-ghost btn-xs" data-vreset>${UI.icon('undo')} استعادة الأصل</button></div>
           <div data-ved>${edHTML()}</div></aside>
-        <section class="vpv-doc"><div class="vpv-tb"><span class="vpv-tt">${UI.icon('file')} المستند كما سيُطبع</span><span class="grow"></span><button type="button" class="icon-btn" data-vz="-1" title="تصغير">−</button><button type="button" class="btn btn-ghost btn-xs" data-vz="fit"><span data-vzv>ملاءمة</span></button><button type="button" class="icon-btn" data-vz="1" title="تكبير">+</button></div>
+        <section class="vpv-doc"><div class="vpv-tb"><span class="vpv-tt">${UI.icon('file')} المستند كما سيُطبع</span><span class="grow"></span><button type="button" class="btn btn-ghost btn-xs vlay-tg" data-vlay aria-pressed="false" title="اسحب العناصر وعدّل نصوصها واحذف ما لا تريده لهذه الطباعة">${UI.icon('sliders')} تحريك وتعديل الشكل</button><button type="button" class="btn btn-ghost btn-xs" data-vlayadd hidden>${UI.icon('plus')} نص</button><button type="button" class="btn btn-ghost btn-xs" data-vlayreset hidden>${UI.icon('refresh')} إعادة الشكل</button><button type="button" class="icon-btn" data-vz="-1" title="تصغير">−</button><button type="button" class="btn btn-ghost btn-xs" data-vz="fit"><span data-vzv>ملاءمة</span></button><button type="button" class="icon-btn" data-vz="1" title="تكبير">+</button></div>
           <div class="vpv-stage"><iframe class="vpv-frame" title="معاينة الاستمارة" sandbox="allow-same-origin"></iframe><div class="vpv-load" data-vpvload><div class="spinner"></div><b>جارٍ تجهيز المعاينة بالقالب المعتمد…</b></div></div></section></div>`,
       onMount: (form) => {
         const fr = form.querySelector('.vpv-frame'), stage = form.querySelector('.vpv-stage'), ld = form.querySelector('[data-vpvload]'), zv = form.querySelector('[data-vzv]');
@@ -26417,8 +26420,9 @@ const VED = {
         const paint = async () => {
           const h = await VPV.capture(() => VD.print(VED.apply(base, VED.clean(e)))); if (!form.isConnected) return;
           if (!h) { ld.hidden = false; ld.innerHTML = String(html`${UI.icon('alert')}<b>تعذّرت المعاينة. يمكنك الطباعة مباشرة.</b>`); return; }
-          st.P = VPV.page(h); try { st.y = fr.contentWindow ? fr.contentWindow.scrollY : 0; } catch (_) { /* تجاهل */ }
+          st.P = VPV.page(h); st.h = h; try { st.y = fr.contentWindow ? fr.contentWindow.scrollY : 0; } catch (_) { /* تجاهل */ }
           fr.addEventListener('load', () => { zoom(); try { fr.contentWindow.scrollTo(0, st.y); } catch (_) { /* تجاهل */ } ld.hidden = true; }, { once: true });
+          fr.addEventListener('load', () => VLAY.attach(fr, st, layBtn), { once: true });
           fr.srcdoc = VPV.srcdoc(h, st.P);
         };
         const redraw = debounce(() => { st.busy = st.busy.then(paint, paint); }, 380);
@@ -26438,13 +26442,20 @@ const VED = {
         UI.on(form, 'click', '[data-vfadd]', () => { e.facts = [...facts().map((x) => [...x]), ['', '']]; reFacts(); chip(); const ins = $$('[data-fi] [data-fk="0"]', form); if (ins.length) ins[ins.length - 1].focus(); });
         UI.on(form, 'click', '[data-vfdel]', (ev, b) => { const i = Number(b.dataset.vfdel); e.facts = facts().filter((x, j) => j !== i).map((x) => [...x]); reFacts(); chip(); redraw(); });
         UI.on(form, 'click', '[data-vreset]', async () => { if (!VED.count(VED.clean(e))) return; if (!(await UI.confirm('إلغاء كل التعديلات على هذه الاستمارة والعودة إلى الأصل؟', { ok: 'استعادة الأصل' }))) return; e = {}; form.querySelector('[data-ved]').innerHTML = String(edHTML()); chip(); redraw(); });
+        /* تحريك وتعديل الشكل: لهذه الطباعة فقط، ويبقى بعد تعديل البيانات */
+        st.lay = { ops: {}, on: false };
+        function layBtn() { const b = form.querySelector('[data-vlay]'); if (!b) return; const n = VLAY.count(st.lay), on = !!st.lay.on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.innerHTML = String(html`${UI.icon('sliders')} ${on ? 'إنهاء التحريك' : 'تحريك وتعديل الشكل'}${n ? html` <em class="vlay-n">${fmtNum(n)}</em>` : ''}`); form.querySelector('[data-vlayadd]').hidden = !on; form.querySelector('[data-vlayreset]').hidden = !n; }
+        UI.on(form, 'click', '[data-vlay]', () => { st.lay.on = !st.lay.on; const d = fr.contentDocument; if (d) { d.documentElement.classList.toggle('vlay-on', st.lay.on); if (!st.lay.on) d.querySelectorAll('.vlay-sel').forEach((n) => n.classList.remove('vlay-sel')); } layBtn(); if (st.lay.on) UI.toast('اسحب أي عنصر أو قسم لتحريكه، وانقر مرتين على نص لتعديله، و× أو Delete يحذفه من هذه الطباعة', 'info', 6500); });
+        UI.on(form, 'click', '[data-vlayadd]', () => { VLAY.addText(fr, st); layBtn(); });
+        UI.on(form, 'click', '[data-vlayreset]', () => { st.lay.ops = {}; const d = fr.contentDocument; if (d) VLAY.apply(d, st.lay.ops); layBtn(); });
+        form._lay = st;
         form._ved = { e: () => e, dirty, wait: () => st.busy, saved: () => saved, markSaved: () => { savedJ = JSON.stringify(VED.clean(e)); saved = true; chip(); } };
         st.busy = paint(); chip();
       },
       actions: [
         { label: 'إغلاق', kind: 'ghost', handler: async (form) => { if (save && form._ved.dirty() && !(await UI.confirm('في الاستمارة تعديلات لم تُحفظ. تجاهلها؟', { ok: 'تجاهل', danger: true }))) return false; return form._ved.saved() ? 'saved' : null; } },
         ...(save ? [{ label: 'حفظ التعديلات', kind: 'soft', icon: 'check', handler: async (form) => { await save(VED.clean(form._ved.e())); form._ved.markSaved(); UI.toast('حُفظت تعديلات الاستمارة مع السند'); return false; } }] : []),
-        { label: save ? 'حفظ وطباعة' : 'طباعة', kind: 'primary', icon: 'print', handler: async (form) => { const c = VED.clean(form._ved.e()); if (save && form._ved.dirty()) { await save(c); form._ved.markSaved(); } await form._ved.wait(); VD.print(VED.apply(base, c)); return false; } }
+        { label: save ? 'حفظ وطباعة' : 'طباعة', kind: 'primary', icon: 'print', handler: async (form) => { const c = VED.clean(form._ved.e()); if (save && form._ved.dirty()) { await save(c); form._ved.markSaved(); } await form._ved.wait(); if (VLAY.count(form._lay.lay)) VLAY.print(form._lay); else VD.print(VED.apply(base, c)); return false; } }
       ] });
   },
   async voucher(v, o = {}) {
@@ -32033,6 +32044,172 @@ document.addEventListener('click', (e) => {
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
 
+/* ══════════ الجولة 81: صفوف وأعمدة التواقيع بسلاسة، وتحريك عناصر الاستمارة وتعديلها قبل الطباعة ══════════
+   - في مصمم الاستمارات: تحت جدول التواقيع وخانة الإرجاع شريط بشارات الصفوف والأعمدة؛ × يحذف (أو يخفي) و+ يعيد،
+     و«+ صف توقيع» و«+ عمود» (رقم الهاتف، الجهة، ملاحظات، أو أي عنوان). عمود «رقم الهاتف» يُملأ من حساب الطرف إن وُجد.
+   - قبل الطباعة (نافذة مراجعة الاستمارة): «تحريك وتعديل الشكل» — اسحب أي عنصر أو قسم إلى مكانه، وانقر مرتين على نص لتعديله،
+     و× (أو Delete) يحذفه من هذه الطباعة، و«+ نص» يضيف نصاً حراً. تُطبع الاستمارة كما تراها، دون تغيير القالب المعتمد. */
+/* رقم هاتف الطرف لعمود «رقم الهاتف» */
+{ const vp0 = VD.person; VD.person = (id) => { const r = vp0.call(VD, id) || {}; const u = id ? Data.c.users.get(id) : null; if (u && (u.phone || u.mobile)) r.phone = String(u.phone || u.mobile); return r; }; }
+/* إخفاء صفوف بعينها (المستلم، المُسلِّم، المُعيد، مستلم الإرجاع) */
+{ const sg0 = VL.sigsTable; VL.sigsTable = function (b, parties) { const hide = ((b && b.cfg) || {}).hideRoles || []; return sg0.call(this, b, hide.length ? (parties || []).filter((p) => !hide.includes(p.role)) : parties); }; }
+const VSG = {
+  SUG: ['رقم الهاتف', 'الجهة', 'ملاحظات', 'رقم الغرفة', 'البريد الإلكتروني'],
+  roles(b) { const c = b.cfg || {}; return b.type === 'ret' ? [['x', c.t1 || 'المُعيد'], ['y', c.t2 || 'مستلم الإرجاع'], ['appr', 'اعتماد المسؤول']] : [['recv', c.recv || 'المستلم'], ['deliv', c.deliv || 'المُسلِّم'], ['appr', c.appr || 'اعتماد المسؤول']]; },
+  extra: (b) => String(((b.cfg || {}).extra) || '').split('\n').map((x) => x.trim()).filter(Boolean),
+  cols: (b) => (b.cfg || {}).cols || VL_SIG_COLS.map(([k, l]) => ({ k, l, on: k === 'date' ? 0 : 1 })),
+  custom: (x) => /^(x_|phone$)/.test(x.k),
+  bar(b) {
+    const c = b.cfg || {}, hide = c.hideRoles || [];
+    const rows = VSG.roles(b).map(([r, t]) => { const on = r === 'appr' ? c.approver !== 0 && !hide.includes(r) : !hide.includes(r); return html`<button type="button" class="vsg-chip${on ? ' on' : ''}" data-vsg="${b.id}|row|r:${r}" title="${on ? 'حذف الصف' : 'إعادة الصف'}">${on ? '' : raw('+ ')}${t}${on ? raw(' <i>×</i>') : ''}</button>`; });
+    const ex = VSG.extra(b).map((t, i) => html`<button type="button" class="vsg-chip on" data-vsg="${b.id}|row|e:${i}" title="حذف الصف">${t} <i>×</i></button>`);
+    const cols = VSG.cols(b).map((x, i) => html`<button type="button" class="vsg-chip${x.on ? ' on' : ''}${VSG.custom(x) ? ' cu' : ''}" data-vsg="${b.id}|col|${i}" title="${x.on ? (VSG.custom(x) ? 'حذف العمود' : 'إخفاء العمود') : 'إظهار العمود'}">${x.on ? '' : raw('+ ')}${x.l}${x.on ? raw(' <i>×</i>') : ''}</button>`);
+    return `<div class="vsg" contenteditable="false">${String(html`<div class="vsg-r"><b>${UI.icon('users')} الصفوف</b>${rows}${ex}<button type="button" class="vsg-add" data-vsg="${b.id}|addrow">${UI.icon('plus')} صف توقيع</button><button type="button" class="vsg-chip vsg-pin${b.bottom ? ' on' : ''}" data-vsg="${b.id}|pin" title="${b.bottom ? 'يُطبع في أسفل الصفحة، وينزل بعد الجدول إن كثرت الأصناف' : 'تثبيت هذه الخانة في أسفل الصفحة'}">⤓ أسفل الصفحة</button></div><div class="vsg-r"><b>${UI.icon('menu')} الأعمدة</b>${cols}<button type="button" class="vsg-add" data-vsg="${b.id}|addcol">${UI.icon('plus')} عمود</button></div>`)}</div>`;
+  },
+  ask(what) {
+    const col = what === 'addcol';
+    return UI.modal({
+      title: col ? 'عمود جديد في جدول التواقيع' : 'صف توقيع جديد', icon: col ? 'menu' : 'users', size: 'sm',
+      body: html`${UI.fields([{ name: 'l', label: col ? 'عنوان العمود' : 'الصفة (مثال: مدير الإدارة)', required: true, wide: true }], {})}${col ? html`<div class="quick-chips mt">${VSG.SUG.map((s) => html`<button type="button" class="qchip" data-vsgs="${s}">${s}</button>`)}</div><p class="hint">${UI.icon('info')} «رقم الهاتف» يُملأ تلقائياً من حساب الطرف إن كان مسجلاً، وبقية الأعمدة تُترك فارغة للكتابة باليد.</p>` : html`<p class="hint">${UI.icon('info')} صف توقيع فقط (بلا بيانات)، كاعتماد إضافي.</p>`}`,
+      onMount: (f) => { UI.on(f, 'click', '[data-vsgs]', (e, b) => { const i = f.querySelector('[name="l"]'); i.value = b.dataset.vsgs; i.focus(); }); },
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'إضافة', kind: 'primary', icon: 'plus', submit: true, handler: (f) => { const v = String(UI.formValues(f).l || '').trim(); if (!v) throw new AppError(col ? 'اكتب عنوان العمود' : 'اكتب الصفة'); return v; } }]
+    });
+  }
+};
+{
+  const band1 = VL.band;
+  VL.band = (b, d, F, opt) => {
+    const out = band1(b, d, F, opt), E = VL._ed;
+    if (!opt || !opt.edit || !b || !['sigs', 'ret'].includes(b.type) || !out || !E || E.ro || !E.live()) return out;
+    const i = out.lastIndexOf('</section>'); return i < 0 ? out : out.slice(0, i) + VSG.bar(b) + out.slice(i);
+  };
+}
+/* النقر على الشريط لا يحدد القسم ولا يعيد رسم اللوحة قبل وصول النقرة */
+document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('.vsg')) e.stopPropagation(); }, true);
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest && e.target.closest('[data-vsg]'); if (!btn) return;
+  e.preventDefault(); e.stopPropagation();
+  const E = VL._ed; if (!E || !E.live()) return;
+  const [bid, what, key] = btn.dataset.vsg.split('|'), b = E.band(bid); if (!b) return;
+  if (what === 'addrow' || what === 'addcol') {
+    const v = await VSG.ask(what); if (!v) return;
+    E.hist(true); b.cfg = b.cfg || {};
+    if (what === 'addrow') b.cfg.extra = [...VSG.extra(b), v].join('\n');
+    else { const cols = (b.cfg.cols = VSG.cols(b).map((x) => ({ ...x }))); cols.push({ k: /هاتف|جوال|phone|mobile/i.test(v) && !cols.some((x) => x.k === 'phone') ? 'phone' : `x_${uid('c').slice(-6)}`, l: v, on: 1, w: 18 }); }
+    E.redraw(); return;
+  }
+  if (what === 'pin') { E.hist(true); b.bottom = b.bottom ? 0 : 1; E.redraw(); return; }
+  E.hist(true); b.cfg = b.cfg || {}; const c = b.cfg;
+  if (what === 'row') {
+    const [t, r] = key.split(':');
+    if (t === 'e') { const ls = VSG.extra(b); ls.splice(Number(r), 1); c.extra = ls.join('\n'); }
+    else if (r === 'appr') { const on = c.approver !== 0 && !(c.hideRoles || []).includes('appr'); c.approver = on ? 0 : 1; c.hideRoles = (c.hideRoles || []).filter((x) => x !== 'appr'); }
+    else { const h = new Set(c.hideRoles || []); if (h.has(r)) h.delete(r); else h.add(r); c.hideRoles = [...h]; }
+  } else if (what === 'col') {
+    const cols = (c.cols = VSG.cols(b).map((x) => ({ ...x }))), i = Number(key), x = cols[i]; if (!x) return;
+    if (VSG.custom(x) && x.on) cols.splice(i, 1); else x.on = x.on ? 0 : 1;
+    if (!cols.some((y) => y.on)) { x.on = 1; UI.toast('يبقى عمود واحد على الأقل', 'warn'); }
+  }
+  E.redraw();
+}, true);
+
+/* ── تحريك عناصر الاستمارة وتعديلها قبل الطباعة ── */
+const VLAY = {
+  MM: 96 / 25.4,
+  keys(root) {
+    const out = [], bands = [...root.querySelectorAll('section.vl-band')];
+    if (bands.length) bands.forEach((b, bi) => { out.push([`${bi}`, b]); b.querySelectorAll('.vl-el').forEach((e, ei) => out.push([`${bi}:${ei}`, e])); b.querySelectorAll('table.vl-sigs tbody tr').forEach((r, ri) => out.push([`${bi}:r${ri}`, r])); });
+    else { const d0 = root.querySelector('.print-doc') || root; [...d0.querySelectorAll(':scope > *, :scope > * > *')].filter((n) => !/^(STYLE|SCRIPT|LINK|META|COLGROUP|COL|THEAD|TBODY|TR)$/.test(n.tagName)).forEach((n, i) => out.push([`g${i}`, n])); }
+    return out;
+  },
+  apply(root, ops) {
+    root.querySelectorAll('.vlay-new').forEach((n) => n.remove());
+    VLAY.keys(root).forEach(([k, n]) => {
+      n.setAttribute('data-vlk', k); const o = ops[k];
+      if (n.dataset.vlhid) { n.style.display = ''; delete n.dataset.vlhid; }
+      n.style.translate = o && (o.dx || o.dy) ? `${o.dx || 0}mm ${o.dy || 0}mm` : '';
+      if (!o) return;
+      if (o.hide) { n.style.display = 'none'; n.dataset.vlhid = '1'; }
+      if (o.html != null) { const t = n.querySelector('.vl-txi') || n.querySelector('.vl-tx') || n; t.innerHTML = o.html; }
+    });
+    const host = root.querySelector('.vl-doc') || root.querySelector('.print-doc'); if (!host) return;
+    host.style.position = 'relative';
+    Object.entries(ops).filter(([k, o]) => k.startsWith('n') && !o.hide).forEach(([k, o]) => {
+      const d = host.ownerDocument.createElement('div'); d.className = 'vlay-new'; d.setAttribute('data-vlk', k);
+      d.style.cssText = `position:absolute;right:${o.x || 10}mm;top:${o.y || 10}mm;min-width:14mm;max-width:170mm;font-size:${o.fs || 11}pt;font-weight:${o.b ? 700 : 400};white-space:pre-wrap;line-height:1.5;z-index:40`;
+      if (o.dx || o.dy) d.style.translate = `${o.dx || 0}mm ${o.dy || 0}mm`;
+      d.innerHTML = o.html || 'نص جديد — انقر مرتين للتعديل'; host.appendChild(d);
+    });
+  },
+  count: (lay) => (lay ? Object.keys(lay.ops || {}).length : 0),
+  css: `.vlay-on [data-vlk]:not(tr):not(section){cursor:move}
+.vlay-on [data-vlk]:hover{outline:1.5px dashed #3b82f6;outline-offset:1px}
+.vlay-on section.vl-band[data-vlk]:hover{outline:1px dashed rgba(59,130,246,.5);cursor:move}
+.vlay-on .vlay-sel{outline:2px solid #3b82f6!important;outline-offset:1px}
+.vlay-on [contenteditable="true"]{outline:2px solid #f59e0b!important;cursor:text;background:rgba(245,158,11,.08)}
+.vlay-x{position:absolute;top:-9px;left:-9px;z-index:60;width:20px;height:20px;border-radius:50%;border:0;background:#e5484d;color:#fff;font:700 13px/20px sans-serif;cursor:pointer;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.3);display:none}
+.vlay-on .vlay-x{display:block}
+.vlay-new{outline:1px dashed rgba(59,130,246,.35)}
+.vlay-on .vlay-new{background:rgba(254,243,199,.92);box-shadow:0 2px 8px rgba(0,0,0,.12);padding:1mm 2mm;border-radius:1.5mm}
+@media print{.vlay-x{display:none!important}[data-vlk]{outline:none!important}}`,
+  attach(fr, st, onChange) {
+    const doc = fr.contentDocument; if (!doc || !doc.body) return;
+    st.lay = st.lay || { ops: {}, on: false };
+    VLAY.apply(doc, st.lay.ops);
+    if (!doc.getElementById('vlayCss')) { const s = doc.createElement('style'); s.id = 'vlayCss'; s.textContent = VLAY.css; doc.head.appendChild(s); }
+    doc.documentElement.classList.toggle('vlay-on', !!st.lay.on);
+    if (doc._vlay) return; doc._vlay = 1;
+    const on = () => !!st.lay.on, ops = () => st.lay.ops, z = () => parseFloat(doc.body.style.zoom) || 1;
+    const set = (k, p) => { const o = { ...(ops()[k] || {}), ...p }; Object.keys(o).forEach((x) => { if (o[x] === 0 && (x === 'dx' || x === 'dy')) delete o[x]; }); if (Object.keys(o).length) ops()[k] = o; else delete ops()[k]; onChange(); };
+    const X = doc.createElement('button'); X.type = 'button'; X.className = 'vlay-x'; X.textContent = '×'; X.title = 'حذف من هذه الطباعة';
+    const host = (t) => (t.tagName === 'TR' ? t.lastElementChild || t : t);
+    const select = (t) => { doc.querySelectorAll('.vlay-sel').forEach((n) => n.classList.remove('vlay-sel')); if (t) { t.classList.add('vlay-sel'); st.lay.sel = t.dataset.vlk; } else st.lay.sel = ''; };
+    doc.addEventListener('mouseover', (e) => { if (!on()) return; const t = e.target.closest && e.target.closest('[data-vlk]'); if (!t || X.parentElement === host(t)) return; const h = host(t); if (getComputedStyle(h).position === 'static') h.style.position = 'relative'; h.appendChild(X); X.dataset.k = t.dataset.vlk; });
+    X.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const k = X.dataset.k; if (!k) return; X.remove(); if (k.startsWith('n')) { delete ops()[k]; onChange(); } else set(k, { hide: 1 }); VLAY.apply(doc, ops()); });
+    doc.addEventListener('pointerdown', (e) => {
+      if (!on() || e.button !== 0 || e.target === X) return;
+      const t = e.target.closest('[data-vlk]'); if (!t || t.tagName === 'TR' || t.isContentEditable || (e.target.isContentEditable)) return;
+      e.preventDefault(); select(t);
+      const k = t.dataset.vlk, o = ops()[k] || {}, sx = e.clientX, sy = e.clientY, dx0 = o.dx || 0, dy0 = o.dy || 0; let moved = false;
+      const mv = (ev) => { const dx = dx0 + (ev.clientX - sx) / z() / VLAY.MM, dy = dy0 + (ev.clientY - sy) / z() / VLAY.MM; if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 3) return; moved = true; t.style.translate = `${dx}mm ${dy}mm`; };
+      const up = (ev) => { doc.removeEventListener('pointermove', mv); doc.removeEventListener('pointerup', up); if (!moved) return; set(k, { dx: Math.round((dx0 + (ev.clientX - sx) / z() / VLAY.MM) * 10) / 10, dy: Math.round((dy0 + (ev.clientY - sy) / z() / VLAY.MM) * 10) / 10 }); };
+      doc.addEventListener('pointermove', mv); doc.addEventListener('pointerup', up);
+    });
+    doc.addEventListener('dblclick', (e) => {
+      if (!on()) return; const t = e.target.closest('[data-vlk]'); if (!t) return;
+      const tx = t.classList.contains('vlay-new') ? t : t.querySelector('.vl-txi') || t.querySelector('.vl-tx') || (t.children.length === 0 || (t.children.length === 1 && t.firstElementChild === X) ? t : null);
+      if (!tx) return; e.preventDefault(); X.remove();
+      tx.contentEditable = 'true'; tx.focus();
+      try { const r = doc.createRange(); r.selectNodeContents(tx); const s = doc.getSelection(); s.removeAllRanges(); s.addRange(r); } catch (_) { /* تجاهل */ }
+      tx.addEventListener('blur', () => { tx.contentEditable = 'false'; set(t.dataset.vlk, { html: tx.innerHTML }); }, { once: true });
+    });
+    doc.addEventListener('keydown', (e) => {
+      if (!on()) return; const k = st.lay.sel; const a = doc.activeElement;
+      if (a && a.isContentEditable) { if (e.key === 'Escape') a.blur(); return; }
+      if (!k) return; const t = doc.querySelector(`[data-vlk="${k}"]`); if (!t) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (k.startsWith('n')) { delete ops()[k]; onChange(); } else set(k, { hide: 1 }); VLAY.apply(doc, ops()); select(null); return; }
+      const step = e.shiftKey ? 2 : 0.5, mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (mv) { e.preventDefault(); const o = ops()[k] || {}; set(k, { dx: Math.round(((o.dx || 0) + mv[0]) * 10) / 10, dy: Math.round(((o.dy || 0) + mv[1]) * 10) / 10 }); VLAY.apply(doc, ops()); const t2 = doc.querySelector(`[data-vlk="${k}"]`); if (t2) t2.classList.add('vlay-sel'); }
+    });
+  },
+  addText(fr, st) {
+    const doc = fr.contentDocument, host = doc && (doc.querySelector('.vl-doc') || doc.querySelector('.print-doc')); if (!host) return;
+    const z = parseFloat(doc.body.style.zoom) || 1, win = fr.contentWindow;
+    let top = 0, n = host; while (n) { top += n.offsetTop || 0; n = n.offsetParent; }
+    const y = Math.max(4, Math.round(((win.scrollY / z) - top) / VLAY.MM + 25));
+    const k = `n${Date.now().toString(36)}`; st.lay.ops[k] = { x: 15, y, html: 'نص جديد — انقر مرتين للتعديل', fs: 11 };
+    VLAY.apply(doc, st.lay.ops);
+  },
+  print(st) {
+    const box = document.createElement('div'); box.innerHTML = st.h || ''; VLAY.apply(box, (st.lay || {}).ops || {});
+    box.querySelectorAll('[data-vlk]').forEach((n) => n.removeAttribute('data-vlk')); box.querySelectorAll('.vlay-x').forEach((n) => n.remove());
+    const root = $('#print-root'); if (!root) return;
+    root.innerHTML = box.innerHTML; document.body.classList.add('printing');
+    const tok = (UI._printTok = (UI._printTok || 0) + 1);
+    setTimeout(() => { if (tok !== UI._printTok) return; try { VL.fitHidden(root); } catch (_) { /* تجاهل */ } UI.printNow(tok, root); }, 150);
+  }
+};
+
 /* ══════════ الجولة 80: منتقي موديلات الطابعات المرئي ══════════
    بدل القائمة المنسدلة الطويلة: بطاقات مجمعة — الملوّنة أولاً ثم الأبيض والأسود — لكل بطاقة صورة (مجسمة ملوّنة أو عادية، أو صورة الموديل
    إن رفعها المشرف)، واسم الموديل بلا الماركة، وأرقام أحباره، وشارة «متعددة الوظائف» للـMFP، و«سبق أن طلبتها» لطابعات الموظف.
@@ -32286,7 +32463,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest && e.targ
      ثم جدول الأشخاص (الاسم والرقم العسكري) لشخص أو أكثر، ثم بقية تفاصيل البلاغ المعتادة.
    - الأنواع والخانات قابلة للإضافة والتعديل لاحقاً من محرر الفئة كأي فئة أخرى.
    - تُنشأ الفئة تلقائياً في التثبيتات القائمة عند دخول من يملك إدارة الفئات (مرة واحدة، ولا تُعاد إن حذفها المشرف).
-   - في جداول الأشخاص: الرقم العسكري يُكمل الاسم (والرتبة) من الحسابات المسجلة، والاسم يُكمل الرقم، و«إضافتي» يضيف مقدم البلاغ.
+   - في جداول الأشخاص: الاسم يُكتب يدوياً، والرقم العسكري يُكمل الاسم الفارغ من الحسابات المسجلة، و«إضافتي» يضيف مقدم البلاغ.
    - في صفحة البلاغ: الأشخاص جدول، وللفني الذي يملك «كلمات المرور» زر إعادة تعيين حساب «نظام البلاغات» لكل شخص مسجل. */
 const PWR = {
   ID: 'pw_reset', NAME: 'إعادة تعيين كلمة المرور',
@@ -32375,7 +32552,7 @@ setTimeout(() => PWR.ensure(), 6000); setInterval(() => PWR.ensure(), 60000);
   Forms.tableHTML = (f, val) => {
     const out = String(th0(f, val)), c = PWR.cols(f);
     if (c.ni < 0 || c.mi < 0 || !Auth.user) return raw(out);
-    return raw(out.replace(/<\/div>$/, `<button type="button" class="btn btn-ghost btn-sm" data-cftme title="إضافة اسمك ورقمك العسكري">${UI.icon('user')} إضافتي</button><datalist id="cfPeopleDL"></datalist></div>`));
+    return raw(out.replace(/<\/div>$/, `<button type="button" class="btn btn-ghost btn-sm" data-cftme title="إضافة اسمك ورقمك العسكري">${UI.icon('user')} إضافتي</button></div>`));
   };
 }
 {
@@ -32396,14 +32573,7 @@ setTimeout(() => PWR.ensure(), 6000); setInterval(() => PWR.ensure(), 60000);
     if (i === c.mi) { cell.value = PWR.digits(cell.value); const u = PWR.byNo(cell.value); if (u) fillRow(cells, c, u, false); }
     else if (i === c.ni) { const u = PWR.byName(cell.value); if (u) fillRow(cells, c, u, false); }
   });
-  /* قائمة الأسماء المقترحة تُبنى عند أول تركيز على خانة الاسم */
-  document.addEventListener('focusin', (e) => {
-    const cell = e.target.closest && e.target.closest('[data-cftable] input[data-cfcell]'); if (!cell) return;
-    const tb = cell.closest('[data-cftable]'), c = colsOf(tb), i = cellsOf(cell.closest('tr')).indexOf(cell); if (i !== c.ni || c.mi < 0) return;
-    const dl = tb.querySelector('#cfPeopleDL'); if (!dl) return;
-    if (!dl.dataset.built) { dl.innerHTML = PWR.users().slice(0, 3000).map((u) => `<option value="${esc(u.name)}">${esc(Data.nameOf('ranks', u.rankId, '') || '')}</option>`).join(''); dl.dataset.built = '1'; }
-    cell.setAttribute('list', 'cfPeopleDL'); cell.setAttribute('autocomplete', 'off');
-  });
+  /* الاسم يُكتب يدوياً: لا قائمة أسماء مقترحة (طلب المستخدم، وتمنع كشف أسماء الحسابات للموظفين) */
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-cftme]'); if (!b || !Auth.user) return;
     e.preventDefault();

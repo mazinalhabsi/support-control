@@ -8157,6 +8157,28 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .tk-al.tone-red svg{animation:tt-ring 1.8s ease-in-out infinite;transform-origin:50% 20%}
 @media (prefers-reduced-motion:reduce){.tab.tt.alarm .tt-ic svg,.tab.tt.alarm .count.on,.tk-al.tone-red svg{animation:none}}
 
+/* ══════════ الجولة 81: شارات صفوف وأعمدة التواقيع، وتحريك الشكل قبل الطباعة ══════════ */
+.vsg{display:grid;gap:4px;margin-top:2mm;padding:6px 8px;border:1px dashed #93c5fd;border-radius:8px;background:rgba(219,234,254,.55);font-family:var(--f-body,inherit);font-size:11px;direction:rtl}
+.vsg-r{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.vsg-r>b{display:inline-flex;align-items:center;gap:4px;color:#1e3a8a;font-size:11px;margin-inline-end:4px;min-width:60px}
+.vsg-r>b .ic{width:13px;height:13px}
+.vsg-chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;border:1px dashed #94a3b8;background:#fff;color:#64748b;font:inherit;font-size:11px;cursor:pointer}
+.vsg-chip.on{border-style:solid;border-color:#3b82f6;color:#1e3a8a;background:#eff6ff}
+.vsg-chip.cu.on{border-color:#7c3aed;color:#5b21b6;background:#f5f3ff}
+.vsg-chip i{font-style:normal;font-weight:800;color:#e5484d}
+.vsg-chip:hover{box-shadow:0 2px 6px rgba(30,58,138,.18)}
+.vsg-add{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 9px;border-radius:999px;border:1px solid #16a34a;background:#f0fdf4;color:#166534;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.vsg-add .ic{width:12px;height:12px}
+.vlay-tg.on{background:rgba(var(--accent),.16);border-color:rgb(var(--accent));color:var(--ink);font-weight:700}
+.vlay-n{font-style:normal;font-size:11px;padding:0 6px;border-radius:999px;background:rgb(var(--accent));color:#fff;margin-inline-start:2px}
+@media print{.vsg{display:none!important}}
+
+.vl-push{flex:1 1 auto;min-height:0}
+.vsg-chip.vsg-pin{margin-inline-start:auto}
+.vsg-chip.vsg-pin.on{background:#0f766e;border-color:#0f766e;color:#fff}
+/* جدول صفحة الطباعة الخارجي بلا هامش: كان يرث 10px من .print-doc table فيزيح الاستمارة 2.6مم وقد يدفعها إلى صفحة ثانية */
+.print-doc .vl-pt{margin:0!important}
+
 /* ══════════ الجولة 80: منتقي موديلات الطابعات ══════════ */
 .pmp-hidden{display:none!important}
 .pmp{display:grid;gap:10px;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2)}
