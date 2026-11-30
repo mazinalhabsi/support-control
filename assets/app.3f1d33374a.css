@@ -8157,6 +8157,20 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .tk-al.tone-red svg{animation:tt-ring 1.8s ease-in-out infinite;transform-origin:50% 20%}
 @media (prefers-reduced-motion:reduce){.tab.tt.alarm .tt-ic svg,.tab.tt.alarm .count.on,.tk-al.tone-red svg{animation:none}}
 
+/* ══════════ الجولة 78: فئة إعادة تعيين كلمة المرور ══════════ */
+.tk-ochips{display:inline-flex;flex-wrap:wrap;gap:6px}
+.tk-ochip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 6px;border-radius:999px;background:rgba(var(--accent),.1);border:1px solid rgba(var(--accent),.28);font-weight:600;font-size:13px}
+.tk-ochip .o3d,.tk-ochip .ic{width:22px;height:22px}
+.tk-ptbl{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface-2)}
+.tk-ptbl-h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tk-ptbl-h .ic{width:16px;height:16px;color:rgb(var(--accent))}
+.tk-ptbl .table-wrap{border:0;border-radius:0;margin:0}
+.tk-pwacc{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@keyframes cfFill{0%{background:rgba(var(--accent),.22)}100%{background:transparent}}
+.cf-table tr.cf-filled td{animation:cfFill 1.4s var(--ease)}
+.cf-table [data-cftme]{margin-inline-start:6px}
+@media (prefers-reduced-motion:reduce){.cf-table tr.cf-filled td{animation:none}}
+
 /* ══════════ الجولة 77: محطات العمل — السحب والتحديد والدمج ══════════ */
 .dk-dev[draggable="true"],.dk-tile[draggable="true"]{cursor:grab}
 .dk-dev[draggable="true"]:active,.dk-tile[draggable="true"]:active{cursor:grabbing}

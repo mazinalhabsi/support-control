@@ -32031,6 +32031,161 @@ document.addEventListener('click', (e) => {
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
 
+/* ══════════ الجولة 78: فئة «إعادة تعيين كلمة المرور» ══════════
+   - فئة بلاغ مخصصة: الحساب المطلوب (شبكة الشرطة، شبكة الأكاديمية، نظام البلاغات، الإيميل) بأيقونات مجسمة واختيار أكثر من حساب،
+     ثم جدول الأشخاص (الاسم والرقم العسكري) لشخص أو أكثر، ثم بقية تفاصيل البلاغ المعتادة.
+   - الأنواع والخانات قابلة للإضافة والتعديل لاحقاً من محرر الفئة كأي فئة أخرى.
+   - تُنشأ الفئة تلقائياً في التثبيتات القائمة عند دخول من يملك إدارة الفئات (مرة واحدة، ولا تُعاد إن حذفها المشرف).
+   - في جداول الأشخاص: الرقم العسكري يُكمل الاسم (والرتبة) من الحسابات المسجلة، والاسم يُكمل الرقم، و«إضافتي» يضيف مقدم البلاغ.
+   - في صفحة البلاغ: الأشخاص جدول، وللفني الذي يملك «كلمات المرور» زر إعادة تعيين حساب «نظام البلاغات» لكل شخص مسجل. */
+const PWR = {
+  ID: 'pw_reset', NAME: 'إعادة تعيين كلمة المرور',
+  SYS: [['شبكة الشرطة', 'o3d:shield'], ['شبكة الأكاديمية (الإنترنت)', 'o3d:globe'], ['نظام البلاغات', 'o3d:ticket'], ['الإيميل', 'o3d:mail']],
+  PEOPLE: ['شخص واحد', 'شخصان', 'أشخاص', 'شخصاً', 'شخص'],
+  fields: () => [
+    { k: 'systems', l: 'الحساب المطلوب إعادة كلمة مروره', t: 'multi', req: 1, o: PWR.SYS.map((x) => x[0]), oi: Object.fromEntries(PWR.SYS), os: 'lg', ic: 'o3d:key', hint: 'اختر حساباً أو أكثر.' },
+    { k: 'people', l: 'الأشخاص المطلوب إعادة كلمة المرور لهم', t: 'table', req: 1, o: ['الاسم', 'الرقم العسكري'], ic: 'o3d:team', hint: 'صف لكل شخص. اكتب الرقم العسكري فيُكمل الاسم تلقائياً إن كان صاحبه مسجلاً، و«إضافتي» يضيفك أنت.' },
+    { k: 'warn', l: 'لا تكتب أي كلمة مرور في البلاغ أو الردود. يتواصل معك الفني لتسليم كلمة المرور الجديدة.', t: 'alert', ic: 'o3d:shield' }
+  ],
+  can: () => !!Auth.user && (Auth.can('categories.manage') || Auth.can('settings')),
+  /* إنشاء الفئة في التثبيتات القائمة: بعد أول مزامنة ناجحة حتى لا تُكتب فوق نسخة الخادم */
+  async ensure() {
+    if (!PWR.can() || PWR._busy || PWR._done) return;
+    if (Sync.on && !Sync.lastAt) return;
+    PWR._busy = 1;
+    try {
+      if (Data.c.categories.get(PWR.ID) || (await DB.get('categories', PWR.ID))) { PWR._done = 1; return; }
+      const f = await DB.get('meta', 'seed:pwreset'); if (f && f.value) { PWR._done = 1; return; }
+      await DB.put('categories', { id: PWR.ID, name: PWR.NAME, illustration: 'key', order: 4.5, updatedAt: now() });
+      await DB.put('meta', { key: 'seed:pwreset', value: now() });
+      await Data.refresh('categories'); PWR._done = 1;
+    } catch (e) { console.warn('pw_reset seed', e); } finally { PWR._busy = 0; }
+  },
+  cols(f) { const cs = tableCols(f || {}); return { ni: cs.findIndex((c) => /^الاسم/.test(c.l)), mi: cs.findIndex((c) => /الرقم العسكري/.test(c.l)), ri: cs.findIndex((c) => /الرتبة/.test(c.l)), cs }; },
+  digits: (s) => String(s || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).trim(),
+  users: () => Data.list('users').filter((u) => u.active !== 0 && !isSysAccount(u)),
+  byNo(no) { const m = PWR.digits(no); return m ? PWR.users().find((u) => PWR.digits(u.militaryNo) === m) || null : null; },
+  byName(nm) { const n = normalizeAr(String(nm || '').trim()); if (!n) return null; const hits = PWR.users().filter((u) => normalizeAr(u.name) === n); return hits.length === 1 ? hits[0] : null; },
+  /* حساب «نظام البلاغات» لصف من الجدول */
+  account(row, c) { return (c.mi >= 0 && PWR.byNo(row[c.mi])) || (c.ni >= 0 && PWR.byName(row[c.ni])) || null; },
+  resetModal(uId, tId) {
+    const u = Data.c.users.get(uId); if (!u) return null;
+    return (async () => {
+      const res = await UI.modal({
+        title: `كلمة مرور نظام البلاغات: ${u.name}`, icon: 'key', size: 'md',
+        body: html`<div class="banner tone-sky">${UI.icon('info')}<div class="grow">تظهر كلمة المرور مرة واحدة بعد الحفظ لتسليمها لصاحب الحساب${pwForce() ? '، ويُطلب منه تغييرها عند أول دخول' : ''}. لا تكتبها في ردود البلاغ.</div></div>
+          <div class="field mt"><label>طريقة الإصدار</label><div class="seg">${[['random', 'توليد عشوائية', 'refresh'], ['military', 'الرقم العسكري', 'card'], ['manual', 'كتابة يدوية', 'edit']].map(([k, l, ic]) => html`<label><input type="radio" name="mode" value="${k}"${k === 'random' ? raw(' checked') : ''}><span>${UI.icon(ic)}${l}</span></label>`)}</div></div>
+          ${UI.field({ name: 'pw', label: 'كلمة المرور', placeholder: 'تُملأ تلقائياً حسب الطريقة', dir: 'ltr', wide: true })}
+          ${pwForce() ? UI.field({ name: 'must', type: 'switch', text: 'إلزامه بتغييرها عند الدخول' }, 1) : ''}`,
+        onMount: (form) => { const pw = form.querySelector('[name="pw"]'), sync = () => { const m = (form.querySelector('input[name="mode"]:checked') || {}).value; pw.value = m === 'random' ? randomPw() : m === 'military' ? String(u.militaryNo || '').trim() : ''; pw.readOnly = m !== 'manual'; }; UI.on(form, 'change', 'input[name="mode"]', sync); sync(); },
+        actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تعيين كلمة المرور', kind: 'primary', icon: 'check', submit: true, handler: async (form) => { const v = UI.formValues(form); if (String(v.pw || '').length < 4) throw new AppError('اكتب كلمة مرور من 4 أحرف على الأقل'); return Data.users.setPassword(u.id, v.pw, Number(v.must) ? 1 : 0); } }]
+      });
+      if (!res) return null;
+      if (tId) { try { await Data.tickets.comment(tId, `أُعيد تعيين كلمة مرور حساب «${u.name}» في نظام البلاغات.`, true); } catch (e) { console.warn(e); } }
+      await UI.modal({ title: 'كلمة المرور الجديدة', icon: 'key', size: 'sm', body: html`<p class="muted">سلّمها لصاحب الحساب <b>${u.name}</b> شخصياً:</p><div class="pw-show ltr">${res}</div><p class="hint mt">لن تظهر مرة أخرى، ولم تُكتب في البلاغ.</p>`, actions: [{ label: 'تم', kind: 'primary' }] });
+      return res;
+    })();
+  }
+};
+/* الإعداد المدمج للفئة (يُستبدل بإعداد المحرر إن عُدّل) */
+CAT_FORMS[PWR.ID] = PWR.fields();
+QUICK_TITLES[PWR.ID] = ['نسيت كلمة المرور', 'الحساب مقفل بعد محاولات خاطئة', 'انتهت صلاحية كلمة المرور', 'كلمة المرور لا تعمل'];
+CAT_BASE[PWR.ID] = [];
+CAT_DESC[PWR.ID] = 'اذكر رسالة الخطأ إن ظهرت، ومتى آخر دخول ناجح. لا تكتب كلمة المرور القديمة ولا أي كلمة مرور.';
+CAT_ILLU[PWR.ID] = 'key';
+CatIcon.DEF[PWR.ID] = 'lock';
+setTimeout(() => PWR.ensure(), 6000); setInterval(() => PWR.ensure(), 60000);
+/* عنوان تلقائي: «إعادة تعيين كلمة المرور — شبكة الشرطة، الإيميل (3 أشخاص)» */
+{
+  const t0 = Forms.title;
+  Forms.title = (id, v) => {
+    if (id === PWR.ID) {
+      const sys = String((v && v.systems) || '').split('، ').filter(Boolean), n = Array.isArray(v && v.people) ? v.people.length : 0;
+      if (sys.length || n) return `إعادة تعيين كلمة المرور${sys.length ? ` — ${sys.join('، ')}` : ''}${n > 1 ? ` (${arCount(n, PWR.PEOPLE)})` : ''}`;
+    }
+    return t0(id, v);
+  };
+}
+/* لكل شخص اسم ورقم عسكري معاً */
+{
+  const sm0 = Forms.sysMissing;
+  Forms.sysMissing = (catId, view, st) => {
+    const out = sm0(catId, view, st); if (catId !== PWR.ID) return out;
+    Forms.def(catId).filter((f) => f.t === 'table' && f.req).forEach((f) => {
+      const c = PWR.cols(f), tb = view.querySelector(`[data-cftable="${f.k}"]`); if (!tb || c.ni < 0 || c.mi < 0) return;
+      const bad = []; tb.querySelectorAll('tbody tr').forEach((tr, i) => { const cells = [...tr.querySelectorAll('[data-cfcell]')], n = String((cells[c.ni] || {}).value || '').trim(), m = String((cells[c.mi] || {}).value || '').trim(); if ((n || m) && !(n && m)) bad.push([n ? cells[c.mi] : cells[c.ni], i + 1]); });
+      if (bad.length) out.push([bad[0][0], f.l, `اكتب الاسم والرقم العسكري لكل شخص — ${bad.length > 1 ? 'الصفوف' : 'الصف'} ${bad.map((x) => fmtNum(x[1])).join('، ')}`]);
+    });
+    return out;
+  };
+}
+/* زر «إضافتي» في كل جدول فيه الاسم والرقم العسكري */
+{
+  const th0 = Forms.tableHTML;
+  Forms.tableHTML = (f, val) => {
+    const out = String(th0(f, val)), c = PWR.cols(f);
+    if (c.ni < 0 || c.mi < 0 || !Auth.user) return raw(out);
+    return raw(out.replace(/<\/div>$/, `<button type="button" class="btn btn-ghost btn-sm" data-cftme title="إضافة اسمك ورقمك العسكري">${UI.icon('user')} إضافتي</button><datalist id="cfPeopleDL"></datalist></div>`));
+  };
+}
+{
+  const cellsOf = (tr) => [...tr.querySelectorAll('[data-cfcell]')];
+  const colsOf = (tb) => { const hs = [...tb.querySelectorAll('thead th')].map((th) => th.textContent.trim()); return { ni: hs.findIndex((h) => /^الاسم/.test(h)), mi: hs.findIndex((h) => /الرقم العسكري/.test(h)), ri: hs.findIndex((h) => /الرتبة/.test(h)) }; };
+  const fillRow = (cells, c, u, force) => {
+    let ch = false;
+    if (c.ni >= 0 && cells[c.ni] && (force || !cells[c.ni].value.trim())) { cells[c.ni].value = u.name; ch = true; }
+    if (c.mi >= 0 && cells[c.mi] && (force || !cells[c.mi].value.trim()) && u.militaryNo) { cells[c.mi].value = u.militaryNo; ch = true; }
+    if (c.ri >= 0 && cells[c.ri] && (force || !cells[c.ri].value)) { const r = Data.nameOf('ranks', u.rankId, ''); if (r) { cells[c.ri].value = r; ch = true; } }
+    if (ch) { const tr = cells[0].closest('tr'); tr.classList.remove('cf-filled'); void tr.offsetWidth; tr.classList.add('cf-filled'); }
+    return ch;
+  };
+  document.addEventListener('change', (e) => {
+    const cell = e.target.closest && e.target.closest('[data-cftable] [data-cfcell]'); if (!cell) return;
+    const tb = cell.closest('[data-cftable]'), c = colsOf(tb); if (c.ni < 0 || c.mi < 0) return;
+    const cells = cellsOf(cell.closest('tr')), i = cells.indexOf(cell);
+    if (i === c.mi) { cell.value = PWR.digits(cell.value); const u = PWR.byNo(cell.value); if (u) fillRow(cells, c, u, false); }
+    else if (i === c.ni) { const u = PWR.byName(cell.value); if (u) fillRow(cells, c, u, false); }
+  });
+  /* قائمة الأسماء المقترحة تُبنى عند أول تركيز على خانة الاسم */
+  document.addEventListener('focusin', (e) => {
+    const cell = e.target.closest && e.target.closest('[data-cftable] input[data-cfcell]'); if (!cell) return;
+    const tb = cell.closest('[data-cftable]'), c = colsOf(tb), i = cellsOf(cell.closest('tr')).indexOf(cell); if (i !== c.ni || c.mi < 0) return;
+    const dl = tb.querySelector('#cfPeopleDL'); if (!dl) return;
+    if (!dl.dataset.built) { dl.innerHTML = PWR.users().slice(0, 3000).map((u) => `<option value="${esc(u.name)}">${esc(Data.nameOf('ranks', u.rankId, '') || '')}</option>`).join(''); dl.dataset.built = '1'; }
+    cell.setAttribute('list', 'cfPeopleDL'); cell.setAttribute('autocomplete', 'off');
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-cftme]'); if (!b || !Auth.user) return;
+    e.preventDefault();
+    const tb = b.closest('[data-cftable]'), c = colsOf(tb), body = tb.querySelector('tbody'), me = Data.c.users.get(Auth.user.id) || Auth.user;
+    if ([...body.querySelectorAll('tr')].some((tr) => { const cs = cellsOf(tr); return c.mi >= 0 && me.militaryNo && PWR.digits((cs[c.mi] || {}).value) === PWR.digits(me.militaryNo); })) { UI.toast('أنت مضاف في الجدول', 'info', 2200); return; }
+    let tr = [...body.querySelectorAll('tr')].find((x) => cellsOf(x).every((i) => !String(i.value || '').trim()));
+    if (!tr) { const last = body.lastElementChild; tr = last.cloneNode(true); cellsOf(tr).forEach((i) => { i.value = ''; }); body.appendChild(tr); }
+    fillRow(cellsOf(tr), c, me, true);
+    tb.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+/* صفحة البلاغ: جداول الأشخاص جدولاً، والخيارات المتعددة شارات بأيقوناتها، وزر إعادة التعيين لحسابات «نظام البلاغات» */
+{
+  const su0 = Forms.summary;
+  Forms.summary = (t) => {
+    const e = t.extra || {}, fs = e.fields || [];
+    if ((Array.isArray(e.inkLines) && e.inkLines.length) || !fs.length) return su0(t);
+    const defs = new Map(Forms.def(t.categoryId).map((f) => [f.k, f]));
+    const hasT = fs.some((f) => Array.isArray(f.rows) && f.rows.length), hasI = fs.some((f) => (defs.get(f.key) || {}).oi);
+    if (!hasT && !hasI) return su0(t);
+    const plain = fs.filter((f) => !(Array.isArray(f.rows) && f.rows.length)), tabs = fs.filter((f) => Array.isArray(f.rows) && f.rows.length);
+    const sysTxt = String((fs.find((f) => f.key === 'systems') || {}).value || ''), staffPw = t.categoryId === PWR.ID && Auth.can('users.password') && /البلاغات/.test(sysTxt);
+    const val = (f) => { const d = defs.get(f.key); if (d && d.oi && typeof f.value === 'string') { const parts = f.value.split('، ').filter(Boolean); return html`<span class="tk-ochips">${parts.map((p) => html`<span class="tk-ochip">${d.oi[p] ? refIcon(d.oi[p], p) : ''}${p}</span>`)}</span>`; } return f.value; };
+    const tbl = (f) => {
+      const c = PWR.cols(defs.get(f.key) || { o: f.cols }), cols = f.cols && f.cols.length ? f.cols : c.cs.map((x) => x.l), acc = staffPw && c.mi >= 0;
+      return html`<div class="tk-ptbl mt"><div class="tk-ptbl-h">${UI.icon('users')}<b>${f.label}</b><span class="chip tone-sky">${arCount(f.rows.length, PWR.PEOPLE)}</span></div><div class="table-wrap"><table class="table"><thead><tr><th class="c">#</th>${cols.map((x) => html`<th>${x}</th>`)}${acc ? html`<th>حساب نظام البلاغات</th>` : ''}</tr></thead><tbody>${f.rows.map((r, i) => { const u = acc ? PWR.account(r, c) : null; return html`<tr><td class="c">${fmtNum(i + 1)}</td>${cols.map((_, j) => html`<td${/الرقم/.test(cols[j]) ? raw(' class="ltr" style="text-align:start"') : ''}>${r[j] || '—'}</td>`)}${acc ? html`<td>${u ? html`<div class="tk-pwacc"><span class="faint small ltr">${u.username || ''}</span>${OPEN.includes(t.status) ? html`<button type="button" class="btn btn-sm btn-soft" data-tkpw="${u.id}" data-tkid="${t.id}">${UI.icon('key')} إعادة التعيين</button>` : ''}</div>` : html`<span class="faint small">لا حساب بهذا الرقم</span>`}</td>` : ''}</tr>`; })}</tbody></table></div></div>`;
+    };
+    return html`${plain.length ? html`<dl class="kv cat-kv mt">${plain.map((f) => html`<dt>${UI.icon('tag')}${f.label}</dt><dd>${val(f)}</dd>`)}</dl>` : ''}${tabs.map(tbl)}`;
+  };
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-tkpw]'); if (!b) return; e.preventDefault(); PWR.resetModal(b.dataset.tkpw, b.dataset.tkid).catch(UI.error); });
+}
+
 /* ══════════ الجولة 77: محطات العمل — سحب الأجهزة بينها، والدمج، والحذف الجماعي، والتسمية باسم جهاز فيها ══════════
    - اسحب أي جهاز من مشهد المحطة وأفلته على محطة أخرى في المكتب نفسه فينتقل (وحدة واحدة في كل سحب)،
      أو على «الأجهزة المشتركة» أو شريط «إخراج من المحطة» فيبقى في عهدة المكتب بلا محطة. ومن المشتركة إلى محطة يُربط بها.
