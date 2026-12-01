@@ -11551,7 +11551,7 @@ const READY_NOTES = ['أعد تشغيل الجهاز قبل تقديم البل�
 const catDraft = (id) => {
   const c = Data.c.categories.get(id) || {}, cf = catCfg(id) || {};
   const fields = Forms.def(id).map(({ by, fallback, ...f }) => JSON.parse(JSON.stringify(f)));
-  return { name: c.name || '', image: CatIcon.ref(id), order: c.order || 0, hidden: c.hidden ? 1 : 0, titleLabel: Forms.titleLabel(id), titleFrom: cf.titleFrom || '', descHint: Forms.descHint(id), quickTitles: [...Forms.quickTitles(id)], notes: [...Forms.notes(id)], noteIc: [...(Array.isArray(cf.noteIc) ? cf.noteIc : [])], base: [...Forms.baseShow(id)], attachReq: cf.attachReq ? 1 : 0, attachLabel: cf.attachLabel || '', sys: JSON.parse(JSON.stringify(cf.sys || {})), fields, eform: { on: 0, title: `استمارة ${c.name || ''}`.trim(), signs: [...EFORM_SIGNS], notes: [], noDownload: 0, ...JSON.parse(JSON.stringify(eformOf(id) || {})) } };
+  return { name: c.name || '', image: CatIcon.ref(id), order: c.order || 0, hidden: c.hidden ? 1 : 0, titleLabel: Forms.titleLabel(id), titleFrom: cf.titleFrom || '', mtrack: cf.mtrack || '', descHint: Forms.descHint(id), quickTitles: [...Forms.quickTitles(id)], notes: [...Forms.notes(id)], noteIc: [...(Array.isArray(cf.noteIc) ? cf.noteIc : [])], base: [...Forms.baseShow(id)], attachReq: cf.attachReq ? 1 : 0, attachLabel: cf.attachLabel || '', sys: JSON.parse(JSON.stringify(cf.sys || {})), fields, eform: { on: 0, title: `استمارة ${c.name || ''}`.trim(), signs: [...EFORM_SIGNS], notes: [], noDownload: 0, ...JSON.parse(JSON.stringify(eformOf(id) || {})) } };
 };
 Data.catAdmin = {
   guard() { if (!canCatAdmin()) throw new AppError('لا تملك صلاحية إدارة البلاغات'); },
@@ -11720,7 +11720,8 @@ Pages.catEditor = async (ctx) => {
       ${UI.panel({ title: 'المرفقات والمستند وخانات النظام', icon: 'clip', body: html`<div class="form-grid">
         <div class="field wide">${UI.field({ name: 'ceAttach', type: 'switch', text: 'إلزام الموظف بإرفاق ملف أو صورة مع البلاغ' }, d.attachReq)}</div>
         <div class="field wide"><label>ما المرفق المطلوب؟</label><input data-d="attachLabel" value="${d.attachLabel}" placeholder="مثال: صورة البطاقة التالفة، خطاب الاعتماد"></div>
-        <div class="field wide">${UI.field({ name: 'ceDevice', type: 'switch', text: 'إظهار خانة «اسم الجهاز على الشبكة»' }, d.base.includes('deviceName') ? 1 : 0)}</div></div>
+        <div class="field wide">${UI.field({ name: 'ceDevice', type: 'switch', text: 'إظهار خانة «اسم الجهاز على الشبكة»' }, d.base.includes('deviceName') ? 1 : 0)}</div>
+        ${MT.on() ? TKMT.fieldHTML(d.mtrack, id) : ''}</div>
         <div class="row mt" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-soft" data-catdoc="${id}">${UI.icon('file')} مستند الفئة ${c.formFile ? `(${c.formFile.name})` : '(استمارة للتحميل)'}</button><button type="button" class="btn btn-soft" data-act="owners">${UI.icon('users')} المسؤولون عن الفئة (${fmtNum(owners.length)})</button></div>` })}
       <div class="ce-danger">${builtIn ? html`<button class="btn btn-ghost" data-act="reset">${UI.icon('undo')} استعادة الإعداد الأصلي</button>` : ''}<button class="btn btn-ghost" data-act="copy">${UI.icon('copy')} نسخ الفئة</button><button class="btn btn-ghost danger" data-act="del">${UI.icon('trash')} حذف الفئة</button></div>
     </div><aside class="ce-side">${UI.panel({ title: 'المعاينة المباشرة', icon: 'eye', body: html`<div id="cePreview"></div>` })}</aside></div>`);
@@ -19696,7 +19697,7 @@ Router.add('/send-maint', 'mtrack.read|mtrack.manage', Pages.mtrack, 'إرسال
       const box = document.querySelector(`[data-tkmt="${CSS.escape(t.id)}"]`); if (!box) return;
       const list = (await MT.list()).filter((r) => r.ticketRef && (r.ticketRef === t.number || r.ticketRef === t.id));
       if (!box.isConnected) return;
-      if (!list.length && !MT.canManage()) { box.remove(); return; }
+      if (!list.length && (!MT.canManage() || !TKMT.on(t.categoryId))) { box.remove(); return; }
       box.innerHTML = String(UI.panel({ title: MT.name(), icon: 'tools', tools: MT.canManage() ? html`<button type="button" class="btn btn-ghost btn-sm" data-mtfrom="${t.id}">${UI.icon('plus')} إرسال جهاز</button>` : '',
         body: list.length ? html`<div class="list">${list.map((r) => { const S = MT.stage(r.status); return html`<a class="list-row" href="#/send-maint?m=${r.id}"><span class="mt-dot tone-${r.tone || S.tone}"></span><div class="grow"><b>${r.device.name}</b><div class="t-sub ltr">${r.number}</div></div>${UI.chip(S.tone, S.label, S.icon)}</a>`; })}</div>` : html`<p class="hint">لم يُرسل جهاز من هذا البلاغ إلى الصيانة.</p>` }));
     }, 60);
@@ -32141,6 +32142,36 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 86: قسم «إرسال إلى الصيانة» في صفحة البلاغ حسب الفئة ══════════
+   طلبات الأحبار وإعادة تعيين كلمة المرور والبريد والبطاقات والأنظمة لا يُرسل فيها جهاز إلى الصيانة، فلا يظهر فيها القسم.
+   لكل فئة إعداد في محرر الفئة: تلقائي (الافتراضي)، أو يظهر دائماً، أو مخفي.
+   - تلقائي: مخفي في فئات الطلبات والحسابات والأنظمة، وظاهر في فئات الأجهزة (حاسب، طابعة، شبكة، ماسح، أخرى) وفي كل فئة جديدة.
+   - البلاغ الذي أُرسل منه جهاز فعلاً يبقى القسم ظاهراً فيه بسجلاته مهما كان الإعداد، حتى لا تختفي متابعة قائمة. */
+const TKMT = {
+  OFF: () => ['ink', PWR.ID, 'email', 'card', 'path_code', 'backup', 'software', 'service_request'],
+  mode: (catId) => { const m = String((catCfg(catId) || {}).mtrack || ''); return m === 'on' || m === 'off' ? m : ''; },
+  auto: (catId) => !TKMT.OFF().includes(catId),
+  on: (catId) => { const m = TKMT.mode(catId); return m ? m === 'on' : TKMT.auto(catId); },
+  /* الاختيار في محرر الفئة */
+  fieldHTML(mode, catId) {
+    const m = mode === 'on' || mode === 'off' ? mode : '', a = TKMT.auto(catId);
+    return html`<div class="field wide"><label>قسم «${MT.name()}» في صفحة البلاغ</label><select data-d="mtrack">
+      <option value=""${m ? '' : raw(' selected')}>تلقائي: ${a ? 'يظهر (فئة أجهزة)' : 'مخفي (طلب لا يُرسل فيه جهاز)'}</option>
+      <option value="on"${m === 'on' ? raw(' selected') : ''}>يظهر دائماً</option>
+      <option value="off"${m === 'off' ? raw(' selected') : ''}>مخفي</option></select>
+      <small class="hint">لا يظهر للفني زر «إرسال جهاز» في بلاغات هذه الفئة إن كان مخفياً. البلاغ الذي أُرسل منه جهاز فعلاً يبقى القسم ظاهراً فيه.</small></div>`;
+  }
+};
+/* حفظ الإعداد مع إعداد الفئة */
+{
+  const c3 = Data.catAdmin.clean.bind(Data.catAdmin);
+  Data.catAdmin.clean = function (d) {
+    const r = c3(d), m = String((d && d.mtrack) || '');
+    if (m === 'on' || m === 'off') r.mtrack = m; else delete r.mtrack;
+    return r;
+  };
+}
 
 /* ══════════ الجولة 85: «نوع الطلب» يغني عن «موضوع الطلب» ══════════
    ١) في الفئة التي فيها خانة اختيار «نوع الطلب» (أو نوع المشكلة/العطل/الخدمة) تختفي خانة الموضوع من نموذج البلاغ،
