@@ -8157,6 +8157,18 @@ a.pc-stk:hover{filter:brightness(.95);text-decoration:none}
 .tk-al.tone-red svg{animation:tt-ring 1.8s ease-in-out infinite;transform-origin:50% 20%}
 @media (prefers-reduced-motion:reduce){.tab.tt.alarm .tt-ic svg,.tab.tt.alarm .count.on,.tk-al.tone-red svg{animation:none}}
 
+/* ══════════ الجولة 85: «نوع الطلب» يغني عن «موضوع الطلب» ══════════ */
+.ttl-auto{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-radius:12px;border:1px dashed rgba(var(--accent),.45);background:rgba(var(--accent),.06);font-size:13px;color:var(--ink-2)}
+.ttl-auto[hidden]{display:none}
+.ttl-auto>.ic{width:16px;height:16px;color:rgb(var(--accent));flex:none}
+.ttl-auto i{font-style:normal;font-weight:700}
+.ttl-auto b{color:var(--ink);font-weight:800}
+.ttl-hint{display:block;margin:-2px 0 6px;color:rgb(var(--accent));font-weight:600}
+.ttl-hint[hidden]{display:none}
+.fs-mock.ttl-fsauto{display:flex;align-items:center;gap:6px;border-style:dashed;color:rgb(var(--accent));background:rgba(var(--accent),.06)}
+.fs-mock.ttl-fsauto .ic{width:14px;height:14px;flex:none}
+.ttl-state{display:block;margin-top:4px;line-height:1.55}
+
 /* ══════════ الجولة 84: صور فئات واقعية، وبطاقات بإضاءة استوديو، وصورة حقيقية تملأ البطاقة ══════════ */
 /* الجسم يرتفع عن ظله الأرضي */
 .r3d .r3-obj,.r3d .r3-sh{transform-box:fill-box;transform-origin:50% 50%;transition:transform .5s var(--spring),opacity .5s var(--ease)}

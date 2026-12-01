@@ -2412,7 +2412,7 @@ Pages.newTicket = async (ctx) => {
       ${UI.panel({ title: 'تفاصيل البلاغ', icon: 'edit', body: html`<form id="tkForm" novalidate class="stack" style="gap:16px">
         <div class="chosen">${UI.illu('cat:' + c.id)}<div class="grow"><div class="faint small">الفئة المختارة</div><b style="font-size:16px">${c.name}</b></div><button type="button" class="btn btn-ghost btn-sm" data-act="back1">${UI.icon('edit')} تغيير</button>${canCatAdmin() ? html`<button type="button" class="btn btn-soft btn-sm fs-live" data-act="fsedit" title="عدّل خانات هذا النموذج ونصوصه وإلزاميتها مباشرة">${UI.icon('sliders')} تعديل النموذج</button>` : ''}</div>
         <div data-svcnote></div>${Pages.catNotes(c.id)}${Pages.categoryFormBar(c.id)}<div id="catFields">${Forms.render(c.id, st.x || {})}</div>${c.id === 'card' ? Forms.personsBlock(st.persons || []) : ''}${c.id === 'path_code' ? Forms.codeBlock(st.codes || []) : ''}
-        <div class="field"><label for="tt">${Forms.titleLabel(c.id)}<em>*</em></label><input id="tt" name="title" maxlength="120" placeholder="${catCfg(c.id) ? 'اكتب عنواناً مختصراً وواضحاً' : 'مثال: الطابعة في مكتب 12 لا تطبع'}" value="${st.title || ''}">${Forms.quickTitles(c.id).length ? html`<div class="quick-chips" style="margin-top:6px">${Forms.quickTitles(c.id).map((x) => html`<button type="button" class="qchip" data-quick="${x}">${x}</button>`)}</div>` : ''}</div>
+        ${TTL.noteHTML()}<div class="field" data-ttlf><label for="tt">${Forms.titleLabel(c.id)}<em>*</em></label><small class="hint ttl-hint" data-ttlhint hidden></small><input id="tt" name="title" maxlength="120" placeholder="${catCfg(c.id) ? 'اكتب عنواناً مختصراً وواضحاً' : 'مثال: الطابعة في مكتب 12 لا تطبع'}" value="${st.title || ''}">${Forms.quickTitles(c.id).length ? html`<div class="quick-chips" style="margin-top:6px">${Forms.quickTitles(c.id).map((x) => html`<button type="button" class="qchip" data-quick="${x}">${x}</button>`)}</div>` : ''}</div>
         <div class="field"><label for="td">${Forms.sys(c.id, 'desc').l}${Forms.sys(c.id, 'desc').req ? html`<em>*</em>` : ''}</label><textarea id="td" name="description" rows="4" placeholder="${Forms.descHint(c.id)}">${st.description || ''}</textarea><div class="desc-tools" data-desctools></div></div>
         <div class="field"><label>مدى تأثير المشكلة</label><div class="seg" role="radiogroup">${Object.entries(PRIORITY).reverse().map(([k, p]) => html`<label class="tone-${p.tone}"><input type="radio" name="priority" value="${k}"${(st.priority || 'medium') === k ? raw(' checked') : ''}><span><i class="dot"></i>${p.label}<small class="faint">${PRIO_HINT[k]}</small></span></label>`)}</div><small class="hint" id="slaHint"></small></div>
         ${Forms.baseFields(c.id, st)}
@@ -2428,6 +2428,8 @@ Pages.newTicket = async (ctx) => {
     UI.bindOrgChain(form, { value: (form.querySelector('[name="unitId"]') || {}).value || '' });
     if (cf) cf.addEventListener('change', (e) => { const key = String((e.target || {}).name || '').slice(2); const defs = Forms.def(c.id); const deps = defs.some((f) => f.dep === key || (f.showIf && Object.keys(f.showIf).includes(key))); const vals = Forms.values(cf); st.x = vals; if (deps) cf.innerHTML = String(Forms.render(c.id, vals)); const sug = Forms.title(c.id, vals); if (sug && (!title.value.trim() || title.dataset.auto === '1')) { title.value = sug; title.dataset.auto = '1'; title.dispatchEvent(new Event('input')); } });
     title.addEventListener('input', () => { if (title.dataset.auto === '1' && cf && title.value !== Forms.title(c.id, Forms.values(cf))) title.dataset.auto = ''; });
+    /* الجولة 85: «نوع الطلب» يغني عن الموضوع */
+    { const tw = $('[data-ttlf]', form), tn = $('[data-ttlauto]', form), sync = () => TTL.apply(tw, title, c.id, cf ? Forms.values(cf) : {}, { note: tn }); if (cf) cf.addEventListener('change', sync); sync(); }
     const slaHint = () => { const p = UI.formValues(form).priority || 'medium', s = Data.c.settings.sla[p]; $('#slaHint', view).textContent = `الوقت المستهدف للحل: ${fmtDuration(s.resolve * MIN)}، وأول استجابة خلال ${fmtDuration(s.respond * MIN)}`; };
     slaHint(); form.addEventListener('change', slaHint);
     const suggest = debounce(async () => {
@@ -2473,7 +2475,7 @@ Pages.newTicket = async (ctx) => {
     Forms.def(st.cat).filter((f) => f.req && Forms.visible(f, v) && !v[f.k]).forEach((f) => mark(cf && cf.querySelector(`[name="x_${f.k}"]`), f.l));
     $$('.persons-box input[required], .persons-box [data-req]', form).forEach((el) => { if (!String(el.value || '').trim()) mark(el, el.placeholder || 'بيانات الشخص'); });
     Forms.sysMissing(st.cat, view, st).forEach(([el, label, msg]) => mark(el, label, msg));
-    if (String(st.title || '').trim().length < 3) mark($('#tt', view), Forms.titleLabel(st.cat), 'اكتب عنواناً واضحاً (3 أحرف على الأقل)');
+    if (TTL.need(st.cat, st.x || {}) && String(st.title || '').trim().length < 3) mark($('#tt', view), Forms.titleLabel(st.cat), 'اكتب عنواناً واضحاً (3 أحرف على الأقل)');
     if (catFormRequired(st.cat) && !files.length) mark($('#drop', view), 'مستند الفئة', 'أرفق مستند الفئة بعد تعبئته (إلزامي لهذه الفئة)');
     else if (Forms.attachReq(st.cat) && !files.length) mark($('#drop', view), 'المرفقات', Forms.attachMsg(st.cat));
     return out;
@@ -3193,7 +3195,7 @@ async function boot() {
     if (Auth.user && !(await Auth.restore())) { UI.toast('انتهت الجلسة، يرجى تسجيل الدخول مجدداً', 'warn'); Shell.unmount(); Router.resolve(); }
   }, 60000);
   window.addEventListener('unhandledrejection', (e) => { if (e.reason instanceof AppError) { UI.toast(e.reason.message, 'error'); e.preventDefault(); } });
-  window.App = { get DIC() { return DIC; }, get CatIcon() { return CatIcon; }, get ImgLib() { return ImgLib; }, get CATSTYLE() { return CATSTYLE; }, get R3D() { return R3D; }, get CATT() { return CATT; }, get WSS() { return WSS; }, get CMV() { return CMV; }, get NIC() { return NIC; }, get LNM() { return LNM; }, get CIMP() { return CIMP; }, get WSP() { return WSP; }, get NT() { return NT; }, get MDB() { return MDB; }, get MDL() { return MDL; }, get VPV() { return VPV; }, get VFU() { return VFU; }, get SVX() { return SVX; }, get INVT() { return INVT; }, get INVR() { return INVR; }, get OPC() { return OPC; }, get VED() { return VED; }, get VL() { return VL; }, get html() { return html; }, get raw() { return raw; }, InvLock, DB, Data, Auth, Router, UI, Crypto, Pages, Fav, copyText, Snd, TvSound, Stats, Medals, XL, Forms, Spec, Escalate, AutoClose, Cart, Sync, ChatAutoClose, Presence, Custody, Handover, AnnTpl, Nav, NoteSweep, Surveys, Ratings, Engage, PrintCat, PP, VD, VTPL, XM, VAULT, FF, FEAT, XCFG, VL, VLS, OrgScope, OrgLog, PERM_KEYS };
+  window.App = { get DIC() { return DIC; }, get CatIcon() { return CatIcon; }, get ImgLib() { return ImgLib; }, get CATSTYLE() { return CATSTYLE; }, get R3D() { return R3D; }, get CATT() { return CATT; }, get TTL() { return TTL; }, get WSS() { return WSS; }, get CMV() { return CMV; }, get NIC() { return NIC; }, get LNM() { return LNM; }, get CIMP() { return CIMP; }, get WSP() { return WSP; }, get NT() { return NT; }, get MDB() { return MDB; }, get MDL() { return MDL; }, get VPV() { return VPV; }, get VFU() { return VFU; }, get SVX() { return SVX; }, get INVT() { return INVT; }, get INVR() { return INVR; }, get OPC() { return OPC; }, get VED() { return VED; }, get VL() { return VL; }, get html() { return html; }, get raw() { return raw; }, InvLock, DB, Data, Auth, Router, UI, Crypto, Pages, Fav, copyText, Snd, TvSound, Stats, Medals, XL, Forms, Spec, Escalate, AutoClose, Cart, Sync, ChatAutoClose, Presence, Custody, Handover, AnnTpl, Nav, NoteSweep, Surveys, Ratings, Engage, PrintCat, PP, VD, VTPL, XM, VAULT, FF, FEAT, XCFG, VL, VLS, OrgScope, OrgLog, PERM_KEYS };
   const b = $('#boot'); if (b) b.remove();
   window.__sqBooted = true; clearTimeout(window.__sqWatch); const slow = $('#bootSlow'); if (slow) slow.remove();
   await Router.resolve();
@@ -11549,7 +11551,7 @@ const READY_NOTES = ['أعد تشغيل الجهاز قبل تقديم البل�
 const catDraft = (id) => {
   const c = Data.c.categories.get(id) || {}, cf = catCfg(id) || {};
   const fields = Forms.def(id).map(({ by, fallback, ...f }) => JSON.parse(JSON.stringify(f)));
-  return { name: c.name || '', image: CatIcon.ref(id), order: c.order || 0, hidden: c.hidden ? 1 : 0, titleLabel: Forms.titleLabel(id), descHint: Forms.descHint(id), quickTitles: [...Forms.quickTitles(id)], notes: [...Forms.notes(id)], noteIc: [...(Array.isArray(cf.noteIc) ? cf.noteIc : [])], base: [...Forms.baseShow(id)], attachReq: cf.attachReq ? 1 : 0, attachLabel: cf.attachLabel || '', sys: JSON.parse(JSON.stringify(cf.sys || {})), fields, eform: { on: 0, title: `استمارة ${c.name || ''}`.trim(), signs: [...EFORM_SIGNS], notes: [], noDownload: 0, ...JSON.parse(JSON.stringify(eformOf(id) || {})) } };
+  return { name: c.name || '', image: CatIcon.ref(id), order: c.order || 0, hidden: c.hidden ? 1 : 0, titleLabel: Forms.titleLabel(id), titleFrom: cf.titleFrom || '', descHint: Forms.descHint(id), quickTitles: [...Forms.quickTitles(id)], notes: [...Forms.notes(id)], noteIc: [...(Array.isArray(cf.noteIc) ? cf.noteIc : [])], base: [...Forms.baseShow(id)], attachReq: cf.attachReq ? 1 : 0, attachLabel: cf.attachLabel || '', sys: JSON.parse(JSON.stringify(cf.sys || {})), fields, eform: { on: 0, title: `استمارة ${c.name || ''}`.trim(), signs: [...EFORM_SIGNS], notes: [], noDownload: 0, ...JSON.parse(JSON.stringify(eformOf(id) || {})) } };
 };
 Data.catAdmin = {
   guard() { if (!canCatAdmin()) throw new AppError('لا تملك صلاحية إدارة البلاغات'); },
@@ -11686,7 +11688,7 @@ Pages.catEditor = async (ctx) => {
     box.innerHTML = String(html`<div class="chosen">${raw(ImgLib.html(d.image, 'cat-ic'))}<div class="grow"><div class="faint small">معاينة ما يراه الموظف</div><b style="font-size:17px">${d.name || '—'}</b></div></div>
       ${d.notes.filter(Boolean).length || d.attachReq ? html`<div class="cat-notes">${UI.icon('info')}<div class="grow"><b>قبل تقديم الطلب</b><ul>${d.notes.map((x, i) => [x, (d.noteIc || [])[i]]).filter(([x]) => x).map(([x, ic]) => html`<li${ic ? raw(' class="has-ic"') : ''}>${ic ? html`<span class="cn-ic">${refIcon(ic)}</span>` : ''}${x}</li>`)}${d.attachReq ? html`<li class="req">${d.attachLabel ? `إرفاق ${d.attachLabel} إلزامي` : 'إرفاق ملف أو صورة إلزامي'}</li>` : ''}</ul></div></div>` : ''}
       <div data-pvfields>${Forms.render('__pv', pv)}</div>
-      <div class="field"><label>${d.titleLabel || 'عنوان مختصر للمشكلة'}<em>*</em></label><input placeholder="…">${d.quickTitles.filter(Boolean).length ? html`<div class="quick-chips" style="margin-top:6px">${d.quickTitles.filter(Boolean).map((x) => html`<button type="button" class="qchip">${x}</button>`)}</div>` : ''}</div>
+      <div class="field"${TTL.srcOf(d.fields, d.titleFrom, id) ? raw(' hidden') : ''}><label>${d.titleLabel || 'عنوان مختصر للمشكلة'}<em>*</em></label><input placeholder="…">${d.quickTitles.filter(Boolean).length ? html`<div class="quick-chips" style="margin-top:6px">${d.quickTitles.filter(Boolean).map((x) => html`<button type="button" class="qchip">${x}</button>`)}</div>` : ''}</div>
       <div class="field"><label>وصف المشكلة</label><textarea rows="2" placeholder="${d.descHint || ''}"></textarea></div>
       ${d.base.includes('deviceName') ? html`<div class="field"><label>اسم الجهاز على الشبكة</label><input placeholder="مثال: NZWSQP00WS001"></div>` : ''}`);
   };
@@ -11701,6 +11703,7 @@ Pages.catEditor = async (ctx) => {
       ${UI.panel({ title: 'الصورة والمسمى', icon: 'tag', body: html`<div class="ce-id"><button type="button" class="ce-img" data-act="img" title="تغيير الصورة">${raw(ImgLib.html(d.image, 'cat-ic'))}<span>${UI.icon('photo')} تغيير</span></button><div class="grow form-grid">
         <div class="field wide"><label>اسم الفئة<em>*</em></label><input data-d="name" value="${d.name}"></div>
         <div class="field"><label>مسمى خانة العنوان</label><input data-d="titleLabel" value="${d.titleLabel}" placeholder="عنوان مختصر للمشكلة"></div>
+        <div class="field"><label>مصدر موضوع الطلب</label><select data-d="titleFrom">${TTL.optsHTML(d.fields, d.titleFrom, id)}</select></div>
         <div class="field"><label>الترتيب</label><input type="number" min="0" data-d="order" value="${d.order}"></div>
         <div class="field wide"><label>النص الإرشادي في خانة الوصف</label><input data-d="descHint" value="${d.descHint}"></div>
         <div class="field wide"><label>عناوين جاهزة <small class="faint">— عنوان في كل سطر، تظهر أزراراً تحت خانة العنوان</small></label><textarea data-d="quickTitles" rows="3">${lines(d.quickTitles)}</textarea></div>
@@ -22146,7 +22149,7 @@ Pages.formStudio = (host, opts) => {
     return html`<div class="fs-sysz">
       ${id === 'path_code' ? people('codes', ['الاسم الكامل', 'الرقم العسكري']) : ''}
       ${id === 'card' ? people('persons', ['الاسم الكامل', 'الرتبة', 'الرقم العسكري']) : ''}
-      ${sysEl('title', html`<div class="field"><div class="fs-lab">${UI.icon('edit')}<input class="fs-in fs-l" data-fsd="titleLabel" value="${d.titleLabel}" placeholder="عنوان مختصر للمشكلة" aria-label="مسمى خانة العنوان"><em>*</em>${lock()}</div><div class="fs-mock"><span>يكتبه الموظف أو يختار من العناوين الجاهزة</span></div>
+      ${sysEl('title', html`<div class="field"><div class="fs-lab">${UI.icon('edit')}<input class="fs-in fs-l" data-fsd="titleLabel" value="${d.titleLabel}" placeholder="عنوان مختصر للمشكلة" aria-label="مسمى خانة العنوان"><em>*</em>${lock()}</div>${TTL.fsMock(d, id)}
         <div class="fs-sub">${UI.icon('sparkle')} عناوين جاهزة يضغطها الموظف:</div><div class="fs-qts">${qt.map((x, i) => html`<span class="qchip fs-qt"><input class="fs-in" data-fsqt="${i}" value="${x}" style="width:${optW(x)}!important"><button type="button" data-fsqtdel="${i}" title="حذف">${UI.icon('x')}</button></span>`)}<input class="fs-in fs-qtnew" data-fsqtnew placeholder="+ عنوان جاهز — Enter"></div></div>`)}
       ${sysEl('desc', html`<div class="field"><div class="fs-lab">${UI.icon('paper')}${sysLab('desc')}${reqBtn('desc')}</div><textarea class="fs-in fs-mock" data-fsd="descHint" rows="2" placeholder="النص الإرشادي داخل خانة الوصف (اختياري)">${d.descHint}</textarea></div>`)}
       ${sysEl('prio', html`<div class="field"><div class="fs-lab">${UI.icon('alert')}<span>مدى تأثير المشكلة</span>${lock('ثابت لكل الفئات')}</div><div class="fs-mock fs-prio">${Object.values(PRIORITY).reverse().map((p) => html`<span class="tone-${p.tone}"><i class="dot"></i>${p.label}</span>`)}</div></div>`)}
@@ -22175,7 +22178,7 @@ Pages.formStudio = (host, opts) => {
         ${nts.length || d.attachReq ? html`<div class="cat-notes">${UI.icon('info')}<div class="grow"><b>قبل تقديم الطلب</b><ul>${nts.map(([x, ic]) => html`<li${ic ? raw(' class="has-ic"') : ''}>${ic ? html`<span class="cn-ic">${refIcon(ic)}</span>` : ''}${x}</li>`)}${d.attachReq ? html`<li class="req">${d.attachLabel ? `إرفاق ${d.attachLabel} إلزامي` : 'إرفاق ملف أو صورة إلزامي'}</li>` : ''}</ul></div></div>` : ''}
         <div data-fspv>${Forms.render('__pv', st.pv)}</div>
         ${id === 'path_code' ? Forms.codeBlock([]) : ''}${id === 'card' ? Forms.personsBlock([]) : ''}
-        <div class="field"><label>${d.titleLabel || 'عنوان مختصر للمشكلة'}<em>*</em></label><input data-fstitle placeholder="…">${(d.quickTitles || []).filter(Boolean).length ? html`<div class="quick-chips" style="margin-top:6px">${d.quickTitles.filter(Boolean).map((q) => html`<button type="button" class="qchip">${q}</button>`)}</div>` : ''}</div>
+        <div class="field"${TTL.srcOf(d.fields, d.titleFrom, id) ? raw(' hidden') : ''}><label>${d.titleLabel || 'عنوان مختصر للمشكلة'}<em>*</em></label><input data-fstitle placeholder="…">${(d.quickTitles || []).filter(Boolean).length ? html`<div class="quick-chips" style="margin-top:6px">${d.quickTitles.filter(Boolean).map((q) => html`<button type="button" class="qchip">${q}</button>`)}</div>` : ''}</div>
         <div class="field"><label>${S('desc').l}${S('desc').req ? html`<em>*</em>` : ''}</label><textarea data-fsdesc rows="3" placeholder="${d.descHint || ''}"></textarea></div>
         <div class="form-grid">${UI.field({ name: 'fs_contact', label: S('contact').l, required: !!S('contact').req })}${d.base.includes('deviceName') ? UI.field({ name: 'fs_device', label: S('device').l, required: !!S('device').req, placeholder: 'مثال: NZWSQP00WS001' }) : ''}</div>
         <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-primary" data-fscheck>${UI.icon('check')} جرّب الإرسال: فحص الخانات المطلوبة</button></div>`;
@@ -22188,7 +22191,7 @@ Pages.formStudio = (host, opts) => {
     Forms.def('__pv').filter((f) => f.req && Forms.visible(f, v) && !v[f.k]).forEach((f) => mk($r(`[data-fspv] [name="x_${f.k}"]`), f.l));
     if (id === 'path_code' && S('codes').req && !Forms.readCodes($r('[data-codes]')).length) mk($r('[data-codes]'), S('codes').l, 'أضف شخصاً واحداً على الأقل بالاسم والرقم العسكري');
     if (id === 'card' && S('persons').req && !Forms.readPersons($r('[data-persons]')).length) mk($r('[data-persons]'), S('persons').l, 'أضف شخصاً واحداً على الأقل');
-    if (String(($r('[data-fstitle]') || {}).value || '').trim().length < 3) mk($r('[data-fstitle]'), d.titleLabel || 'العنوان', 'اكتب عنواناً واضحاً (3 أحرف على الأقل)');
+    if (!TTL.srcOf(d.fields, d.titleFrom, id) && String(($r('[data-fstitle]') || {}).value || '').trim().length < 3) mk($r('[data-fstitle]'), d.titleLabel || 'العنوان', 'اكتب عنواناً واضحاً (3 أحرف على الأقل)');
     if (S('desc').req && !String(($r('[data-fsdesc]') || {}).value || '').trim()) mk($r('[data-fsdesc]'), S('desc').l);
     if (S('contact').req && !String(($r('[name="fs_contact"]') || {}).value || '').trim()) mk($r('[name="fs_contact"]'), S('contact').l);
     if (d.base.includes('deviceName') && S('device').req && !String(($r('[name="fs_device"]') || {}).value || '').trim()) mk($r('[name="fs_device"]'), S('device').l);
@@ -22239,7 +22242,8 @@ Pages.formStudio = (host, opts) => {
         ${k === 'device' && !d.base.includes('deviceName') ? '' : sw(`data-fssysreqsw="${k}"`, S(k).req, k === 'codes' || k === 'persons' ? 'إلزامي: شخص واحد على الأقل' : 'إلزامي: لا يُرسل البلاغ دونه')}
         ${k === 'codes' || k === 'persons' ? html`<div class="field"><label>نص إرشادي أسفل القائمة</label><input data-fssyshint="${k}" value="${S(k).hint || ''}" placeholder="اختياري"></div>` : ''}
         ${k === 'device' ? sw('data-fsdevice', d.base.includes('deviceName'), 'إظهار الخانة للموظف') : ''}` : ''}
-      ${k === 'title' ? html`<div class="field"><label>المسمى</label><input data-fsd="titleLabel" value="${d.titleLabel}" placeholder="عنوان مختصر للمشكلة"></div>` : ''}
+      ${k === 'title' ? html`<div class="field"><label>المسمى</label><input data-fsd="titleLabel" value="${d.titleLabel}" placeholder="عنوان مختصر للمشكلة"></div>
+        <div class="field"><label>مصدر موضوع الطلب</label><select data-fsd="titleFrom">${TTL.optsHTML(d.fields, d.titleFrom, id)}</select><small class="hint ttl-state">${TTL.stateText(d.fields, d.titleFrom, id)}</small></div>` : ''}
       ${k === 'desc' ? html`<div class="field"><label>النص الإرشادي داخل الخانة</label><input data-fsd="descHint" value="${d.descHint}"></div>` : ''}
       ${k === 'attach' ? html`${sw('data-fsattsw', d.attachReq, 'إرفاق ملف أو صورة إلزامي')}${d.attachReq ? html`<div class="field"><label>ما المرفق المطلوب؟</label><input data-fsd="attachLabel" value="${d.attachLabel}" placeholder="مثال: صورة البطاقة التالفة"></div>` : ''}` : ''}
       ${['prio', 'org'].includes(k) || k === 'title' ? html`<p class="fs-lockp">${UI.icon('lock')} ${k === 'prio' ? 'ثابت لكل الفئات' : 'إلزامي دائماً'}</p>` : ''}</div>`;
@@ -22322,7 +22326,7 @@ Pages.formStudio = (host, opts) => {
   root.addEventListener('input', (e) => {
     const t = e.target; if (st.view === 'try') return;
     if (t.matches('[data-fsq]')) { st.q = t.value; filterBank(); return; }
-    if (t.dataset.fsd) { const k = t.dataset.fsd; d[k] = t.value; typed(); if (k === 'name') { const x = $r('[data-fsttl]'); if (x) x.textContent = t.value; } $$(`[data-fsd="${k}"]`, root).forEach((x) => { if (x !== t) x.value = t.value; }); return; }
+    if (t.dataset.fsd) { const k = t.dataset.fsd; d[k] = t.value; typed(); if (k === 'titleFrom') { draw(); return; } if (k === 'name') { const x = $r('[data-fsttl]'); if (x) x.textContent = t.value; } $$(`[data-fsd="${k}"]`, root).forEach((x) => { if (x !== t) x.value = t.value; }); return; }
     if (t.matches('[data-fsnote]')) { d.notes[Number(t.dataset.fsnote)] = t.value; typed(); return; }
     if (t.matches('[data-fsqt]')) { d.quickTitles[Number(t.dataset.fsqt)] = t.value; t.style.setProperty('width', optW(t.value), 'important'); typed(); return; }
     if (t.matches('[data-fssysl]')) { setS(t.dataset.fssysl, 'l', t.value); typed(); $$(`[data-fssysl="${t.dataset.fssysl}"]`, root).forEach((x) => { if (x !== t) x.value = t.value; }); return; }
@@ -32138,6 +32142,75 @@ document.addEventListener('click', (e) => {
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
 
+/* ══════════ الجولة 85: «نوع الطلب» يغني عن «موضوع الطلب» ══════════
+   ١) في الفئة التي فيها خانة اختيار «نوع الطلب» (أو نوع المشكلة/العطل/الخدمة) تختفي خانة الموضوع من نموذج البلاغ،
+      ويُبنى عنوان البلاغ تلقائياً من النوع المختار، ويظهر سطر صغير بالعنوان الذي سيُرسل.
+   ٢) إن اختار الموظف «أخرى» أو «... آخر» تظهر خانة الموضوع ليكتبه بنفسه، وتعود الأزرار الجاهزة تحتها.
+   ٣) لكل فئة «مصدر موضوع الطلب» في استوديو النماذج ومحرر الفئة: تلقائي، أو خانة بعينها، أو يكتبه الموظف دائماً.
+   ٤) نافذة تعديل البلاغ تتبع القاعدة نفسها، ولا تُخفي عنواناً قديماً كُتب يدوياً. */
+const TTL = {
+  RX: /^نوع\s+(ال)?(طلب|مشكلة|عطل|خدمة|إجراء|اجراء)/,
+  OTHER: /^(أخرى|اخرى|آخر|اخر|غير ذلك|أخرى\s*\(.*\))$|\s(آخر|أخرى|اخرى)$/,
+  CUSTOM: () => ['ink', PWR.ID],
+  pickable: (fields) => (fields || []).filter((f) => ['choice', 'select'].includes(f.t) && !f.showIf && !f.dep && String(f.l || '').trim()),
+  /* الخانة التي تغني عن الموضوع، أو null */
+  srcOf(fields, mode, catId) {
+    const m = String(mode || ''); if (m === '_manual') return null;
+    const list = TTL.pickable(fields);
+    if (m) return list.find((f) => f.k === m) || null;
+    if (TTL.CUSTOM().includes(catId)) return null;
+    return list.find((f) => TTL.RX.test(String(f.l || '').trim())) || null;
+  },
+  src: (catId) => { try { return TTL.srcOf(Forms.def(catId), (catCfg(catId) || {}).titleFrom, catId); } catch (_) { return null; } },
+  isOther: (v) => TTL.OTHER.test(String(v || '').trim()),
+  /* تظهر خانة الموضوع؟ بلا مصدر، أو اختار «أخرى»، أو لم يختر نوعاً والخانة غير إلزامية */
+  need(catId, vals) { const f = TTL.src(catId); if (!f) return true; const v = String((vals || {})[f.k] || '').trim(); return TTL.isOther(v) || (!v && !f.req); },
+  /* العنوان المبني هو النوع المختار وحده (لا أرقام ولا نصوص من بقية الخانات) */
+  derive(catId, vals) {
+    const f = TTL.src(catId); if (!f) return '';
+    const v = String((vals || {})[f.k] || '').trim(); if (!v || TTL.isOther(v)) return '';
+    /* عنوان البلاغ لا يقل عن 3 أحرف: نوع قصير جداً يُكمَّل باسم الفئة */
+    return (v.length < 3 ? `${v} — ${Data.nameOf('categories', catId, 'بلاغ')}` : v).slice(0, 120);
+  },
+  /* تطبيق القاعدة على خانة الموضوع: wrap حاوية الخانة، input حقل العنوان */
+  apply(wrap, input, catId, vals, opt = {}) {
+    if (!wrap || !input) return;
+    const f = TTL.src(catId), d = TTL.derive(catId, vals), cur = String(input.value || '').trim();
+    let hide = !TTL.need(catId, vals);
+    if (opt.init && hide && cur && d && cur !== d) hide = false; /* عنوان قديم كُتب يدوياً يبقى ظاهراً للتعديل */
+    if (hide && d) {
+      if (input.value !== d) { input.value = d; input.dispatchEvent(new Event('input', { bubbles: true })); }
+      input.dataset.auto = '1';
+    } else if (!hide && f && TTL.isOther((vals || {})[f.k]) && input.dataset.auto === '1') { input.value = ''; input.dataset.auto = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    wrap.hidden = hide;
+    const hint = wrap.querySelector('[data-ttlhint]');
+    if (hint) { const show = !!(f && !hide && TTL.isOther((vals || {})[f.k])); hint.hidden = !show; if (show) hint.textContent = `اخترت «${(vals || {})[f.k]}» في «${f.l}»، فاكتب موضوع طلبك هنا.`; }
+    const note = opt.note;
+    if (note) { note.hidden = !(hide && d); const b = note.querySelector('[data-ttlv]'); if (b) b.textContent = d; const l = note.querySelector('[data-ttll]'); if (l && f) l.textContent = f.l; }
+  },
+  /* سطر العنوان التلقائي في نموذج البلاغ */
+  noteHTML: () => html`<div class="ttl-auto" data-ttlauto hidden>${UI.icon('sparkle')}<span>موضوع البلاغ يُؤخذ من «<i data-ttll>نوع الطلب</i>»:</span><b data-ttlv></b></div>`,
+  /* اختيار المصدر في المحررين */
+  optsHTML(fields, mode, catId) {
+    const list = TTL.pickable(fields), m = String(mode || ''), auto = TTL.srcOf(fields, '', catId);
+    return html`<option value=""${m ? '' : raw(' selected')}>تلقائي${auto ? `: من «${auto.l}»` : ' (لا توجد خانة «نوع الطلب»، فيكتبه الموظف)'}</option>
+      <option value="_manual"${m === '_manual' ? raw(' selected') : ''}>يكتبه الموظف دائماً</option>
+      ${list.map((f) => html`<option value="${f.k}"${m === f.k ? raw(' selected') : ''}>من خانة «${f.l}»</option>`)}`;
+  },
+  stateText(fields, mode, catId) { const f = TTL.srcOf(fields, mode, catId); return f ? `لا تظهر خانة الموضوع للموظف: يُبنى عنوان البلاغ من «${f.l}»، وتظهر الخانة فقط إن اختار «أخرى».` : 'يكتب الموظف موضوع الطلب بنفسه، أو يختاره من العناوين الجاهزة.'; },
+  /* المعاينة في الاستوديو */
+  fsMock(d, catId) { const f = TTL.srcOf(d.fields, d.titleFrom, catId); return f ? html`<div class="fs-mock ttl-fsauto">${UI.icon('sparkle')}<span>يُؤخذ تلقائياً من «${f.l}»، ولا يظهر للموظف إلا إن اختار «أخرى»</span></div>` : html`<div class="fs-mock"><span>يكتبه الموظف أو يختار من العناوين الجاهزة</span></div>`; }
+};
+/* حفظ «مصدر موضوع الطلب» مع إعداد الفئة */
+{
+  const c2 = Data.catAdmin.clean.bind(Data.catAdmin);
+  Data.catAdmin.clean = function (d) {
+    const r = c2(d), tf = String((d && d.titleFrom) || '');
+    if (tf === '_manual' || (tf && TTL.pickable(d.fields).some((f) => f.k === tf))) r.titleFrom = tf; else delete r.titleFrom;
+    return r;
+  };
+}
+
 /* ══════════ الجولة 84: صور واقعية لفئات البلاغات، وبطاقات فئات بإضاءة استوديو، وصورة حقيقية تملأ البطاقة ══════════
    ١) 18 صورة مدمجة بأسلوب تصوير استوديو (معدن مصقول، زجاج بانعكاس، ظل تلامس) بمرجع «r3d:الاسم»، وتصبح الافتراضية لكل الفئات.
    ٢) الصور المجسمة اللامعة المختارة سابقاً تظهر بنظيرها الواقعي، وما رفعه المشرف يبقى. ويمكن العودة للنمط اللامع من «الإعدادات ← الصور».
@@ -33379,7 +33452,7 @@ const TKE = {
       title: `تعديل البلاغ ${t0.number || ''}`, icon: 'edit', size: 'lg',
       body: html`<div class="tke">
         ${staff && !mine ? html`<div class="field"><label>الفئة</label><select class="input" name="tkcat">${cats.map((c) => html`<option value="${c.id}"${c.id === cat ? raw(' selected') : ''}>${c.name}</option>`)}</select><small class="hint">تغيير الفئة يعرض خاناتها، وما تشابه اسمه يبقى كما هو.</small></div>` : ''}
-        <div class="field"><label data-tketl>${Forms.titleLabel(cat)} <em class="req-star">*</em></label><input class="input" name="tktitle" value="${t0.title || ''}" maxlength="160" autocomplete="off"></div>
+        ${TTL.noteHTML()}<div class="field" data-ttlf><label data-tketl>${Forms.titleLabel(cat)} <em class="req-star">*</em></label><small class="hint ttl-hint" data-ttlhint hidden></small><input class="input" name="tktitle" value="${t0.title || ''}" maxlength="160" autocomplete="off"></div>
         <div class="tke-cf" data-tkecf>${Forms.render(cat, TKE.values(t0))}</div>
         <div class="field" data-tkedev${dev(cat) ? '' : raw(' hidden')}><label>اسم الجهاز على الشبكة</label><input class="input ltr" name="tkdev" value="${t0.deviceName || ''}" autocomplete="off"></div>
         <div class="field"><label>وصف المشكلة</label><textarea class="input" name="tkdesc" rows="4">${t0.description || ''}</textarea></div>
@@ -33387,6 +33460,9 @@ const TKE = {
         <p class="hint">${UI.icon('info')} يُسجَّل ما تغيّر في سجل البلاغ${mine ? (t0.assigneeId ? '، ويصل إشعار إلى الفني المستلم' : '') : '، ويصل إشعار إلى مقدم البلاغ'}.</p></div>`,
       onMount: (form) => {
         const cf = $('[data-tkecf]', form);
+        const ttlSync = (init) => TTL.apply($('[data-ttlf]', form), form.querySelector('[name="tktitle"]'), cat, Forms.values(cf), { init, note: $('[data-ttlauto]', form) });
+        form.addEventListener('change', (e) => { if (e.target.closest('[data-tkecf]') || e.target.name === 'tkcat') ttlSync(false); });
+        setTimeout(() => ttlSync(true), 0);
         cf.addEventListener('change', (e) => {
           if (e.target.closest('[data-inklines],[data-cftable]')) return;
           const key = String((e.target || {}).name || '').slice(2), defs = Forms.def(cat);
@@ -33396,8 +33472,8 @@ const TKE = {
         if (cs) cs.addEventListener('change', () => { const keep = Forms.values(cf); cat = cs.value; cf.innerHTML = String(Forms.render(cat, keep)); $('[data-tketl]', form).innerHTML = String(html`${Forms.titleLabel(cat)} <em class="req-star">*</em>`); $('[data-tkedev]', form).hidden = !dev(cat); UI.hydrate(cf); });
       },
       actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'حفظ التعديل', kind: 'primary', icon: 'check', submit: true, handler: async (form) => {
-        const cf = $('[data-tkecf]', form), v = Forms.values(cf), title = String(form.querySelector('[name="tktitle"]').value || '').trim();
-        if (title.length < 3) throw new AppError('اكتب عنواناً واضحاً (3 أحرف على الأقل)');
+        const cf = $('[data-tkecf]', form), v = Forms.values(cf), title = String(form.querySelector('[name="tktitle"]').value || '').trim() || String(t0.title || '');
+        if (title.length < 3 && !$('[data-ttlf]', form).hidden) throw new AppError('اكتب عنواناً واضحاً (3 أحرف على الأقل)');
         const ib = $('[data-inklines]', cf);
         if (ib) { const bad = InkReq.problems(InkReq.state(ib)); if (bad.length) { InkReq.markBad(ib, bad); throw new AppError(InkReq.badText(bad, InkReq.state(ib).length)); } }
         const miss = Forms.missing(cat, v); if (miss.length) throw new AppError(`أكمل: ${miss.join('، ')}`);
