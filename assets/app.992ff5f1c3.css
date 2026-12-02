@@ -8777,3 +8777,18 @@ html[data-lite="1"] .ct3-card{transform:none!important}
 .ct3-kb.cm .ct3-kbi b{font-size:12px}
 .cm-row .ct3-kb.cm{margin:0;justify-content:flex-end;flex-wrap:nowrap}
 @media (max-width:760px){.cm-row .ct3-kb.cm{display:none}}
+/* الجولة 87: محتوى التقرير داخل نموذج مصمم، وسبب «أقرب موقع» في استيراد العهدة */
+.vl-rpt{color:inherit;line-height:1.5}
+.vl-doc .vl-rpt table{width:100%;border-collapse:collapse;margin:0 0 3mm;font-size:inherit;break-inside:auto}
+.vl-doc .vl-rpt th,.vl-doc .vl-rpt td{border:.3mm solid var(--rb,#c9c2b1);padding:1.2mm 1.8mm;vertical-align:top}
+.vl-doc .vl-rpt th{background:var(--rh,#f6f2e8);color:var(--rc,#111);font-weight:700}
+.vl-doc .vl-rpt.z tbody tr:nth-child(even)>td{background:rgba(0,0,0,.028)}
+.vl-doc .vl-rpt thead{display:table-header-group}
+.vl-doc .vl-rpt tr{break-inside:avoid}
+.vl-doc .vl-rpt .n{text-align:center;white-space:nowrap}
+.vl-doc .vl-rpt h3,.vl-doc .vl-rpt h4{color:var(--ra,#8a6a22);margin:3mm 0 1.5mm;font-size:1.18em;font-weight:800}
+.vl-doc .vl-rpt h3 small{color:#666;font-weight:600;font-size:.8em;margin-inline-start:6px}
+.vl-doc .vl-rpt section{break-inside:auto}
+.vl-doc .vl-rpt .inv-pt tfoot td{background:var(--rh,#f6f2e8);border-top:.5mm solid var(--ra,#8a6a22)}
+.vl-doc .vl-rpt .inv-pt .inv-g td{background:var(--rh,#efe9da);border-top:.5mm solid var(--ra,#8a6a22)}
+.cimp-why{display:block;margin-top:3px;font-size:11px;line-height:1.4;max-width:240px}

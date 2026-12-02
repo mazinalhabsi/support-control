@@ -3609,27 +3609,35 @@ const XL = (() => {
     const z = unzip(buf), get = async (n) => text(z.get(n));
     const wbx = await get('xl/workbook.xml'); if (!wbx) throw new AppError('الملف لا يحتوي على مصنف Excel');
     const relsx = await get('xl/_rels/workbook.xml.rels'), rels = new Map(relsx ? all(parseXML(relsx), 'Relationship').map((r) => [r.getAttribute('Id'), r.getAttribute('Target')]) : []);
-    const ssx = await get('xl/sharedStrings.xml'), shared = ssx ? all(parseXML(ssx), 'si').map((si) => all(si, 't').filter((t) => !t.parentNode || t.parentNode.localName !== 'rPh').map((t) => t.textContent).join('')) : [];
+    const ssx = await get('xl/sharedStrings.xml'), ssd = ssx ? all(parseXML(ssx), 'si') : [], shared = ssd.map((si) => all(si, 't').filter((t) => !t.parentNode || t.parentNode.localName !== 'rPh').map((t) => t.textContent).join(''));
+    /* الجولة 87: الخط المشطوب (علامة شائعة لجهاز غير موجود في الكشف) من أنماط الخلايا، أو من نص مشطوب كله داخل الخلية */
+    const on = (el) => !!el && !/^(0|false)$/i.test(el.getAttribute('val') || '');
+    const ssStrike = ssd.map((si) => { const rs = all(si, 'r'); return rs.length > 0 && rs.every((r) => { const tx = all(r, 't').map((t) => t.textContent).join('').trim(); return !tx || on(all(r, 'strike')[0]); }); });
+    let xfStrike = [];
+    try { const stx = await get('xl/styles.xml'); if (stx) { const sd = parseXML(stx), fontsEl = all(sd, 'fonts')[0], xfsEl = all(sd, 'cellXfs')[0]; const fs = fontsEl ? [...fontsEl.children].filter((e) => e.localName === 'font').map((f) => on([...f.children].find((e) => e.localName === 'strike'))) : []; xfStrike = xfsEl ? [...xfsEl.children].filter((e) => e.localName === 'xf').map((x) => !!fs[Number(x.getAttribute('fontId')) || 0]) : []; } } catch (_) { xfStrike = []; }
     const sheets = [];
     for (const s of all(parseXML(wbx), 'sheet')) {
       const idAttr = [...s.attributes].find((a) => a.localName === 'id' && a.name !== 'sheetId'), rid = idAttr ? idAttr.value : '';
       let target = (rels.get(rid) || `worksheets/sheet${sheets.length + 1}.xml`).replace(/^\/+/, ''); if (!target.startsWith('xl/')) target = `xl/${target}`;
       const x = await get(target); if (!x) continue;
-      const rows = [];
+      const rows = [], strike = [];
       const sx = parseXML(x);
       for (const r of all(sx, 'row')) {
-        const arr = []; let ci = 0;
+        const arr = []; let ci = 0, nv = 0, ns = 0;
         for (const c of all(r, 'c')) {
           const ref = c.getAttribute('r'); if (ref) ci = colIndex(ref.replace(/[0-9]/g, ''));
-          const t = c.getAttribute('t'), vEl = all(c, 'v')[0]; let v = '';
-          if (t === 's') v = vEl ? shared[Number(vEl.textContent)] || '' : '';
+          const t = c.getAttribute('t'), vEl = all(c, 'v')[0]; let v = '', st = !!xfStrike[Number(c.getAttribute('s')) || 0];
+          if (t === 's') { const k = vEl ? Number(vEl.textContent) : -1; v = k >= 0 ? shared[k] || '' : ''; if (ssStrike[k]) st = true; }
           else if (t === 'inlineStr') v = all(c, 't').map((n) => n.textContent).join('');
           else if (vEl) { v = vEl.textContent; if (t !== 'str' && /^-?\d+\.0+$/.test(v)) v = v.replace(/\.0+$/, ''); }
+          if (String(v).trim()) { nv++; if (st) ns++; }
           arr[ci] = v; ci += 1;
         }
-        const idx = Number(r.getAttribute('r')); rows[idx ? idx - 1 : rows.length] = Array.from(arr, (v) => (v == null ? '' : String(v).trim()));
+        const idx = Number(r.getAttribute('r')), ri = idx ? idx - 1 : rows.length; rows[ri] = Array.from(arr, (v) => (v == null ? '' : String(v).trim()));
+        /* السطر مشطوب إن شُطبت أغلب خاناته المكتوبة */
+        if (ns && ns * 2 >= nv) strike.push(ri);
       }
-      sheets.push({ name: s.getAttribute('name'), rows: Array.from(rows, (r) => r || []), merges: all(sx, 'mergeCell').map((m) => m.getAttribute('ref')).filter(Boolean) });
+      sheets.push({ name: s.getAttribute('name'), rows: Array.from(rows, (r) => r || []), merges: all(sx, 'mergeCell').map((m) => m.getAttribute('ref')).filter(Boolean), strike });
     }
     if (!sheets.length) throw new AppError('لا توجد أوراق عمل في الملف');
     return sheets;
@@ -7949,7 +7957,7 @@ Pages.worklog = async (ctx) => {
   });
   UI.on(ctx.view, 'click', '[data-act="print"]', () => {
     const rows = ctx.rows || [], m = ctx.meta || {};
-    UI.print(html`<h2 style="text-align:center">تقرير أعمال القسم</h2><p style="text-align:center">الفترة من ${fmtDate(m.from)} إلى ${fmtDate(m.to)} — ${arCount(rows.length, AR.item).replace('صنف', 'عمل').replace('أصناف', 'أعمال')}</p>
+    RPT.next('rpt_works'); UI.print(html`<h2 style="text-align:center">تقرير أعمال القسم</h2><p style="text-align:center">الفترة من ${fmtDate(m.from)} إلى ${fmtDate(m.to)} — ${arCount(rows.length, AR.item).replace('صنف', 'عمل').replace('أصناف', 'أعمال')}</p>
       <table><tr><th>م</th><th>التاريخ</th><th>العمل</th><th>النوع</th><th>الإدارة</th><th>المنفّذ</th><th>ساعات</th></tr>
       ${rows.map((r, i) => html`<tr><td>${i + 1}</td><td>${fmtDate(r.at)}</td><td>${r.title}</td><td>${workType(r.type).l}</td><td>${(r.departmentText || Data.nameOf('departments', r.departmentId, ''))}</td><td>${Data.userName(r.userId)}</td><td>${r.hours || ''}</td></tr>`)}</table>
       ${UI.signBlock([{ title: 'مُعدّ التقرير', userId: Auth.user.id }])}`, 'تقرير أعمال القسم');
@@ -8130,7 +8138,7 @@ Pages.worksDeptReport = async ({ idx, items, cwd, preset = [] }) => {
     downloadBlob(XL.write([{ name: 'ملخص الإدارات', widths: [30, 10, 10, 10, 14, 10, 10, 10], rows: summary }, { name: 'التفاصيل', widths: [26, 36, 30, 14, 10, 22, 12, 12], rows: detail }]), `الأعمال-حسب-الإدارة-${dateInput(now())}.xlsx`);
     UI.toast('تم تصدير التقرير'); return;
   }
-  UI.print(html`<h2 style="text-align:center">تقرير الأعمال حسب الإدارة</h2><p style="text-align:center;margin:-4px 0 12px">${scope ? `النطاق: ${idx.pathName(cwd)}` : 'كل المجلدات'}${res.form.status ? ` — الحالة: ${WORK_STATUS[res.form.status].label}` : ''}</p>
+  RPT.next('rpt_works'); UI.print(html`<h2 style="text-align:center">تقرير الأعمال حسب الإدارة</h2><p style="text-align:center;margin:-4px 0 12px">${scope ? `النطاق: ${idx.pathName(cwd)}` : 'كل المجلدات'}${res.form.status ? ` — الحالة: ${WORK_STATUS[res.form.status].label}` : ''}</p>
     <table><tr><th>الإدارة</th><th>الإجمالي</th>${Object.values(WORK_STATUS).map((s) => html`<th>${s.label}</th>`)}</tr>${groups.map((g) => html`<tr><td>${g.name}</td><td>${g.rows.length}</td>${Object.keys(WORK_STATUS).map((s) => html`<td>${cnt(g.rows, s)}</td>`)}</tr>`)}</table>
     ${groups.filter((g) => g.rows.length).map((g) => html`<h3 style="margin:16px 0 6px">${g.name} (${g.rows.length})</h3><table><tr><th>م</th><th>العمل</th><th>المجلد</th><th>الحالة</th><th>المسؤول</th><th>الموعد</th></tr>${g.rows.map((i, n) => html`<tr><td>${n + 1}</td><td>${i.title}</td><td>${idx.pathName(i.folderId)}</td><td>${WORK_STATUS[i.status].label}</td><td>${Data.userName(i.ownerId)}</td><td>${i.dueAt ? fmtDate(i.dueAt) : '—'}</td></tr>`)}</table>`)}
     <div class="sign-row two"><div>مُعدّ التقرير</div><div>اعتماد المسؤول</div></div>`, 'تقرير الأعمال حسب الإدارة');
@@ -15747,6 +15755,7 @@ const VL = {
     else if (b.type === 'notes') inner = VL.notes(b, d);
     else if (b.type === 'sigs') inner = VL.sigsTable(b, d.parties || []);
     else if (b.type === 'ret') inner = VL.ret(b, d) || (edit ? `<div class="vl-empty">${esc('تظهر هذه الخانة في سندات الإعارة وتسليم العهدة فقط')}</div>` : '');
+    else if (b.type === 'report') inner = VL.report(b, d) || (edit ? `<div class="vl-empty">${esc('يظهر هنا محتوى التقرير (ملخصه وجداوله) في نماذج التقارير')}</div>` : '');
     if (!edit && !inner) return '';
     const sel = edit && opt.selBand === b.id;
     const st = `margin-top:${b.mt != null ? b.mt : 3}mm;${b.type === 'free' ? `height:${b.h}mm;` : ''}${b.bg ? `background:${b.bg};` : ''}${b.type !== 'free' && b.pad ? `padding:${b.pad}mm;` : ''}`;
@@ -16066,6 +16075,7 @@ Pages.voucherDesigner = async (ctx) => {
       const cfgBody = b.type === 'free' ? html`${fld('B.h', 'ارتفاع القسم (مم)', 'num', 1)}${fld('B.bg', 'خلفية القسم', 'color', 'clear')}<div class="vle-tbtn">${Object.entries(VL_EL_TYPES).map(([k, [l, ic]]) => html`<button type="button" class="btn btn-sm btn-soft" data-rb="ins:${k}">${UI.icon(ic)} ${l}</button>`)}</div><div class="vle-layers">${(b.els || []).slice().sort((x, y) => (y.z || 0) - (x.z || 0)).map((x) => html`<button type="button" class="vle-layer" data-pick="${x.id}">${UI.icon(VL_EL_TYPES[x.t][1])}<span>${x.t === 'text' ? String(x.text || '').slice(0, 26) || 'نص' : VL_EL_TYPES[x.t][0]}</span>${x.lock ? UI.icon('lock') : ''}</button>`)}</div>`
         : b.type === 'facts' ? html`${fld('B.cfg.style', 'الشكل', 'select', [['cards', 'بطاقات'], ['table', 'جدول'], ['line', 'سطر واحد']])}${fld('B.cfg.cols', 'عدد الأعمدة', 'num', 1)}${fld('B.cfg.bg', 'الخلفية', 'color')}${fld('B.cfg.lbg', 'خلفية العناوين (الجدول)', 'color')}${fld('B.cfg.lc', 'لون العناوين', 'color')}${fld('B.cfg.bc', 'لون الحدود', 'color')}${fld('B.cfg.radius', 'تدوير الزوايا', 'num', 0.5)}<p class="faint small">تتغير البيانات حسب نوع الاستمارة تلقائياً (الإدارة، القسم، المرجع، موعد الإرجاع…).</p>`
           : b.type === 'items' ? html`<p class="faint small">يمتد الجدول تلقائياً بعدد الأصناف ويدفع ما بعده للأسفل. في الاستبدال يظهر جدول الجهاز القديم تحته.</p>${colsEditor('B.cfg.cols', b.cfg.cols || (b.cfg.cols = VL_ITEM_COLS.map(([k, l, w]) => ({ k, l, w, on: k === 'sku' ? 0 : 1 }))), true)}${fld('B.cfg.hbg', 'خلفية العناوين', 'color')}${fld('B.cfg.hc', 'لون نص العناوين', 'color')}${fld('B.cfg.bc', 'لون الحدود', 'color')}<div class="vle-row">${fld('B.cfg.bw', 'سمك الحد', 'num', 0.1)}${fld('B.cfg.fs', 'حجم الخط', 'num', 0.5)}${fld('B.cfg.rowH', 'ارتفاع الصف', 'num', 0.5)}</div>${fld('B.cfg.minRows', 'أقل عدد أسطر (تكمَّل بأسطر فارغة)', 'num', 1)}${fld('B.cfg.total', 'سطر الإجمالي', 'check', null, b.cfg.total !== 0)}${fld('B.cfg.zebra', 'تظليل الأسطر بالتناوب', 'check')}`
+            : b.type === 'report' ? html`<p class="faint small">جداول التقرير وملخصه كما يُعدّها النظام، بألوان هذا القالب وخطه. يمتد على صفحات بقدر محتواه ويدفع ما بعده (التواقيع والتذييل) للأسفل.</p>${fld('B.cfg.hbg', 'خلفية عناوين الجداول', 'color')}${fld('B.cfg.hc', 'لون نص العناوين', 'color')}${fld('B.cfg.bc', 'لون الحدود', 'color')}${fld('B.cfg.acc', 'لون عناوين الأقسام', 'color')}<div class="vle-row">${fld('B.cfg.fs', 'حجم الخط (pt)', 'num', 0.5)}${fld('B.cfg.zebra', 'تظليل الصفوف بالتناوب', 'check', null, b.cfg.zebra !== 0)}</div>`
             : b.type === 'notes' ? html`${fld('B.cfg.label', 'عنوان الخانة')}${fld('B.cfg.minH', 'أقل ارتفاع (مم)', 'num', 1)}${fld('B.cfg.lc', 'لون العنوان', 'color')}${fld('B.cfg.bg', 'الخلفية', 'color')}${fld('B.cfg.bc', 'لون الحد', 'color')}<div class="vle-row">${fld('B.cfg.bw', 'سمك الحد', 'num', 0.1)}${fld('B.cfg.radius', 'التدوير', 'num', 0.5)}</div>`
               : html`${b.type === 'ret' ? html`${fld('B.cfg.title', 'عنوان الخانة', 'text', null, b.cfg.title || 'يُعبَّأ عند الإرجاع')}${fld('B.cfg.t1', 'تسمية المُعيد', 'text', null, b.cfg.t1 || 'المُعيد')}${fld('B.cfg.t2', 'تسمية مستلم الإرجاع', 'text', null, b.cfg.t2 || 'مستلم الإرجاع')}${fld('B.cfg.approver', 'سطر اعتماد المسؤول (توقيع فقط)', 'check', null, b.cfg.approver !== 0)}${fld('B.cfg.extra', 'تواقيع إضافية (سطر لكل صفة)', 'area')}` : html`${fld('B.cfg.recv', 'تسمية المستلم', 'text', null, b.cfg.recv || 'المستلم')}${fld('B.cfg.deliv', 'تسمية المُسلِّم', 'text', null, b.cfg.deliv || 'المُسلِّم')}${fld('B.cfg.appr', 'تسمية المسؤول', 'text', null, b.cfg.appr || 'اعتماد المسؤول')}${fld('B.cfg.approver', 'سطر اعتماد المسؤول (توقيع فقط)', 'check', null, b.cfg.approver !== 0)}${fld('B.cfg.subs', 'إظهار جهة كل طرف', 'check', null, b.cfg.subs !== 0)}${fld('B.cfg.extra', 'تواقيع إضافية (سطر لكل صفة)', 'area')}`}
                 <label class="vle-sl">الأعمدة</label>${colsEditor('B.cfg.cols', b.cfg.cols || (b.cfg.cols = VL_SIG_COLS.map(([k, l]) => ({ k, l, on: k === 'date' ? 0 : 1 }))), b.cfg.layout !== 'cols')}${fld('B.cfg.roleL', 'عنوان عمود الصفة', 'text', null, b.cfg.roleL || 'الصفة')}<div class="vle-row">${fld('B.cfg.rowH', 'ارتفاع الصف', 'num', 0.5)}${fld('B.cfg.fs', 'حجم الخط', 'num', 0.5)}${fld('B.cfg.bw', 'سمك الحد', 'num', 0.1)}</div>${fld('B.cfg.hbg', 'خلفية العناوين', 'color')}${fld('B.cfg.rbg', 'خلفية عمود الصفة', 'color')}${fld('B.cfg.bc', 'لون الحدود', 'color')}${fld('B.cfg.hc', 'لون التمييز', 'color')}`;
@@ -19503,7 +19513,7 @@ Pages.mtPrintReport = (rows, o) => {
   const keyOf = { status: (r) => MT.stage(r.status).label, dept: (r) => Data.nameOf('departments', r.departmentId, 'بلا إدارة'), dest: (r) => MT.destText(r) }[o.group];
   const groups = keyOf ? [...rows.reduce((m, r) => { const k = keyOf(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); return m; }, new Map())] : [['', rows]];
   const table = (list) => html`<table class="mt-rt"><thead><tr><th>م</th><th>الرقم</th><th>الجهاز</th><th>الرقم التسلسلي</th><th>الإدارة / صاحب العهدة</th><th>الجهة</th><th>المرحلة</th><th>العلامات</th><th>أُرسل</th><th>الموعد</th><th>المدة</th></tr></thead><tbody>${list.map((r, i) => html`<tr><td>${i + 1}</td><td class="ltr">${r.number}</td><td>${r.device.name}${r.device.model ? html`<br><small>${r.device.model}</small>` : ''}</td><td class="ltr">${r.device.serial || ''}</td><td>${MT.owner(r)}</td><td>${MT.destText(r)}</td><td>${MT.stage(r.status).label}${MT.late(r) ? ' (متأخر)' : ''}</td><td>${(r.labels || []).map((id) => (MT.label(id) || {}).name).filter(Boolean).join('، ')}</td><td>${r.sentAt ? fmtDate(r.sentAt) : '—'}</td><td>${r.expectedAt ? fmtDate(r.expectedAt) : '—'}</td><td>${fmtNum(MT.days(r))}</td></tr>`)}</tbody></table>`;
-  UI.print(html`<div class="mt-report"><h2 style="text-align:center">تقرير «${MT.name()}»</h2>
+  RPT.next('rpt_mt'); UI.print(html`<div class="mt-report"><h2 style="text-align:center">تقرير «${MT.name()}»</h2>
     <p style="text-align:center">${o.scope}${o.from || o.to ? ` — الفترة ${o.from ? fmtDate(o.from) : '…'} إلى ${o.to ? fmtDate(o.to) : '…'}` : ''} — ${arCount(rows.length, AR_DEVICE)}</p>
     <table class="mt-sum"><tr><th>الإجمالي</th><th>نشطة</th><th>متأخرة</th><th>جاهزة للاستلام</th><th>للإكمال</th><th>سُلّمت</th><th>متوسط مدة الصيانة</th></tr><tr><td>${fmtNum(rows.length)}</td><td>${fmtNum(cnt((r) => MT_OPEN.includes(r.status)))}</td><td>${fmtNum(cnt(MT.late))}</td><td>${fmtNum(cnt((r) => r.status === 'ready'))}</td><td>${fmtNum(cnt((r) => r.status === 'incomplete' || (r.labels || []).includes('l_complete')))}</td><td>${fmtNum(cnt((r) => r.status === 'returned'))}</td><td>${avg ? `${fmtNum(avg)} يوم` : '—'}</td></tr></table>
     ${groups.map(([k, list]) => html`${k ? html`<h3>${k} (${fmtNum(list.length)})</h3>` : ''}${table(list)}`)}
@@ -21834,7 +21844,7 @@ Pages.reportCenter = async (ctx) => {
     await RCD.prep(rows);
     const hdr = `${perText()} — ${o.deps ? RCD.depsText(o.deps) : scopeText()} — ${o.mode === 'det' ? 'تقرير تفصيلي' : 'تقرير عام'}${st.state !== 'all' ? ` — ${{ open: 'المفتوح', done: 'المنجز', late: 'المتأخر' }[st.state]}` : ''}${st.by ? ` — المنفذ: ${Data.userName(st.by)}` : ''}${RCD.catsText(st.cats) ? ` — فئات البلاغات: ${RCD.catsText(st.cats)}` : ''}`;
     const recs = (l) => html`<table class="rcd-rec"><thead><tr><th style="width:70px">التاريخ</th><th>المرجع</th><th>السجل</th><th>الفئة</th><th>الإدارة والفرع</th><th>المستفيد</th><th>المنفذ</th><th style="width:40px">العدد</th><th>الحالة</th></tr></thead><tbody>${l.slice(0, 400).map((r) => html`<tr><td>${fmtDate(r.at)}</td><td>${r.ref}</td><td>${r.title}${r.sub && r.src !== 'tickets' ? html`<div style="font-size:10px;color:#666">${r.sub}</div>` : ''}</td><td>${RCD.catOf(r) || '—'}</td><td>${where(r)}</td><td>${r.who}</td><td>${r.by}</td><td>${fmtNum(r.qty)}</td><td>${r.st.label}${r.late ? ' (متأخر)' : ''}</td></tr>`)}</tbody></table>${l.length > 400 ? html`<p style="font-size:11px">يُطبع أول 400 سجل من ${fmtNum(l.length)}؛ الكامل في ملف Excel.</p>` : ''}`;
-    UI.print(html`<div class="rc-print"><h2 style="text-align:center;margin:0 0 4px">تقرير أعمال قسم تقنية المعلومات</h2><p style="text-align:center;margin:0 0 12px">${hdr}</p>
+    RPT.next('rpt_center'); UI.print(html`<div class="rc-print"><h2 style="text-align:center;margin:0 0 4px">تقرير أعمال قسم تقنية المعلومات</h2><p style="text-align:center;margin:0 0 12px">${hdr}</p>
       ${o.sum ? RCD.overall(rows, srcs) : ''}
       ${o.srct ? html`<table><thead><tr><th>نوع التقرير</th><th>السجلات</th><th>مفتوحة</th><th>منجزة</th><th>متأخرة</th><th>مؤشرات</th></tr></thead><tbody>${srcs.map((s) => { const l = rows.filter((r) => r.src === s.k); return html`<tr><td><b>${s.l}</b></td><td>${fmtNum(l.length)}</td><td>${fmtNum(l.filter((r) => r.open).length)}</td><td>${fmtNum(l.filter((r) => r.done).length)}</td><td>${fmtNum(l.filter((r) => r.late).length)}</td><td>${rcKpi(s.k, l).filter(Boolean).join(' · ')}</td></tr>`; })}</tbody><tfoot><tr><th>الإجمالي</th><th>${fmtNum(rows.length)}</th><th>${fmtNum(rows.filter((r) => r.open).length)}</th><th>${fmtNum(rows.filter((r) => r.done).length)}</th><th>${fmtNum(rows.filter((r) => r.late).length)}</th><th></th></tr></tfoot></table>` : ''}
       ${srcs.map((s) => { const l = rows.filter((r) => r.src === s.k); return html`<section class="rcd-sec"><h3>${s.l} <small>${fmtNum(l.length)} سجل</small></h3>${o.det ? RCD.secHTML(s.k, l, o.tables, !!o.kv) : ''}${o.rec ? html`${o.det ? html`<h4 class="rcd-rh">السجلات</h4>` : ''}${recs(l)}` : ''}</section>`; })}
@@ -25910,7 +25920,7 @@ const INVR = {
     const ttl = title || INVR.title(mode);
     const f2 = [filt, `${fmtNum(groups.length)} فئة`, `${fmtNum(G.tot[2])} موديل`, `${fmtNum(G.tot[G.tot.length - 1])} قطعة`].filter(Boolean).join(' · ');
     if (out === 'xls') { downloadBlob(XL.write([{ name: mode === 'general' ? 'عام بالفئات' : 'تفصيلي', rows: INVR.xlsRows(T, ttl, f2, G) }]), `${file}-${dateInput(now())}.xlsx`); UI.toast('تم تصدير التقرير'); return; }
-    UI.print(html`<h2 style="text-align:center">${ttl}</h2><p class="inv-pf">${f2}</p>${INVR.tableHTML(T, 'inv-pt')}<div class="sign-row two"><div>مسؤول الجرد</div><div>اعتماد المسؤول</div></div>`, ttl);
+    RPT.next('rpt_inv'); UI.print(html`<h2 style="text-align:center">${ttl}</h2><p class="inv-pf">${f2}</p>${INVR.tableHTML(T, 'inv-pt')}<div class="sign-row two"><div>مسؤول الجرد</div><div>اعتماد المسؤول</div></div>`, ttl);
   },
   /* النطاق: all المخازن والإدارات، store المخزن فقط، depts عهد الإدارات فقط */
   scopeRows(rows, scope) {
@@ -27277,7 +27287,7 @@ const MDLP = {
     const thead = html`<thead><tr>${head.map((h) => html`<th${num(h) ? raw(' class="n"') : ''}>${h}</th>`)}</tr></thead>`;
     const table = groups ? html`<table class="inv-pt mdlp-t">${thead}<tbody>${groups.map((g) => html`<tr class="inv-g"><td colspan="${head.length}">${g.name}<small>${fmtNum(g.rows.length)} نموذج</small></td></tr>${g.rows.map((r) => html`<tr>${r.map(td)}</tr>`)}`)}</tbody></table>`
       : html`<table class="inv-pt mdlp-t ${lvl}">${thead}<tbody>${rows.map((r) => html`<tr>${r.map(td)}</tr>`)}</tbody>${tot ? html`<tfoot><tr><td class="lbl" colspan="${lvl === 'general' ? 2 : 5}">${tot[0]}</td>${tot.slice(lvl === 'general' ? 2 : 5).map((c, k) => td(c, k + (lvl === 'general' ? 2 : 5)))}</tr></tfoot>` : ''}</table>`;
-    UI.print(html`<h2 style="text-align:center">${title}</h2><p class="inv-pf">${filt}</p>${table}`, title);
+    RPT.next('rpt_models'); UI.print(html`<h2 style="text-align:center">${title}</h2><p class="inv-pf">${filt}</p>${table}`, title);
   }
 };
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-mdlprint]'); if (!b) return; e.preventDefault(); MDLP.dialog(); });
@@ -31332,6 +31342,7 @@ const CIMP = {
     ['lqty', 'عدد الأجهزة المرتبطة (0 = لا يوجد)'],
     ['holder', 'المستخدم (الاسم أو الرقم العسكري)'],
     ['qty', 'الكمية (للأصناف بلا أرقام)'],
+    ['state', 'وجود الجهاز في الكشف (موجود / غير موجود)'],
     ['note', 'ملاحظات (يمكن أكثر من عمود)']
   ],
   can: () => !!Auth.user && canUser(Auth.user, 'custody.direct'),
@@ -31357,6 +31368,7 @@ const CIMP = {
     if (has('كميه', 'العدد', 'qty', 'quantity', 'count')) return 'qty';
     if (has('مستخدم', 'الموظف', 'المستلم', 'صاحب العهده', 'العسكري', /\buser\b/, 'employee')) return 'holder';
     if (has('ملاحظ', 'note', 'remark')) return 'note';
+    if (has('موجود', 'متوفر', 'وجود', 'الحاله', 'حاله الجهاز', 'status', 'available', 'present', 'الجرد', 'جرد')) return 'state';
     if (has('قسم', 'شعبه', 'وحده', 'مكتب', 'مختبر', 'معمل', 'موقع', 'الموقع', 'مكان', 'غرفه', 'قاعه', 'اداره', 'office', 'section', 'unit', 'lab', 'location', 'room', 'dept')) return 'loc';
     if (has('نوع', 'type', 'الصنف', 'الجهاز', 'device', 'category', 'فئه')) return 'type';
     return '';
@@ -31366,15 +31378,19 @@ const CIMP = {
   /* أدوار الأعمدة: المكرر بعد عمود الشاشة (المتسلسل، التعريفي، العدد) يخص الجهاز المرتبط. وعمود «تسلسل» أرقامه 1، 2، 3… ليس رقماً تسلسلياً */
   rolesFor(header, sample = []) {
     const used = new Set(), LNK = ['lmodel', 'lserial', 'link', 'ltag', 'lqty'], L = { serial: 'lserial', tag: 'ltag', qty: 'lqty', model: 'lmodel', type: 'lmodel' };
-    let linked = false;
-    return (header || []).map((h, i) => {
+    let linked = false, prev = '';
+    const vals = (i) => sample.map((r) => String(((r || [])[i]) == null ? '' : r[i]).trim()).filter(Boolean);
+    const pick = (h, i) => {
       let g = CIMP.guess(h);
-      if (g === 'serial' && sample.length) { const vs = sample.map((r) => String(((r || [])[i]) == null ? '' : r[i]).trim()).filter(Boolean); if (vs.length >= 3 && vs.filter((v) => /^\d{1,4}$/.test(v)).length / vs.length > 0.8) g = ''; }
+      if (g === 'serial' && sample.length) { const vs = vals(i); if (vs.length >= 3 && vs.filter((v) => /^\d{1,4}$/.test(v)).length / vs.length > 0.8) g = ''; }
+      /* الجولة 87: عمود «العدد» الوحيد بعد أعمدة الشاشة مباشرة، وقيمه 0 إلى 3، هو عدد الشاشات لا عدد الأجهزة */
+      if (g === 'qty' && linked && LNK.includes(prev) && !used.has('lqty') && vals(i).every((v) => { const n = CIMP.num(v); return Number.isFinite(n) && n >= 0 && n <= 3; })) g = 'lqty';
       if (LNK.includes(g)) linked = true;
       if (!g) return '';
       if (g !== 'loc' && g !== 'note' && used.has(g)) { const m = linked ? L[g] : ''; if (!m || used.has(m)) return ''; used.add(m); return m; }
       used.add(g); return g;
-    });
+    };
+    return (header || []).map((h, i) => { const r = pick(h, i); prev = r; return r; });
   },
   /* عدة إدارات في ورقة واحدة: يتكرر سطر العناوين، وفوق كل جزء شريط باسم الإدارة */
   blocks(sh, hr) {
@@ -31399,6 +31415,8 @@ const CIMP = {
       const c1 = col(m[1]), r1 = Number(m[2]) - 1, c2 = col(m[3]), r2 = Number(m[4]) - 1;
       if (r2 <= r1 || c2 - c1 > 2) return;
       const top = sh.rows[r1] || [];
+      if (!sh.mg) sh.mg = new Map();
+      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) sh.mg.set(`${r},${c}`, `${r1},${c1}`);
       for (let r = r1 + 1; r <= r2; r++) { const row = sh.rows[r] || (sh.rows[r] = []); for (let c = c1; c <= c2; c++) { const v = top[c]; if (v != null && String(v).trim() && !String(row[c] == null ? '' : row[c]).trim()) row[c] = v; } }
     });
     return sh;
@@ -31441,57 +31459,89 @@ const CIMP = {
     return (await XL.read(file)).map(CIMP.unmerge);
   },
   /* الأجهزة من صفوف الملف: لكل رقم تسلسلي جهاز، والجهاز المرتبط في الصف نفسه جهاز مستقل مربوط به، و«مرتبط مع» يربط بجهاز في صف آخر */
-  build(rows, roles, line0 = 2, lmHint = '', hdr = null) {
-    const hsig = hdr ? hdr.map((x) => CIMP.n(x)) : null;
+  build(rows, roles, line0 = 2, lmHint = '', hdr = null, opt = {}) {
+    const hsig = hdr ? hdr.map((x) => CIMP.n(x)) : null, struck = opt.struck || new Set(), mg = opt.mg || new Map();
     const C = {}; CIMP.ROLES.forEach(([k]) => { if (k) C[k] = []; }); roles.forEach((r, i) => { if (r && C[r]) C[r].push(i); });
     const cell = (row, i) => String(row[i] == null ? '' : row[i]).trim(), one = (row, k) => (C[k].length ? cell(row, C[k][0]) : '');
-    const N = Data.assets.norm, devs = [], warn = [], bySn = new Map(), recs = []; let badHost = 0;
+    const N = Data.assets.norm, devs = [], warn = [], bySn = new Map(), byTag = new Map(), byMerge = new Map(), recs = [], gone = []; let badHost = 0, sameSn = 0;
+    const tagCol = C.tag.length > 0, ltagCol = C.ltag.length > 0;
     rows.forEach((row, ri) => {
       if (!row || !row.some((x) => String(x == null ? '' : x).trim())) return;
       /* سطر العناوين المكرر (جزء إدارة أخرى في الورقة نفسها) ليس جهازاً */
       if (hsig && row.filter((x, i) => { const v = CIMP.n(x); return v && v === hsig[i]; }).length >= 3) return;
-      const r = { line: line0 + ri, loc: C.loc.map((i) => cell(row, i)).flatMap((v) => v.split(/\s*[/\\>»]\s*/)).map((v) => v.trim()).filter(Boolean) };
-      ['type', 'brand', 'model', 'serial', 'tag', 'host', 'link', 'lmodel', 'lserial', 'ltag', 'lqty', 'holder', 'qty', 'note'].forEach((k) => { r[k] = one(row, k); });
+      const r = { line: line0 + ri, ri, loc: C.loc.map((i) => cell(row, i)).flatMap((v) => v.split(/\s*[/\\>»]\s*/)).map((v) => v.trim()).filter(Boolean) };
+      ['type', 'brand', 'model', 'serial', 'tag', 'host', 'link', 'lmodel', 'lserial', 'ltag', 'lqty', 'holder', 'qty', 'state', 'note'].forEach((k) => { r[k] = one(row, k); });
       r.note = C.note.map((i) => cell(row, i)).filter(Boolean).join(' — ');
       if (r.host && !CIMP.okHost(r.host)) { badHost++; r.host = ''; }
       if (!r.type && !r.model && !r.serial && !r.tag && !r.host && !r.lmodel && !r.lserial) return;
       /* سطر الإجمالي أو المجموع في آخر الجدول ليس جهازاً */
       if (!r.serial && !r.tag && !r.host && /^(ال)?(اجمالي|مجموع)|^(total|sum)\b/i.test(normalizeAr(r.type || r.model).trim())) return;
+      /* الجولة 87: سطر موسوم بعدم وجود الجهاز في الكشف (مشطوب، أو «غير موجود» في الحالة أو النوع أو الملاحظة) لا يُحسب جهازاً */
+      r.gone = CIMP.goneOf(r, struck.has(r.line));
+      if (r.gone.main || r.gone.link) gone.push(r);
+      /* «-» أو «لا يوجد» في النوع أو الماركة أو الموديل ليست اسماً يُطابق به نموذج */
+      if (r.type && CIMP.none(r.type)) r.type = '';
+      ['brand', 'model'].forEach((k) => { if (r[k] && CIMP.nil(r[k])) r[k] = ''; });
+      /* عدد الشاشة أو رقمها أو تاجها مدموج على أسطر أجهزتها = شاشة واحدة مشتركة، ولو بلا رقم تسلسلي.
+         أما دمج خانة الموديل وحدها فاختصار للتكرار (16 حاسوباً لكل منها شاشة من الموديل نفسه) فلا يجعلها مشتركة */
+      const lc = ['lqty', 'lserial', 'ltag'].map((k) => C[k][0]).filter((i) => i != null);
+      r.lmerge = lc.map((i) => mg.get(`${line0 + ri - 1},${i}`)).find(Boolean) || '';
       recs.push(r);
     });
-    const mk = (r, o) => { const d = { id: devs.length, line: r.line, loc: r.loc, type: o.type != null ? o.type : r.type, brand: o.brand != null ? o.brand : r.brand, model: o.model != null ? o.model : r.model, serial: o.serial || '', tag: o.tag || '', host: o.host || '', holder: r.holder, note: o.virt ? '' : r.note, qty: o.qty || 1, virt: !!o.virt, links: new Set() }; devs.push(d); if (d.serial) bySn.set(N(d.serial), d); return d; };
+    const mk = (r, o) => { const d = { id: devs.length, line: r.line, loc: r.loc, type: o.type != null ? o.type : r.type, brand: o.brand != null ? o.brand : r.brand, model: o.model != null ? o.model : r.model, serial: o.serial || '', tag: o.tag || '', host: o.host || '', holder: r.holder, note: o.virt ? '' : r.note, qty: o.qty || 1, virt: !!o.virt, noMon: !!r.noMon, links: new Set() }; devs.push(d); if (d.serial) bySn.set(N(d.serial), d); return d; };
+    /* ملاحظة الجهاز بلا رقم تسلسلي أو رقم تاج، ومعها ما كُتب في الخانة إن كان سبباً («غير مقروء») */
+    const idNote = (d, hasTagCol, why) => {
+      if ((Number(d.qty) || 1) !== 1) return '';
+      if (d.serial) return '';
+      const who = CIMP.kindOf(`${d.type || ''} ${CIMP.itemText(d)}`) === 'monitor' ? 'الشاشة' : 'الجهاز', t = `${who} ${d.tag ? 'بلا رقم تسلسلي' : 'بلا رقم تسلسلي ولا رقم تاج'}`;
+      const w = why.filter((x) => x && /\p{L}/u.test(x) && !CIMP.none(x) && !/[A-Za-z0-9]/.test(CIMP.DIG(x)));
+      return w.length ? `${t} (${[...new Set(w)].join('، ')})` : t;
+    };
+    const addNote = (d, t) => { if (!t) return; d.idNote = t; d.note = [t, d.note].filter(Boolean).join(' — '); };
     recs.forEach((r) => {
       r.devs = [];
-      const sns = CIMP.split(r.serial), q = Math.max(1, Math.floor(Number(String(r.qty).replace(/[^\d.]/g, '')) || 1));
-      if (!r.type && !r.model && !r.serial && !r.tag && !r.host) return;
-      const dup = (s) => { const o = bySn.get(N(s)); if (!o) return false; warn.push({ kind: 'dup', line: r.line, msg: `الرقم التسلسلي «${s}» مكرر في الملف (ورد أولاً في السطر ${fmtNum(o.line)})؛ يُستورد مرة واحدة` }); return true; };
-      if (sns.length > 1) sns.forEach((s) => { if (!dup(s)) r.devs.push(mk(r, { serial: s })); });
-      else if (sns.length === 1 || r.tag || r.host) { if (!(sns[0] && dup(sns[0]))) r.devs.push(mk(r, { serial: sns[0] || '', tag: r.tag, host: r.host })); }
-      else r.devs.push(mk(r, { qty: q }));
+      if (r.gone.main) return;
+      const raw = CIMP.split(r.serial), sns = raw.filter(CIMP.idOk), tag = CIMP.idOk(r.tag) ? r.tag : '', q = Math.max(1, Math.floor(CIMP.num(r.qty) || 1));
+      if (!r.type && !r.model && !sns.length && !tag && !r.host) return;
+      const why = [...raw.filter((x) => !CIMP.idOk(x)), r.tag && !tag ? r.tag : ''];
+      const dup = (sn) => { const o = bySn.get(N(sn)); if (!o) return false; warn.push({ kind: 'dup', line: r.line, msg: `الرقم التسلسلي «${sn}» مكرر في الملف (ورد أولاً في السطر ${fmtNum(o.line)})؛ يُستورد مرة واحدة` }); return true; };
+      if (sns.length > 1) sns.forEach((sn) => { if (!dup(sn)) { const d = mk(r, { serial: sn }); r.devs.push(d); addNote(d, idNote(d, false, [])); } });
+      else if (sns.length === 1 || tag || r.host) { if (!(sns[0] && dup(sns[0]))) { const d = mk(r, { serial: sns[0] || '', tag, host: r.host }); r.devs.push(d); addNote(d, idNote(d, tagCol, why)); } }
+      /* بلا أرقام: جهاز واحد في كل سطر (يُضاف بملاحظة)، أو كمية إن كُتب عدد أكبر من 1 */
+      else { const d = mk(r, { qty: q }); r.devs.push(d); addNote(d, idNote(d, tagCol, why)); }
     });
     /* الجهاز المرتبط في الصف نفسه: إن كان له صف خاص (برقمه التسلسلي) يُربط به، وإلا يُنشأ. الشاشة الواحدة في عدة صفوف = شاشة مشتركة */
     recs.forEach((r) => {
-      if (!r.lmodel && !r.lserial) return;
-      const lq = String(r.lqty == null ? '' : r.lqty).trim(); if (lq !== '' && !(Number(lq.replace(/[^\d.]/g, '')) > 0)) return;
-      const ls = CIMP.split(r.lserial);
-      const ts = ls.length ? ls.map((s) => bySn.get(N(s)) || mk(r, { serial: s, tag: ls.length === 1 ? r.ltag : '', type: lmHint, brand: '', model: r.lmodel, virt: true })) : [mk(r, { type: lmHint, brand: '', model: r.lmodel, qty: Math.max(1, Math.floor(Number(lq) || 1)), virt: true })];
+      if (r.gone.link || (!r.lmodel && !r.lserial && !r.ltag && !r.lqty)) return;
+      const lqRaw = String(r.lqty == null ? '' : r.lqty).trim(), lq = lqRaw ? CIMP.num(lqRaw) : NaN;
+      const rawL = CIMP.split(r.lserial), ls = rawL.filter(CIMP.idOk), ltag = CIMP.idOk(r.ltag) ? r.ltag : '', lmodel = CIMP.nil(r.lmodel) ? '' : r.lmodel, lnone = !r.lmodel || CIMP.none(r.lmodel);
+      /* «0» أو «لا يوجد» في عدد الشاشات أو في كل خاناتها: الجهاز بلا شاشة، فلا يُربط تلقائياً بشاشة سطر آخر.
+         أما «غير معروف» في الموديل فشاشة موجودة لم يُعرف موديلها */
+      if ((lqRaw && lq === 0) || (lnone && !ls.length && !ltag && !(lq > 0))) { r.devs.forEach((d) => { d.noMon = true; }); return; }
+      const why = [...rawL.filter((x) => !CIMP.idOk(x)), r.ltag && !ltag ? r.ltag : ''], own = new Set(r.devs.map((d) => d.id));
+      const virt = (o) => { const d = mk(r, { type: lmHint, brand: '', model: lmodel, virt: true, ...o }); addNote(d, idNote(d, ltagCol, why)); return d; };
+      let ts;
+      if (ls.length) ts = ls.map((sn, i) => { const hit = bySn.get(N(sn)); if (hit && own.has(hit.id)) { sameSn++; warn.push({ kind: 'dup', line: r.line, msg: `رقم الشاشة «${sn}» هو رقم الجهاز نفسه في السطر؛ سُجّلت الشاشة دون رقم` }); return virt({ tag: ls.length === 1 ? ltag : '' }); } return hit || virt({ serial: sn, tag: ls.length === 1 && i === 0 ? ltag : '' }); });
+      else if (ltag) { const k = N(ltag), hit = byTag.get(k); ts = [hit || virt({ tag: ltag })]; if (!hit) byTag.set(k, ts[0]); }
+      else if (r.lmerge && byMerge.has(r.lmerge)) ts = byMerge.get(r.lmerge);
+      else { ts = Array.from({ length: Math.max(1, Math.min(6, Math.floor(lq) || 1)) }, () => virt({})); if (r.lmerge) byMerge.set(r.lmerge, ts); }
       r.devs.forEach((a) => ts.forEach((b) => { if (a !== b) { a.links.add(b.id); b.links.add(a.id); } }));
     });
     const idx = new Map(); devs.forEach((d) => [d.serial, d.tag, d.host].forEach((v) => { const k = N(v); if (k && !idx.has(k)) idx.set(k, d); }));
-    recs.forEach((r) => CIMP.split(r.link).forEach((t) => {
+    recs.forEach((r) => CIMP.split(r.link).filter((t) => !CIMP.nil(t)).forEach((t) => {
       const b = idx.get(N(t));
       if (!b) { warn.push({ kind: 'link', line: r.line, msg: `«${t}» في خانة «مرتبط مع» لا يوجد في الملف` }); return; }
       r.devs.forEach((a) => { if (a !== b) { a.links.add(b.id); b.links.add(a.id); } });
     }));
-    /* الجولة 83: ما لم يُربط بخانة «مرتبط مع»: الحاسب (أو الحواسيب المتتالية) مع الشاشة أو الشاشات التي تليه في الموقع نفسه */
-    { let key = null, pcs = [], prevMon = false, nAuto = 0; const kk = (d) => CIMP.kindOf(`${d.type || ''} ${CIMP.itemText(d)}`);
-      recs.forEach((r) => { const k2 = (r.loc || []).join('/'); if (k2 !== key) { key = k2; pcs = []; prevMon = false; }
-        (r.devs || []).forEach((d) => { if (d.virt || (Number(d.qty) || 1) !== 1) return; const t = kk(d);
-          if (t === 'pc') { if (prevMon) { pcs = []; prevMon = false; } pcs.push(d); }
-          else if (t === 'monitor') { prevMon = true; if (d.links.size) return; pcs.forEach((p) => { if (p.links.size && !p._auto) return; p.links.add(d.id); d.links.add(p.id); p._auto = 1; d._auto = 1; nAuto++; }); } }); });
-      if (nAuto) warn.push({ kind: 'auto', line: 0, msg: `ربط تلقائي حسب ترتيب الملف: ${arCount(nAuto, ['رابط واحد', 'رابطان', 'روابط', 'رابطاً'])} بين الحاسب وشاشته في الموقع نفسه (ما لم يُربط بخانة «مرتبط مع»)` }); }
+    if (gone.length) {
+      const g1 = gone.filter((r) => r.gone.main), g2 = gone.filter((r) => !r.gone.main && r.gone.link);
+      if (g1.length) warn.unshift({ kind: 'absent', line: 0, msg: `تُجوهل ${arCount(g1.length, AR_DEVICE)} موسوم بعدم وجوده في الكشف، فلم يُحسب: ${g1.slice(0, 10).map((r) => `السطر ${fmtNum(r.line)} (${r.gone.main})`).join('، ')}${g1.length > 10 ? '…' : ''}` });
+      if (g2.length) warn.unshift({ kind: 'absent', line: 0, msg: `شاشات موسومة بعدم وجودها فلم تُسجَّل: ${g2.slice(0, 10).map((r) => `السطر ${fmtNum(r.line)} (${r.gone.link})`).join('، ')}${g2.length > 10 ? '…' : ''}` });
+    }
+    const noId = devs.filter((d) => d.idNote && /تسلسلي/.test(d.idNote));
+    if (noId.length) warn.push({ kind: 'nosn', line: 0, msg: `${arCount(noId.length, AR_DEVICE)} بلا رقم تسلسلي (منها ${fmtNum(noId.filter((d) => CIMP.kindOf(`${d.type} ${CIMP.itemText(d)}`) === 'monitor').length)} شاشة)؛ تُضاف وعليها ملاحظة بذلك` });
     if (badHost) warn.push({ kind: 'host', line: 0, msg: `${fmtNum(badHost)} خانة في «اسم الجهاز» ليست اسماً في المجال (مثل «لا يوجد الاسم على الشبكة»)؛ سُجّل الجهاز دون اسم` });
-    return { devs, warn, rows: recs.length };
+    return { devs, warn, rows: recs.length, recs, gone: gone.length };
   },
   /* ── الموقع داخل الإدارة ── */
   async locIndex(depId) {
@@ -31586,8 +31636,10 @@ const CIMP = {
   /* ── التحليل الكامل لملف إدارة ── */
   async analyze(st) {
     const sh = st.sheets[st.si], hdr = sh.rows[st.hr] || [];
-    const lmi = st.roles.indexOf('lmodel') >= 0 ? st.roles.indexOf('lmodel') : st.roles.indexOf('lserial'), lmHint = lmi >= 0 && /شاش|monitor/i.test(normalizeAr(hdr[lmi] || '')) ? 'شاشة' : '';
-    const bl = st.blocks && st.blocks[st.bi], from = bl ? bl.hr : st.hr, B = CIMP.build(sh.rows.slice(from + 1, bl ? bl.end : sh.rows.length), st.roles, from + 2, lmHint, hdr);
+    /* الجهاز المرتبط شاشة ما لم يقل عنوان عموده غير ذلك (كان بلا نوع إن لم يُذكر «شاشة» في العنوان، فلا يُطابق بنموذج ويُترك) */
+    const lmi = ['lmodel', 'lserial', 'ltag', 'lqty'].map((k) => st.roles.indexOf(k)).find((i) => i >= 0), lh = lmi != null ? normalizeAr(hdr[lmi] || '') : '';
+    const lmHint = /طابع|printer/.test(lh) ? 'طابعة' : /ماسح|scanner/.test(lh) ? 'ماسح ضوئي' : 'شاشة';
+    const bl = st.blocks && st.blocks[st.bi], from = bl ? bl.hr : st.hr, B = CIMP.build(sh.rows.slice(from + 1, bl ? bl.end : sh.rows.length), st.roles, from + 2, lmHint, hdr, { struck: new Set((sh.strike || []).map((i) => i + 1)), mg: sh.mg });
     const [X, items, mem, idx] = await Promise.all([CIMP.locIndex(st.dep), MDL.all(), CIMP.mem(st.dep), Data.assets.index()]);
     const N = Data.assets.norm, byIt = new Map(items.map((i) => [i.id, i])), LOC = new Map(), MOD = new Map(), warn = [...B.warn];
     const prev = (await DB.getAll('meta')).filter((r) => String(r.key || '').startsWith('cimp:b:') && r.value && r.value.departmentId === st.dep).map((r) => r.value).sort((a, b) => b.at - a.at);
@@ -31610,12 +31662,20 @@ const CIMP = {
       }
       M.n += d.qty; d.mk = key;
     });
-    /* مسجّل في المنصة مسبقاً: لا يتكرر. واسم الجهاز المكرر يُترك ويُستورد الجهاز دونه */
-    const seenH = new Set(), seenT = new Set();
+    /* الجولة 87: الربط التلقائي بعد مطابقة الموديلات، فتُعرف الشاشة من نموذجها ولو لم يُكتب نوعها */
+    {
+      const kindDef = (d) => { const M = MOD.get(d.mk), it = M && byIt.get(M.def); return (it && CMV.kind(it)) || CIMP.kindOf(`${d.type || ''} ${CIMP.itemText(d)}`); };
+      const AL = CIMP.autoLink(B, kindDef);
+      if (AL.nAuto) warn.push({ kind: 'auto', line: 0, msg: `ربط تلقائي حسب ترتيب الملف: ${arCount(AL.nAuto, ['رابط واحد', 'رابطان', 'روابط', 'رابطاً'])} بين الحاسب وشاشته في الموقع نفسه (ما لم يُربط بخانة «مرتبط مع»)` });
+      if (AL.odd.length) warn.push({ kind: 'auto', line: 0, msg: `عدد الحواسيب لا يطابق عدد الشاشات في ${arCount(AL.odd.length, ['موقع واحد', 'موقعين', 'مواقع', 'موقعاً'])}، فرُبطت حسب ترتيبها — راجع محطاتها: ${AL.odd.slice(0, 5).map((r) => `«${r.k || 'بلا موقع'}» (${fmtNum(r.np)} حاسوب و${fmtNum(r.nm)} شاشة)`).join('، ')}` });
+    }
+    /* مسجّل في المنصة مسبقاً: لا يتكرر. واسم الجهاز المكرر يُترك ويُستورد الجهاز دونه.
+       رقم التاج المكرر (مع تاج أو رقم تسلسلي لجهاز آخر في الملف) يُترك أيضاً، حتى لا يُسقط تسجيل مجموعة كاملة */
+    const seenH = new Set(), own = new Map();
+    B.devs.forEach((d) => { d.exists = [d.serial, d.tag].map(N).filter(Boolean).some((k) => idx.ids.has(k)); const k = N(d.serial); if (!d.exists && k && !own.has(k)) own.set(k, d); });
     B.devs.forEach((d) => {
-      d.exists = [d.serial, d.tag].map(N).filter(Boolean).some((k) => idx.ids.has(k));
       if (d.exists) return;
-      const t = N(d.tag); if (t && d.serial) { if (seenT.has(t) || idx.ids.has(t)) { warn.push({ kind: 'host', line: d.line, msg: `رقم التاج «${d.tag}» مستخدم لجهاز آخر؛ يُستورد الجهاز دونه` }); d.tag = ''; } else seenT.add(t); }
+      const t = N(d.tag); if (t) { const o = own.get(t); if (o && o !== d) { warn.push({ kind: 'host', line: d.line, msg: `رقم التاج «${d.tag}» مستخدم لجهاز آخر في الملف (السطر ${fmtNum(o.line)})؛ يُستورد الجهاز دونه` }); d.note = [d.note, `رقم التاج «${d.tag}» مكرر في الملف`].filter(Boolean).join(' — '); d.tag = ''; } else own.set(t, d); }
       const h = N(d.host); if (!h) return;
       if (idx.hosts.has(h)) { warn.push({ kind: 'host', line: d.line, msg: `اسم الجهاز «${d.host}» مسجّل لجهاز آخر في المنصة؛ يُستورد الجهاز دونه` }); d.host = ''; }
       else if (seenH.has(h)) { warn.push({ kind: 'host', line: d.line, msg: `اسم الجهاز «${d.host}» مكرر في الملف؛ يُحفظ لأول جهاز فقط` }); d.host = ''; }
@@ -31697,10 +31757,26 @@ const CIMP = {
     });
     let i = 0;
     const done = new Set();
+    const gNote = (ds) => { const ns = [...new Set(ds.filter((d) => !d.serial && !d.tag && d.note).map((d) => d.note))]; return `استيراد من Excel: ${A.file}${ns.length ? ` — ${ns.join('؛ ')}` : ''}`.slice(0, 300); };
+    const iName = (g) => (A.byIt.get(g.itemId) || {}).name || 'صنف';
     for (const g of G.values()) {
       step(`تسجيل العهدة ${fmtNum(++i)} من ${fmtNum(G.size)}`);
-      try { await Data.dept.addDirect({ departmentId: A.dep, itemId: g.itemId, qty: g.qty, unitId: g.unitId, serials: g.pairs, holderId: g.holderId, note: (() => { const ns = [...new Set(g.devs.filter((d) => !d.serial && !d.tag && d.note).map((d) => d.note))]; return `استيراد من Excel: ${A.file}${ns.length ? ` — ${ns.join('؛ ')}` : ''}`.slice(0, 300); })() }); g.devs.forEach((d) => done.add(d.id)); }
-      catch (e) { fails.push(`${(A.byIt.get(g.itemId) || {}).name || 'صنف'} (${fmtNum(g.qty)}): ${e.message || e}`); }
+      try { await Data.dept.addDirect({ departmentId: A.dep, itemId: g.itemId, qty: g.qty, unitId: g.unitId, serials: g.pairs, holderId: g.holderId, note: gNote(g.devs) }); g.devs.forEach((d) => done.add(d.id)); }
+      catch (e) {
+        /* الجولة 87: لا تسقط المجموعة كلها بسبب رقم واحد: كل جهاز وحده، وما رُفض رقمه يُضاف دون الرقم بملاحظة */
+        if (/مغلقة|صلاحية/.test(String(e.message || e))) { fails.push(`${iName(g)} (${fmtNum(g.qty)}): ${e.message || e}`); continue; }
+        for (const d of g.devs) {
+          const one = (pairs, note) => Data.dept.addDirect({ departmentId: A.dep, itemId: g.itemId, qty: d.qty, unitId: g.unitId, serials: pairs, holderId: g.holderId, note });
+          try { await one(d.serial || d.tag ? [{ serial: d.serial, tag: d.tag, host: d.host }] : [], gNote([d])); done.add(d.id); }
+          catch (e2) {
+            const id = d.serial || d.tag;
+            if (!id) { fails.push(`${iName(g)}: ${e2.message || e2}`); continue; }
+            const why = `تعذر حفظ رقمه «${id}»: ${e2.message || e2}`;
+            try { d.serial = ''; d.tag = ''; d.host = ''; d.note = [d.note, why].filter(Boolean).join(' — '); await one([], `استيراد من Excel: ${A.file} — ${d.note}`.slice(0, 300)); done.add(d.id); fails.push(`${iName(g)} سطر ${fmtNum(d.line)}: أُضيف دون رقمه — ${why}`); }
+            catch (e3) { fails.push(`${iName(g)} سطر ${fmtNum(d.line)}: ${e3.message || e3}`); }
+          }
+        }
+      }
     }
     /* وسم الأجهزة بالدفعة وبما ترتبط به */
     step('ربط الأجهزة');
@@ -31851,7 +31927,7 @@ Pages.custodyImport = async (ctx) => {
   };
   const locRow = (L, chip) => {
     const ds = st.A.B.devs.filter((d) => d.lk === L.key), act = ds.filter((d) => !d.off && !d.exists).reduce((t, d) => t + d.qty, 0);
-    return html`<tr class="${L.off ? 'cimp-off' : L.pick ? '' : 'cimp-gen'}"><td><b dir="auto">${L.key || '—'}</b></td><td>${fmtNum(act)}${act !== L.n ? html`<small class="faint"> من ${fmtNum(L.n)}</small>` : ''}</td><td>${L.off ? html`<span class="chip tone-slate">محذوف من الاستيراد</span>` : (L.pick || '') !== (L.def || '') ? html`<span class="chip tone-sky">اختيارك</span>` : chip(CIMP.ST, L.auto.status)}</td><td>${L.off ? '' : locOpts(L)}</td><td class="cimp-acts2"><button type="button" class="btn btn-ghost btn-sm${L.open ? ' on' : ''}" data-cimp-lx="${L.i}">${UI.icon('list')} الأجهزة (${fmtNum(ds.length)})</button><button type="button" class="btn btn-ghost btn-sm" data-cimp-loff="${L.i}" title="${L.off ? 'استعادة الموقع وأجهزته' : 'حذف الموقع وكل أجهزته من الاستيراد'}">${UI.icon(L.off ? 'undo' : 'trash')}${L.off ? ' استعادة' : ''}</button></td></tr>${L.open && !L.off ? html`<tr class="cimp-subrow"><td colspan="5">${devTable(L, ds)}</td></tr>` : ''}`;
+    return html`<tr class="${L.off ? 'cimp-off' : L.pick ? '' : 'cimp-gen'}"><td><b dir="auto">${L.key || '—'}</b></td><td>${fmtNum(act)}${act !== L.n ? html`<small class="faint"> من ${fmtNum(L.n)}</small>` : ''}</td><td>${L.off ? html`<span class="chip tone-slate">محذوف من الاستيراد</span>` : (L.pick || '') !== (L.def || '') ? html`<span class="chip tone-sky">اختيارك</span>` : html`${chip(CIMP.ST, L.auto.status)}${L.auto.note ? html`<small class="faint cimp-why">${L.auto.note}</small>` : ''}`}</td><td>${L.off ? '' : locOpts(L)}</td><td class="cimp-acts2"><button type="button" class="btn btn-ghost btn-sm${L.open ? ' on' : ''}" data-cimp-lx="${L.i}">${UI.icon('list')} الأجهزة (${fmtNum(ds.length)})</button><button type="button" class="btn btn-ghost btn-sm" data-cimp-loff="${L.i}" title="${L.off ? 'استعادة الموقع وأجهزته' : 'حذف الموقع وكل أجهزته من الاستيراد'}">${UI.icon(L.off ? 'undo' : 'trash')}${L.off ? ' استعادة' : ''}</button></td></tr>${L.open && !L.off ? html`<tr class="cimp-subrow"><td colspan="5">${devTable(L, ds)}</td></tr>` : ''}`;
   };
   const modOpts = (M) => {
     const A = st.A, sug = [...new Set([M.auto.itemId, ...(M.auto.cands || [])].filter(Boolean))], nm = (i) => `${i.name}${MDL.sub(i) && !normalizeAr(i.name).includes(normalizeAr(MDL.sub(i))) ? ` — ${MDL.sub(i)}` : ''}`;
@@ -31867,7 +31943,7 @@ Pages.custodyImport = async (ctx) => {
     const W = A.warn, ex = P.exists, pv = A.prev && A.prev[0], agQ = P.again.reduce((s, d) => s + d.qty, 0);
     const nq = (l) => l.reduce((s, d) => s + d.qty, 0), withN = P.ds.filter((d) => d.note), nNotes = withN.length, pendQ = nq(P.gen.filter((d) => A.LOC.get(d.lk).auto.status !== 'dept'));
     return html`<div class="cimp-sum">
-        ${card(P.total, 'جهاز سيُسجَّل', 'violet', 'box', `من ${fmtNum(A.B.rows)} سطر${nNotes ? ` · ${fmtNum(nNotes)} بملاحظات` : ''}`)}
+        ${(() => { const K = CIMP.kinds(P), noSn = P.ds.filter((d) => d.idNote && /تسلسلي/.test(d.idNote)).length; return card(P.total, 'جهاز سيُسجَّل', 'violet', 'box', [`${fmtNum(K.pc)} حاسوب · ${fmtNum(K.monitor)} شاشة${K.other ? ` · ${fmtNum(K.other)} غيرها` : ''}`, `من ${fmtNum(A.B.rows)} سطر`, noSn ? `${fmtNum(noSn)} بلا رقم تسلسلي` : '', A.B.gone ? `${fmtNum(A.B.gone)} موسوم «غير موجود»` : ''].filter(Boolean).join(' · ')); })()}
         ${card(P.placedQ, 'في أماكنها', 'green', 'pin', `${fmtNum(P.units)} موقع`)}
         ${card(P.genQ, 'إلى عام الإدارة', P.genQ ? 'amber' : 'slate', 'inbox', pendQ ? `${fmtNum(pendQ)} قيد الفرز` : P.genQ ? 'عهدة الإدارة العامة' : '')}
         ${card(P.ws.length + P.solo.length + P.into.size, 'محطة عمل', 'sky', 'monitor', [P.into.size ? `${fmtNum([...P.into.values()].reduce((t, l) => t + l.length, 0))} جهاز إلى ${fmtNum(P.into.size)} محطة قائمة` : '', P.ws.length ? `${fmtNum(P.ws.length)} بشاشاتها` : '', P.shared ? `${fmtNum(P.shared)} شاشة مشتركة` : '', P.solo.length ? `${fmtNum(P.solo.length)} حاسوب منفرد` : ''].filter(Boolean).join(' · '))}
@@ -32142,6 +32218,227 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 87: استيراد العهدة — لا يضيع جهاز ولا شاشة ══════════
+   ١) «لا يوجد» و«-» و«N/A» و«×» في الرقم التسلسلي أو التاج ليست أرقاماً: كانت تُعدّ رقماً مكرراً فيسقط الجهاز الثاني،
+      وتُجمع الشاشات التي رقمها «لا يوجد» في شاشة «مشتركة» واحدة. الآن يُضاف الجهاز بلا رقم وعليه ملاحظة بذلك.
+   ٢) الأرقام العربية (١، ٢) والكلمات (واحد، شاشتان) في عدد الشاشات والكمية تُقرأ أرقاماً؛ كانت «١» تُقرأ صفراً فتُهمل الشاشة.
+   ٣) «لا يوجد» في خانة موديل الشاشة تعني لا شاشة، لا شاشة اسمها «لا يوجد» وصنفاً جديداً بهذا الاسم.
+   ٤) السطر الموسوم بعدم وجود الجهاز في الكشف (مشطوب، أو «غير موجود» في عمود الوجود أو النوع أو الملاحظة) لا يُحسب جهازاً.
+   ٥) الربط التلقائي بعد مطابقة الموديلات (فتُعرف الشاشة من نموذجها ولو لم يُكتب نوعها): حاسوب واحد مع كل شاشات موقعه،
+      وعدة حواسيب مع شاشة واحدة، والأعداد المتساوية بالترتيب سواء سبقت الشاشة الحاسوب أو تلته. الحاسوب المتكامل (All-in-One) لا يُربط بشاشة.
+   ٦) رقم واحد مكرر لم يعد يُسقط مجموعة كاملة (كل شاشات المختبر): يُسجَّل كل جهاز وحده، وما تعذر رقمه يُضاف دون الرقم بملاحظة. */
+Object.assign(CIMP, {
+  DIG: (v) => String(v == null ? '' : v).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)),
+  WORDS: [[/^(واحد|واحده|وحده)( شاشه| جهاز)?$/, 1], [/^(اثنان|اثنين|اثنتان|اثنتين|شاشتان|شاشتين|جهازان|جهازين)$/, 2], [/^(ثلاث|ثلاثه)( شاشات| اجهزه)?$/, 3], [/^(اربع|اربعه)( شاشات| اجهزه)?$/, 4]],
+  /* عدد من الخانة: أرقام عربية أو لاتينية أو كلمة («شاشتان»)، و«لا يوجد» صفر، و«نعم/✓» واحد، وغير ذلك NaN */
+  num(v) {
+    const t = CIMP.DIG(v).trim(); if (!t) return NaN;
+    const m = /\d+(\.\d+)?/.exec(t); if (m) return Number(m[0]);
+    const w = normalizeAr(t); for (const [re, n] of CIMP.WORDS) if (re.test(w)) return n;
+    if (CIMP.none(t)) return 0;
+    if (/^(نعم|موجود|موجوده|يوجد|متوفر|✓|✔|☑|√|yes|y)$/i.test(w)) return 1;
+    return NaN;
+  },
+  /* نفي صريح: الخانة تقول إنه لا يوجد شيء */
+  none(v) {
+    const t = normalizeAr(CIMP.DIG(v)); if (!t) return true;
+    if (!/[\p{L}\p{N}]/u.test(t)) return true;
+    return /^(لا ?يوجد|لا|بدون|بلا|غير موجود|غير موجوده|غير متوفر|غير متوفره|لا شيء|لاشيء|ليس له|ليس لها|none|nil|null|n\/?a|na|no|x+|0+)$/.test(t) || /^(لا ?يوجد|بدون|بلا) (شاشه|جهاز|رقم|تاج|سيريال|ستيكر|ملصق)/.test(t);
+  },
+  /* لا تصلح قيمة تعريف: نفي صريح، أو عبارة عربية تبدأ بـ«لا/بدون/بلا/غير» («غير مقروء»، «غير واضح») */
+  nil(v) { const t = normalizeAr(CIMP.DIG(v)); return CIMP.none(t) || (/^(لا ?يوجد|لا|بدون|بلا|غير) /.test(t) && !/[a-z0-9]/.test(t)); },
+  /* رقم تسلسلي أو رقم تاج صالح: فيه حرف لاتيني أو رقم، وليس «0000» أو «N/A» أو «xxx» */
+  idOk(v) { const t = CIMP.DIG(v).trim(); return !!t && /[A-Za-z0-9]/.test(t) && !CIMP.nil(t) && !/^0+$/.test(t.replace(/[\s\-_./\\]/g, '')) && !/^(n\/?a|na|none|nil|null|no|x+|tbd|unknown)$/i.test(t); },
+  /* قيمة في عمود الوجود أو النوع تعني أن الجهاز ليس موجوداً */
+  absVal(v) { const t = normalizeAr(v).replace(/[.!]+$/, '').trim(); return /^(غير موجود|غير موجوده|مفقود|مفقوده|غير متوفر|غير متوفره|لا يوجد|لايوجد|لا|ليس موجود|ليست موجوده|لم يعثر عليه|لم يتم العثور عليه|مسحوب|تم سحبه|منقول|تم نقله|x|×|✗|✘|❌|✖|⨯|0|غ ?م)( (في|ب|من) ?(ال)?(كشف|جرد|واقع|موقع|مكتب))?$/.test(t); },
+  /* الملاحظة تقول إن الجهاز (أو شاشته) غير موجود؛ لا تُحسب ملاحظات الاسم والأرقام والملحقات («الاسم غير موجود على الشبكة») */
+  absNote(note, r) {
+    const t = normalizeAr(note); if (!t) return '';
+    if (!/(غير موجود|غير موجوده|غير موجودين|مفقود|مفقوده|غير متوفر|غير متوفره|ليس موجود|ليست موجوده|لم يتم العثور|لم يعثر|تم سحب|مسحوب|تم نقل(ه|ها)? (الي|ل)|لا يوجد (في|ب) ?(ال)?(كشف|جرد|واقع))/.test(t)) return '';
+    if (/(اسم|شبكه|مجال|دومين|domain|network|تسلسل|سيريال|serial|تاج|ملصق|ستيكر|باركود|رقم|ماوس|فاره|كيبورد|لوحه المفاتيح|سماعه|كيبل|كابل|سلك|شاحن|برنامج|نظام|ويندوز|اوفيس|تعريف|حبر)/.test(t)) return '';
+    const mon = /شاش|monitor/.test(t), pc = /(حاسب|حاسوب|كمبيوتر|الجهاز|جهاز|\bpc\b|cpu|كيس)/.test(t), rowMon = CIMP.kindOf(`${r.type || ''} ${r.model || ''}`) === 'monitor';
+    if (mon && !pc) return rowMon ? 'main' : 'link';
+    if (pc && !mon) return 'main';
+    return 'both';
+  },
+  goneOf(r, struck) {
+    if (struck) return { main: 'مشطوب في الملف', link: 'مشطوب في الملف' };
+    const out = { main: '', link: '' }, st = String(r.state || '').trim();
+    if (st && CIMP.absVal(st)) { out.main = `«${st}» في خانة الوجود`; out.link = out.main; }
+    if (!out.main && r.type && CIMP.absVal(r.type)) out.main = `«${r.type}» في خانة النوع`;
+    const nk = CIMP.absNote(r.note, r);
+    if (nk) { const t = `«${r.note.length > 40 ? `${r.note.slice(0, 40)}…` : r.note}»`; if (nk !== 'link' && !out.main) out.main = t; if (nk !== 'main' && !out.link) out.link = t; }
+    return out;
+  },
+  AIO: /all\s*-?\s*in\s*-?\s*one|\baio\b|proone|متكامل|الكل في واحد/i,
+  /* الربط حسب ترتيب الملف لما لم يُربط صراحة: في كل موقع متتالٍ في الملف */
+  autoLink(B, kindOf) {
+    const cand = (d) => !d.virt && (Number(d.qty) || 1) === 1 && !d.links.size && !d.noMon;
+    let nAuto = 0; const odd = [], runs = []; let cur = null;
+    const link = (a, b) => { if (!a || !b || a.links.has(b.id)) return; a.links.add(b.id); b.links.add(a.id); a._auto = 1; b._auto = 1; nAuto++; };
+    (B.recs || []).forEach((r) => {
+      const k = (r.loc || []).join(' / ');
+      if (!cur || cur.k !== k) runs.push((cur = { k, ds: [] }));
+      (r.devs || []).forEach((d) => { if (!cand(d)) return; const kd = kindOf(d); if (kd === 'monitor' || (kd === 'pc' && !CIMP.AIO.test(`${d.type || ''} ${CIMP.itemText(d)}`))) cur.ds.push([d, kd]); });
+    });
+    runs.forEach((run) => {
+      const P = run.ds.filter(([, k]) => k === 'pc').map(([d]) => d), M = run.ds.filter(([, k]) => k === 'monitor').map(([d]) => d);
+      run.np = P.length; run.nm = M.length;
+      if (!P.length || !M.length) return;
+      if (P.length === 1) { M.forEach((m) => link(P[0], m)); if (M.length > 2) odd.push(run); return; }
+      if (M.length === 1) { P.forEach((x) => link(x, M[0])); if (P.length > 2) odd.push(run); return; }
+      if (P.length === M.length) { P.forEach((x, i) => link(x, M[i])); return; }
+      /* عدد غير متساوٍ: كل مجموعة حواسيب متتالية مع مجموعة الشاشات التي تجاورها */
+      const bl = []; run.ds.forEach(([d, k]) => { const b = bl[bl.length - 1]; if (b && b.k === k) b.ds.push(d); else bl.push({ k, ds: [d] }); });
+      for (let i = 0; i + 1 < bl.length; i += 2) {
+        const a = bl[i], b = bl[i + 1], ps = a.k === 'pc' ? a.ds : b.ds, ms = a.k === 'pc' ? b.ds : a.ds;
+        if (ps.length === 1) ms.forEach((m) => link(ps[0], m));
+        else if (ms.length === 1) ps.forEach((x) => link(x, ms[0]));
+        else { const n = Math.min(ps.length, ms.length); for (let j = 0; j < n; j++) link(ps[j], ms[j]); ms.slice(n).forEach((m) => link(ps[n - 1], m)); ps.slice(n).forEach((x) => link(x, ms[n - 1])); }
+      }
+      odd.push(run);
+    });
+    return { nAuto, odd };
+  },
+  /* أنواع ما سيُسجَّل للعرض في الملخص */
+  kinds(P) { const c = { pc: 0, monitor: 0, other: 0 }; P.ds.forEach((d) => { const k = P.kindOf(d); c[k === 'pc' || k === 'monitor' ? k : 'other'] += d.qty; }); return c; }
+});
+
+/* ── الجولة 87: التوزيع على أقرب مكتب — لا يُوضع جهاز في مكتب المدير أو الرئيس تخميناً ──
+   ١) مكاتب القيادة (المدير، الرئيس، النائب، القائد، الآمر، العميد، الوكيل، المساعد) لا تُختار إلا إن ذكرها الملف صراحة.
+      إن وقع عليها التخمين (تطابق ضعيف أو جزئي أو ملتبس) يُختار بدلها أقرب مكتب إداري: من المكاتب المجاورة لها أولاً، ثم قسمها.
+   ٢) «بجانب / بالقرب من / أمام / مقابل / خارج / ممر … مكتب المدير» تعني قربه لا داخله: تُحذف كلمة القرب ويُختار أقرب مكتب إداري.
+   ٣) الموقع المكتوب «الإدارة» أو «مكتب الإدارة» أو «الإداريين» (بلا مكتب بعينه) يذهب إلى مكتب الإدارة الإداري (الشؤون الإدارية، السكرتارية…) إن وُجد.
+   كل ذلك يظهر في المراجعة «أقرب موقع» مع سببه، ويُغيَّر بنقرة كما قبل. */
+Object.assign(CIMP, {
+  LEAD: /(^|\s)(ال)?(مدير|مديره|رئيس|رئيسه|نائب|قائد|امر|عميد|وكيل|سعاده|معالي|مساعد)(?=\s|$)/,
+  NEARW: /(^|\s)(بجانب|بجوار|جوار|جانب|قرب|بالقرب|بقرب|قريب|امام|مقابل|خارج|ممر|خلف)(\s+من)?(?=\s|$)/g,
+  ADM: /(اداري|اداريه|اداريين|الاداريين|شؤون|شئون|سكرتير|سكرتاريه|استقبال|الموظفين|كتبه|كاتب|منسق|متابعه|الصادر|الوارد|ديوان)/,
+  isLead: (t) => !!t && t.names.some((n) => CIMP.LEAD.test(normalizeAr(n))),
+  isAdm: (t) => !!t && !CIMP.isLead(t) && t.names.some((n) => CIMP.ADM.test(normalizeAr(n))),
+  /* أقرب مكتب إداري لموضع: المجاور له (تحت القسم نفسه) أولاً، والأشبه بنص الملف عند التعدد، ثم قسمه، ثم مكتب الإدارة الإداري */
+  nearAdmin(X, id, txt = '') {
+    const t = X.byId.get(id), pid = t ? t.parentId : '', best = (list) => list.slice().sort((a, b) => Math.max(...b.names.map((n) => OrgMatch.score(txt, n))) - Math.max(...a.names.map((n) => OrgMatch.score(txt, n))) || a.depth - b.depth)[0];
+    const sib = X.T.filter((u) => u.parentId === pid && u.unitId !== id && !CIMP.isLead(u));
+    const adm = sib.filter(CIMP.isAdm); if (adm.length) return best(adm).unitId;
+    if (pid && X.byId.has(pid) && !CIMP.isLead(X.byId.get(pid))) return pid;
+    const o = sib.filter((u) => u.type === 'office' || /مكتب/.test(normalizeAr(u.names[0]))); if (o.length) return best(o).unitId;
+    return CIMP.adminOffice(X, txt);
+  },
+  /* مكتب الإدارة الإداري: مكتب لا قسم، والسكرتارية والاستقبال أولاً ثم الشؤون الإدارية ثم الموظفين */
+  adminOffice(X, txt = '') {
+    const w = (t) => { const n = normalizeAr(t.names[0]); return (CIMP.kindU(t) === 'office' ? 10 : 0) + (/سكرتير|سكرتاريه|استقبال/.test(n) ? 3 : /اداري|شؤون|شئون|ديوان/.test(n) ? 2 : 1); };
+    const c = X.T.filter(CIMP.isAdm); if (!c.length) return '';
+    return c.sort((a, b) => w(b) - w(a) || Math.max(...b.names.map((n) => OrgMatch.score(txt, n))) - Math.max(...a.names.map((n) => OrgMatch.score(txt, n))) || a.depth - b.depth)[0].unitId;
+  },
+  /* نوع الموضع من اسمه: مختبر/قاعة، أو مكتب، أو قسم وما يشبهه */
+  KLAB: /(مختبر|معمل|قاعه|مسرح|مخزن|مستودع|غرفه الخوادم|سيرفر)/,
+  kindT: (t) => (CIMP.KLAB.test(t) ? 'lab' : /(^|\s)مكتب/.test(t) ? 'office' : /(^|\s)(قسم|شعبه|وحده|دائره|فرع)(\s|$)/.test(t) ? 'section' : ''),
+  kindU: (u) => (u.type === 'office' && !CIMP.KLAB.test(normalizeAr(u.names[0])) ? 'office' : CIMP.kindT(normalizeAr(u.names[0])) || (u.type === 'section' ? 'section' : ''))
+});
+{
+  const ml0 = CIMP.matchLoc.bind(CIMP);
+  CIMP.matchLoc = (parts, X) => {
+    const txt = normalizeAr((parts || []).join(' ')), near = new RegExp(CIMP.NEARW.source).test(txt);
+    const clean = near ? parts.map((x) => normalizeAr(x).replace(CIMP.NEARW, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean) : parts;
+    const m = ml0(clean.length ? clean : parts, X), lead = CIMP.LEAD.test(clean.join(' ')), adminTxt = /(^|\s)(ال)?(اداره|اداري|اداريين|اداريه)(?=\s|$)/.test(txt);
+    const out = (unitId, note) => ({ status: 'nearest', why: 'admin', unitId, note, cands: [...new Set([unitId, m.unitId, ...(m.cands || [])].filter(Boolean))].slice(0, 6) });
+    /* «الإدارة» أو «قرب الإدارة» بلا مكتب بعينه: مكتبها الإداري */
+    if ((m.status === 'none' && (adminTxt || near)) || (m.status === 'dept' && near)) { const a = CIMP.adminOffice(X, txt); return a ? out(a, 'أقرب مكتب إداري في الإدارة') : m; }
+    if (!m.unitId) return m;
+    const t = X.byId.get(m.unitId);
+    /* تخمين ضعيف لا يقفز إلى نوع آخر من الأماكن («مكتب المحاسبة» ليس «مختبر الحاسب الآلي»)، ولا إلى مكتب لا شبه له:
+       أقرب موضع من النوع نفسه إن كان شبيهاً، وإلا أقرب مكتب إداري */
+    if (m.status === 'nearest' && m.why === 'weak') {
+      const tk = CIMP.kindT(normalizeAr(clean.join(' '))), sc = (u) => Math.max(...u.names.map((n) => OrgMatch.score(clean.join(' '), n)));
+      if (tk && (CIMP.kindU(t) !== tk || CIMP.isLead(t) || sc(t) < 0.4)) {
+        const same = X.T.filter((u) => CIMP.kindU(u) === tk && !CIMP.isLead(u)).map((u) => [u, sc(u)]).filter(([, v]) => v >= 0.4).sort((a, b) => b[1] - a[1]);
+        if (same.length) return { ...m, unitId: same[0][0].unitId, note: `أشبه ${tk === 'lab' ? 'مكان' : 'مكتب'} في الهيكل باسم الملف` };
+        const a = CIMP.adminOffice(X, txt);
+        if (a) return out(a, `«${clean.join(' / ')}» غير موجود في الهيكل: أقرب مكتب إداري (أضفه من «+ إضافة قسم أو مكتب» إن أردت)`);
+      }
+    }
+    if (!CIMP.isLead(t)) return m;
+    /* مكتب قيادة: يبقى إن ذكره الملف صراحة (لا «بجانبه»)، وإلا أقرب مكتب إداري */
+    if (lead && !near && ['exact', 'close', 'memory'].includes(m.status)) return m;
+    if (lead && !near && m.status === 'nearest' && m.why !== 'weak') return m;
+    const a = CIMP.nearAdmin(X, m.unitId, txt);
+    return a ? out(a, near ? `بجانب «${t.names[0]}» لا داخله` : `بدل «${t.names[0]}»: مكاتب القيادة لا تُختار تخميناً`) : m;
+  };
+}
+
+/* ── الجولة 87: مستندات التقارير في «تصميم الاستمارات الرسمية» ──
+   مجموعة «التقارير» بجانب السندات والكشوف: تقرير مركز التقارير، والمخزون والعهد، ونماذج الأجهزة، وأعمال القسم، والإرسال إلى الصيانة.
+   لكل تقرير نموذجه: الترويسة والشعار، والعنوان، وبطاقات النطاق، وقسم «محتوى التقرير» (جداوله كما يُعدّها النظام بألوان القالب)،
+   والتواقيع، والتذييل، والعلامة المائية، ومقاس الورق. ما لم يُعتمد له نموذج يُطبع بشكله السابق كما هو. */
+Object.assign(VL_BAND_TYPES, { report: ['محتوى التقرير', 'chart'] });
+Object.assign(VOUCHER_KIND, {
+  rpt_center: { title: 'تقرير أعمال قسم تقنية المعلومات', icon: 'chart', tone: 'violet', label: 'مركز التقارير', hidden: 1 },
+  rpt_inv: { title: 'تقرير المخزون والعهد', icon: 'warehouse', tone: 'brass', label: 'تقرير المخزون', hidden: 1 },
+  rpt_models: { title: 'تقرير نماذج الأجهزة', icon: 'layers', tone: 'teal', label: 'نماذج الأجهزة', hidden: 1 },
+  rpt_works: { title: 'تقرير أعمال القسم', icon: 'clipboard', tone: 'sky', label: 'أعمال القسم', hidden: 1 },
+  rpt_mt: { title: 'تقرير الإرسال إلى الصيانة', icon: 'tools', tone: 'pink', label: 'الإرسال إلى الصيانة', hidden: 1 }
+});
+VT_KINDS.push(['rpt_center', 'تقرير مركز التقارير'], ['rpt_inv', 'تقرير المخزون والعهد'], ['rpt_models', 'تقرير نماذج الأجهزة'], ['rpt_works', 'تقرير أعمال القسم'], ['rpt_mt', 'تقرير الإرسال إلى الصيانة']);
+const RPT = {
+  KINDS: ['rpt_center', 'rpt_inv', 'rpt_models', 'rpt_works', 'rpt_mt'],
+  k: '',
+  /* يُستدعى قبل UI.print مباشرة: هذه الطباعة تقرير من نوع k */
+  next(k) { RPT.k = k; setTimeout(() => { if (RPT.k === k) RPT.k = ''; }, 0); },
+  stock: (k) => ['rpt_inv', 'rpt_models'].includes(k),
+  labels: (k) => (RPT.stock(k) ? { deliv: 'مسؤول الجرد', recv: 'المراجع', appr: 'اعتماد المسؤول' } : { deliv: 'مُعدّ التقرير', recv: 'رئيس القسم', appr: 'الاعتماد' }),
+  layout(k) {
+    const [a, s, l] = VLX.PAL[k] || VLX.PAL.custody, lab = RPT.labels(k);
+    return { page: VLS.page(), bands: [VLX.hdr(a, 'التاريخ: [التاريخ]\nالرقم: [رقم السند]'), VLX.ttl(a, false), VLX.facts(s, l), VLS.band('report', { name: 'محتوى التقرير', cfg: { hbg: s, hc: '#111111', bc: l, acc: a, fs: 9.5, zebra: 1 } }), VLX.sig(a, s, l, lab, ['rank', 'name', 'sign', 'date'], { order: 'dr' }), VLX.foot(l)] };
+  },
+  /* من محتوى الطباعة السابق: العنوان (h2)، والنطاق (الفقرة بعده)، والباقي جسم التقرير بلا التواقيع (يرسمها القالب) */
+  parse(content, title) {
+    const box = document.createElement('div'); box.innerHTML = String(content);
+    const root = box.querySelector(':scope > .rc-print, :scope > .mt-report') || box, h = root.querySelector(':scope > h2');
+    let sub = '';
+    if (h) { const nx = h.nextElementSibling; if (nx && nx.tagName === 'P') { sub = nx.textContent.replace(/\s+/g, ' ').trim(); nx.remove(); } h.remove(); }
+    root.querySelectorAll('.sign-row, .sign-rich').forEach((x) => x.remove());
+    return { title: h ? h.textContent.replace(/\s+/g, ' ').trim() : String(title || ''), sub, body: box.innerHTML };
+  },
+  data(k, P) {
+    const lab = RPT.labels(k), me = Auth.user ? Auth.user.id : '';
+    return { number: VLX.stamp('RPT'), barcode: '', at: now(), title: P.title, body: P.body,
+      facts: [['النطاق', P.sub || '—'], ['تاريخ الإعداد', fmtDateTime(now())], ['أعدّه', me ? Data.userName(me) : '']],
+      parties: [VLX.pp(me, lab.deliv, 'deliv'), { role: 'recv', title: lab.recv }, { role: 'appr', title: lab.appr, signOnly: true }] };
+  },
+  print(k, content, title) { if (!VLX.tpl(k)) return false; const P = RPT.parse(content, title); return VLX.print(k, () => RPT.data(k, P)); },
+  /* معاينة المصمم: جداول تشبه التقرير الحقيقي */
+  sample(k) {
+    const t = (head, rows, cls = '') => `<table class="${cls}"><thead><tr>${head.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${typeof c === 'number' || i === 0 ? ' class="n"' : ''}>${esc(typeof c === 'number' ? fmtNum(c) : c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const S = {
+      rpt_center: ['تقرير أعمال قسم تقنية المعلومات', 'الشهر الحالي — كل الإدارات — تقرير عام', `<h3>الملخص</h3>${t(['م', 'نوع التقرير', 'السجلات', 'مفتوحة', 'منجزة', 'متأخرة'], [[1, 'البلاغات', 128, 14, 109, 5], [2, 'صيانة الأجهزة', 23, 4, 19, 1], [3, 'الصرف من المخزن', 41, 0, 41, 0]])}<h3>البلاغات حسب الفئة</h3>${t(['م', 'الفئة', 'العدد', 'منجز', 'متوسط الحل'], [[1, 'أجهزة الحاسب', 46, 42, '5 س'], [2, 'الطابعات', 31, 29, '3 س'], [3, 'الشبكة والإنترنت', 18, 15, '7 س']])}`],
+      rpt_inv: ['تقرير المخزون والعهد — عام بالفئات', 'المخازن والإدارات · 6 فئات · 41 موديل · 912 قطعة', t(['م', 'الفئة', 'عدد النماذج', 'في المخازن', 'بعهدة الإدارات', 'الإجمالي'], [[1, 'أجهزة حاسب', 9, 34, 386, 420], [2, 'شاشات', 7, 21, 365, 386], [3, 'طابعات', 6, 4, 52, 56], [4, 'أحبار ومستهلكات', 14, 38, 12, 50]], 'inv-pt')],
+      rpt_models: ['تقرير نماذج الأجهزة', 'كل الفئات · 4 نماذج', t(['م', 'الفئة', 'الماركة', 'الموديل', 'في المخازن', 'بعهدة الإدارات', 'الإجمالي'], [[1, 'أجهزة حاسب', 'HP', 'ProDesk 400 G7', 12, 140, 152], [2, 'أجهزة حاسب', 'Dell', 'OptiPlex 7090', 6, 88, 94], [3, 'شاشات', 'HP', 'E24 G5', 9, 150, 159], [4, 'شاشات', 'Dell', 'P2422H', 4, 96, 100]], 'inv-pt')],
+      rpt_works: ['تقرير أعمال القسم', 'الفترة من 1/11/2026 إلى 30/11/2026', t(['م', 'التاريخ', 'العمل', 'النوع', 'الإدارة', 'المنفّذ', 'ساعات'], [[1, '03/11/2026', 'تمديد نقطة شبكة لقاعة الاجتماعات', 'شبكات', 'الشؤون الإدارية', 'حمد الشكيلي', 3], [2, '09/11/2026', 'تثبيت طابعة القسم وتعريفها', 'تركيب', 'الموارد البشرية', 'سعيد الغافري', 1], [3, '17/11/2026', 'نسخ احتياطي لخادم الأرشيف', 'أنظمة', 'تقنية المعلومات', 'خالد البلوشي', 2]])],
+      rpt_mt: ['تقرير «الإرسال إلى الصيانة»', 'النشطة — من 1/10/2026', t(['م', 'الرقم', 'الجهاز', 'الإدارة', 'الجهة', 'الحالة', 'الأيام'], [[1, 'MT-2026-00015', 'طابعة HP M404dn', 'الشؤون الإدارية', 'الوكيل المعتمد', 'في الصيانة', 6], [2, 'MT-2026-00018', 'حاسب Dell OptiPlex 7090', 'الموارد البشرية', 'مركز الضمان', 'بانتظار قطع غيار', 11]])]
+    };
+    const [title, sub, body] = S[k] || S.rpt_center;
+    return RPT.data(k, { title, sub, body });
+  }
+};
+VL.report = (b, d) => {
+  if (!d.body) return '';
+  const c = b.cfg || {};
+  return `<div class="vl-rpt${c.zebra !== 0 ? ' z' : ''}" style="--rh:${c.hbg || '#f6f2e8'};--rc:${c.hc || '#111111'};--rb:${c.bc || '#c9c2b1'};--ra:${c.acc || '#8a6a22'};font-size:${Number(c.fs) || 9.5}pt">${d.body}</div>`;
+};
+RPT.KINDS.forEach((k) => VLX.own.add(k));
+VLX.GROUPS.push(['التقارير', 'chart', RPT.KINDS]);
+Object.assign(VLX.PAL, { rpt_center: ['#5b3fa6', '#f2eefb', '#cbc1e6'], rpt_inv: ['#8a6a22', '#f6f2e8', '#c9c2b1'], rpt_models: ['#0f6b63', '#e8f4f2', '#b5d6d1'], rpt_works: ['#1d4ed8', '#eef3ff', '#bfcbe6'], rpt_mt: ['#a3286b', '#fbeef5', '#e2bfd2'] });
+RPT.KINDS.forEach((k) => { VLX.ST[k] = () => RPT.layout(k); VLX.S[k] = () => RPT.sample(k); });
+{
+  const pr0 = UI.print;
+  UI.print = (content, title, opts) => {
+    const k = RPT.k; RPT.k = '';
+    if (k && !(opts && opts.bare)) { try { if (RPT.print(k, content, title)) return undefined; } catch (e) { console.warn('rpt tpl', k, e); } }
+    return pr0(content, title, opts);
+  };
+}
 
 /* ══════════ الجولة 86: قسم «إرسال إلى الصيانة» في صفحة البلاغ حسب الفئة ══════════
    طلبات الأحبار وإعادة تعيين كلمة المرور والبريد والبطاقات والأنظمة لا يُرسل فيها جهاز إلى الصيانة، فلا يظهر فيها القسم.
@@ -32799,7 +33096,7 @@ INVR.run = ({ mode, rows, dcols, filt = '', out = 'print', file = 'تقرير-ا
   const ttl = title || INVR.title(mode);
   const f2 = [filt, `${fmtNum(groups.length)} فئة`, `${fmtNum(T.models)} موديل`, `${fmtNum(T.pieces)} قطعة`].filter(Boolean).join(' · ');
   if (out === 'xls') { downloadBlob(XL.write([{ name: mode === 'general' ? 'عام بالفئات' : 'تفصيلي', rows: INVR.xlsRows(T, ttl, f2, G) }]), `${file}-${dateInput(now())}.xlsx`); UI.toast('تم تصدير التقرير'); return; }
-  UI.print(html`<h2 style="text-align:center">${ttl}</h2><p class="inv-pf">${f2}</p>${INVR.tableHTML(T, 'inv-pt')}<div class="sign-row two"><div>مسؤول الجرد</div><div>اعتماد المسؤول</div></div>`, ttl);
+  RPT.next('rpt_inv'); UI.print(html`<h2 style="text-align:center">${ttl}</h2><p class="inv-pf">${f2}</p>${INVR.tableHTML(T, 'inv-pt')}<div class="sign-row two"><div>مسؤول الجرد</div><div>اعتماد المسؤول</div></div>`, ttl);
 };
 document.addEventListener('click', async (e) => {
   const b = e.target.closest && e.target.closest('[data-invrcfg]'); if (!b) return;
