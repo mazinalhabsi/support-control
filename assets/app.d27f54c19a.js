@@ -32316,6 +32316,9 @@ Object.assign(CIMP, {
   NEARW: /(^|\s)(بجانب|بجوار|جوار|جانب|قرب|بالقرب|بقرب|قريب|امام|مقابل|خارج|ممر|خلف)(\s+من)?(?=\s|$)/g,
   ADM: /(اداري|اداريه|اداريين|الاداريين|شؤون|شئون|سكرتير|سكرتاريه|استقبال|الموظفين|كتبه|كاتب|منسق|متابعه|الصادر|الوارد|ديوان)/,
   isLead: (t) => !!t && t.names.some((n) => CIMP.LEAD.test(normalizeAr(n))),
+  /* صفات القيادة في نص («مساعد المدير» = مساعد + مدير)؛ مكتب القيادة يُقبل إن طابقت صفاته صفات نص الملف، فلا يذهب جهاز «مساعد المدير» إلى «مكتب المدير» */
+  roles(t) { const R = { مديره: 'مدير', رئيسه: 'رئيس', قائده: 'قائد' }, W = new Set(['مدير', 'رئيس', 'نائب', 'قائد', 'امر', 'عميد', 'وكيل', 'سعاده', 'معالي', 'مساعد']); return new Set(normalizeAr(t).split(/[^\p{L}\p{N}]+/u).map((w) => w.replace(/^(وال|بال|لل|ال)(?=\S{2,})/, '')).map((w) => R[w] || w).filter((w) => W.has(w))); },
+  sameRoles(txt, u) { const a = CIMP.roles(txt); if (!a.size || !u) return false; return u.names.some((n) => { const b = CIMP.roles(n); return b.size === a.size && [...a].every((x) => b.has(x)); }); },
   isAdm: (t) => !!t && !CIMP.isLead(t) && t.names.some((n) => CIMP.ADM.test(normalizeAr(n))),
   /* أقرب مكتب إداري لموضع: المجاور له (تحت القسم نفسه) أولاً، والأشبه بنص الملف عند التعدد، ثم قسمه، ثم مكتب الإدارة الإداري */
   nearAdmin(X, id, txt = '') {
@@ -32350,6 +32353,11 @@ Object.assign(CIMP, {
     const t = X.byId.get(m.unitId);
     /* تخمين ضعيف لا يقفز إلى نوع آخر من الأماكن («مكتب المحاسبة» ليس «مختبر الحاسب الآلي»)، ولا إلى مكتب لا شبه له:
        أقرب موضع من النوع نفسه إن كان شبيهاً، وإلا أقرب مكتب إداري */
+    const ctx = clean.join(' ');
+    /* «ملحق المدير» غرفة بجانب المكتب لا داخله: إن لم يكن في الهيكل ملحق فحكمه حكم «بجانب» */
+    const annex = /(^|\s)ملحق/.test(txt) && !t.names.some((n) => /ملحق/.test(normalizeAr(n))), nearX = near || annex;
+    /* مكتب القيادة الذي ذكره الملف بصفته نفسها يبقى، ولو اختلف الاسم قليلاً («مكتب المدير 1» ← «مكتب المدير») */
+    if (CIMP.isLead(t) && lead && !nearX && CIMP.sameRoles(ctx, t)) return m;
     if (m.status === 'nearest' && m.why === 'weak') {
       const tk = CIMP.kindT(normalizeAr(clean.join(' '))), sc = (u) => Math.max(...u.names.map((n) => OrgMatch.score(clean.join(' '), n)));
       if (tk && (CIMP.kindU(t) !== tk || CIMP.isLead(t) || sc(t) < 0.4)) {
@@ -32360,12 +32368,47 @@ Object.assign(CIMP, {
       }
     }
     if (!CIMP.isLead(t)) return m;
-    /* مكتب قيادة: يبقى إن ذكره الملف صراحة (لا «بجانبه»)، وإلا أقرب مكتب إداري */
-    if (lead && !near && ['exact', 'close', 'memory'].includes(m.status)) return m;
-    if (lead && !near && m.status === 'nearest' && m.why !== 'weak') return m;
+    /* مكتب قيادة بغير صفة الملف («مساعد المدير» وقع على «مكتب المدير»): مكتب بالصفة نفسها إن وُجد، وإلا أقرب مكتب إداري */
+    if (lead && !nearX && ['exact', 'memory'].includes(m.status)) return m;
+    if (lead && !nearX) {
+      const sr = X.T.filter((u) => CIMP.sameRoles(ctx, u)).map((u) => [u, Math.max(...u.names.map((n) => OrgMatch.score(ctx, n)))]).sort((x, y) => y[1] - x[1]);
+      if (sr.length) return { status: 'nearest', why: 'role', unitId: sr[0][0].unitId, note: `مكتب بالصفة نفسها بدل «${t.names[0]}»`, cands: [...new Set([sr[0][0].unitId, ...(m.cands || [])])].slice(0, 6) };
+    }
     const a = CIMP.nearAdmin(X, m.unitId, txt);
-    return a ? out(a, near ? `بجانب «${t.names[0]}» لا داخله` : `بدل «${t.names[0]}»: مكاتب القيادة لا تُختار تخميناً`) : m;
+    return a ? out(a, near ? `بجانب «${t.names[0]}» لا داخله` : annex ? `ملحق «${t.names[0]}» ليس داخله، ولا ملحق في الهيكل` : `بدل «${t.names[0]}»: مكاتب القيادة لا تُختار تخميناً`) : m;
   };
+}
+
+/* ── الجولة 87: لا «أقرب نموذج» من ماركة أخرى أو شكل آخر أو مقاس آخر ──
+   كان التخمين يسجّل «حاسوب مكتبي DELL OptiPlex 990» على «حاسب محمول Dell Latitude»، و«شاشة SAMSUNG 22» على «شاشة Dell 24»،
+   فتختلف أعداد كل موديل في المخزون والتقارير عن الواقع. الآن لا يُقترح نموذج إلا إن وافق الجهاز في:
+   الماركة (إن عُرفت في الاثنين)، والشكل (مكتبي / محمول / متكامل)، ونوعه (شاشة أو غيرها)، ومقاس الشاشة (بفرق بوصة على الأكثر).
+   وإلا يُقترح صنف جديد باسم الملف، ويبقى الاختيار اليدوي من القائمة كما هو. */
+Object.assign(CIMP, {
+  BRANDS: ['hp', 'hewlettpackard', 'dell', 'lenovo', 'samsung', 'acer', 'asus', 'apple', 'lg', 'canon', 'epson', 'brother', 'xerox', 'kyocera', 'ricoh', 'toshiba', 'fujitsu', 'cisco', 'microsoft', 'benq', 'viewsonic', 'philips', 'aoc', 'msi', 'huawei', 'sharp', 'panasonic', 'sony', 'nec', 'iiyama', 'gigabyte'],
+  brandOf(text, brand = '', items = []) {
+    const al = (b) => (b === 'hewlettpackard' ? 'hp' : b);
+    if (brand) return al(CIMP.c(brand));
+    const known = new Set([...CIMP.BRANDS, ...items.map((i) => CIMP.c(i.brand)).filter(Boolean)]);
+    return al(CIMP.n(text).split(' ').find((w) => known.has(w)) || '');
+  },
+  formOf(t) { const x = CIMP.n(t); return CIMP.AIO.test(x) ? 'aio' : /محمول|laptop|notebook|latitude|probook|elitebook|thinkpad|ideapad|zenbook|travelmate/.test(x) ? 'lap' : /مكتبي|desktop|tower|\bmini\b|\bsff\b|optiplex|prodesk|elitedesk|thinkcentre|veriton|\bm\d{2,3}[qst]\b/.test(x) ? 'desk' : ''; },
+  compat(d, it, items = []) {
+    const t = `${d.type || ''} ${CIMP.itemText(d)}`, iname = `${it.name || ''} ${it.brand || ''} ${it.model || ''}`;
+    const tk = CIMP.kindOf(t), im = CMV.kind(it) === 'monitor' || CIMP.kindOf(iname) === 'monitor';
+    if (tk && (tk === 'monitor') !== im) return false;
+    const tb = CIMP.brandOf(t, d.brand, items), ib = CIMP.brandOf(iname, it.brand, items);
+    if (tb && ib && tb !== ib) return false;
+    const tf = CIMP.formOf(t), f2 = CIMP.formOf(iname);
+    if (tf && f2 && tf !== f2) return false;
+    if (tk === 'monitor' && im) { const a = Number(CIMP.sizeOf(t)), b = Number(CIMP.itemSize(it)); if (a && b && Math.abs(a - b) > 1) return false; }
+    return true;
+  }
+});
+{
+  const mi0 = CIMP.matchItem.bind(CIMP), ni0 = CIMP.nearItem.bind(CIMP);
+  CIMP.matchItem = (d, items) => mi0(d, items.filter((it) => CIMP.compat(d, it, items)));
+  CIMP.nearItem = (d, items) => ni0(d, items.filter((it) => CIMP.compat(d, it, items)));
 }
 
 /* ── الجولة 87: مستندات التقارير في «تصميم الاستمارات الرسمية» ──
