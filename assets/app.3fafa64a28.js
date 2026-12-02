@@ -2577,7 +2577,7 @@ Pages.ticket = async (ctx) => {
     if (TKE.can(t)) acts.push(html`<button class="btn btn-ghost" data-tkedit="${t.id}" title="تعديل تفاصيل البلاغ">${UI.icon('edit')} تعديل البلاغ</button>`);
     acts.push(html`<button class="icon-btn" data-act="print" title="طباعة" aria-label="طباعة">${UI.icon('print')}</button>`);
     const gallery = atts.map((a) => { let thumb = UI.icon('file'); if (a.blob && String(a.type).startsWith('image/')) { a._url = URL.createObjectURL(a.blob); urls.push(a._url); thumb = html`<img src="${a._url}" alt="">`; } return html`<div class="file" data-att="${a.id}" title="${a.name}"><div class="thumb">${thumb}</div><div class="fname">${a.name}</div></div>`; });
-    const tl = events.filter((e) => (staff || !e.internal) && (staff || !e.removed)).map((e) => { if (e.removed) return html`<div class="tl tl-removed"><span class="tl-icon tone-slate">${UI.icon('trash')}</span><div class="tl-head faint">${e.removedBy && e.removedBy !== e.userId ? `حذف ${Data.userName(e.removedBy)} رداً كتبه ${Data.userName(e.userId)}` : `حذف ${Data.userName(e.userId)} رداً`}<span class="tl-time" title="${fmtDateTime(e.removedAt || e.at)}">${timeAgo(e.removedAt || e.at)}</span></div></div>`; const [ic, tone, headline] = (EVENT_VIEW[e.type] || EVENT_VIEW.comment)(e), hot = noteEv && e === noteEv, ed = TKR.can(e); return html`<div class="tl${hot ? ` tl-note tone-${nk === 'staff' ? 'amber' : 'teal'}` : ''}"${hot ? raw(' id="tlNote"') : ''} data-evid="${e.id}"><span class="tl-icon tone-${tone}">${UI.icon(ic)}</span><div style="min-width:0"><div class="tl-head">${headline}${hot ? html` <span class="tl-flag">${nFresh ? 'جديدة' : 'بانتظار الرد'}</span>` : ''}${e.editedAt ? html` <span class="tl-edited" title="عدّله ${Data.userName(e.editedBy || e.userId)} — ${fmtDateTime(e.editedAt)}">${UI.icon('edit')} معدّل</span>` : ''}<span class="tl-time" title="${fmtDateTime(e.at)}">${timeAgo(e.at)}</span>${ed ? html`<span class="tl-evacts"><button type="button" class="icon-btn" data-evedit="${e.id}" title="تعديل الرد" aria-label="تعديل الرد">${UI.icon('edit')}</button><button type="button" class="icon-btn danger" data-evdel="${e.id}" title="حذف الرد" aria-label="حذف الرد">${UI.icon('trash')}</button></span>` : ''}</div>${e.text ? html`<div class="bubble ${e.type === 'handover' ? 'ho' : e.internal ? 'internal' : e.userId === me.id ? 'mine' : ''}">${e.text}</div>` : ''}</div></div>`; });
+    const tl = TCH.render(events, t, { me, staff, noteEv, nFresh, nk }); /* الجولة 95: المحادثة بفقاعات ومن كتبها، والسجل أسطر هادئة بينها */
     view.innerHTML = String(html`
       ${UI.pageHead({ crumbs: html`<a href="#/tickets">البلاغات</a>${UI.icon('chevron-left')}<span class="ltr">${t.number}</span>`, title: t.title, illu: 'cat:' + c.id, sub: html`<span class="row" style="gap:8px;margin-top:6px">${UI.status(t.status)}${UI.priority(t.priority)}<span class="faint small">فُتح ${timeAgo(t.createdAt)} بواسطة ${Data.userName(t.requesterId)}</span></span>`, actions: acts })}
       ${staff ? html`<div id="liveWork"></div>${Pages.handoverBox(t, me, mgr)}` : ''}${Ratings.ticketBar(t, staff)}
@@ -2586,7 +2586,7 @@ Pages.ticket = async (ctx) => {
         <div class="stack">
           ${UI.panel({ title: 'مسار البلاغ', icon: 'layers', body: Pages.stepper(t) })}
           ${UI.panel({ title: 'وصف المشكلة', icon: 'file', tools: staff || mine ? html`<button class="btn btn-ghost btn-sm" data-act="attach">${UI.icon('clip')} إضافة مرفق</button>` : '', body: html`<p class="article" style="font-size:14.5px;line-height:1.9">${t.description || 'لم يُكتب وصف.'}</p>${Forms.summaryNT(t)}${atts.length ? html`<div class="files mt">${gallery}</div>` : ''}` })}
-          ${UI.panel({ title: 'المحادثة والسجل', icon: 'pulse', body: html`<div class="timeline">${tl}</div>${!['closed', 'cancelled'].includes(t.status) || staff ? html`<div class="mt${rlock ? ' composer-lock' : ''}" id="composer">${rlock ? TRPLY.banner(t, me) : ''}<div class="field">${staff && !rlock ? UI.replyTools('ticket', 'cmt') : ''}<textarea id="cmt" rows="3" aria-label="${rlock ? 'ملاحظة داخلية' : 'نص الرد'}" placeholder="${rlock ? 'ملاحظة داخلية للفنيين فقط — الرد على المستفيد بعد استلام البلاغ' : staff ? 'اكتب رداً للمستفيد أو ملاحظة داخلية...' : 'أضف معلومة أو استفساراً للفني...'}"></textarea></div><div class="row" style="margin-top:10px">${staff && !rlock && templates.length ? html`<select id="tpl" class="input" style="width:auto;height:36px" aria-label="رد جاهز"><option value="">ردود جاهزة</option>${templates.map((x) => html`<option value="${x.id}">${x.name}</option>`)}</select>` : ''}${staff ? html`<label class="switch"${rlock ? raw(' title="قبل الاستلام تُكتب ملاحظات داخلية فقط"') : ''}><input type="checkbox" id="internal"${rlock ? raw(' checked disabled') : ''}><i></i><span class="small">ملاحظة داخلية</span></label>` : ''}${SLAH.waitSwitch(t, staff, rlock)}<button class="btn btn-primary" data-act="send" style="margin-inline-start:auto">${UI.icon('send')} إرسال</button></div></div>` : ''}` })}
+          ${UI.panel({ title: 'المحادثة والسجل', icon: 'message', cls: 'tch-panel', tools: TCH.tools(events, staff), body: html`${tl}${!['closed', 'cancelled'].includes(t.status) || staff ? html`<div class="mt${rlock ? ' composer-lock' : ''}" id="composer">${rlock ? TRPLY.banner(t, me) : ''}<div class="field">${staff && !rlock ? UI.replyTools('ticket', 'cmt') : ''}<textarea id="cmt" rows="3" aria-label="${rlock ? 'ملاحظة داخلية' : 'نص الرد'}" placeholder="${rlock ? 'ملاحظة داخلية للفنيين فقط — الرد على المستفيد بعد استلام البلاغ' : staff ? 'اكتب رداً للمستفيد أو ملاحظة داخلية...' : 'أضف معلومة أو استفساراً للفني...'}"></textarea></div><div class="row" style="margin-top:10px">${staff && !rlock && templates.length ? html`<select id="tpl" class="input" style="width:auto;height:36px" aria-label="رد جاهز"><option value="">ردود جاهزة</option>${templates.map((x) => html`<option value="${x.id}">${x.name}</option>`)}</select>` : ''}${staff ? html`<label class="switch"${rlock ? raw(' title="قبل الاستلام تُكتب ملاحظات داخلية فقط"') : ''}><input type="checkbox" id="internal"${rlock ? raw(' checked disabled') : ''}><i></i><span class="small">ملاحظة داخلية</span></label>` : ''}${SLAH.waitSwitch(t, staff, rlock)}<button class="btn btn-primary" data-act="send" style="margin-inline-start:auto">${UI.icon('send')} إرسال</button></div></div>` : ''}` })}
         </div>
         <div class="stack">
           ${UI.panel({ title: 'اتفاقية الخدمة', icon: 'clock', body: html`<div id="dial">${SLAH.dial(t)}</div><dl class="kv mt"><dt>الموعد النهائي</dt><dd>${SLAH.dueText(t)}</dd><dt>أول استجابة</dt><dd>${t.firstResponseAt ? fmtDuration(t.firstResponseAt - t.createdAt) : 'لم تتم بعد'}</dd>${t.resolvedAt ? html`<dt>تاريخ الحل</dt><dd>${fmtDateTime(t.resolvedAt)}</dd>` : ''}</dl>` })}
@@ -32238,6 +32238,116 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 95: محادثة البلاغ كالدردشة ══════════
+   - كل رد فقاعة بصورة كاتبه (أو حرفه الأول بلونه) وشارة دوره على الصورة: الفني بمفتاح، وصاحب البلاغ بشخص.
+   - لون الفقاعة بالدور: الفنيون بالكحلي الفخم، وصاحب البلاغ بالفيروزي، والملاحظة الداخلية بالعنبري المتقطع (للفنيين وحدهم)،
+     وملاحظة التسليم بالبنفسجي. ورسائلك في الجهة المقابلة كما في تطبيقات الدردشة.
+   - الرسائل المتتالية من الشخص نفسه تتجمع تحت اسمه، وفواصل الأيام «اليوم» و«أمس» والتاريخ.
+   - أحداث السجل (الإسناد، تغيير الحالة، الأولوية، المرفقات...) أسطر وسطية هادئة بين الرسائل، وما كتبه الفني مع تغيير الحالة
+     (سبب التعليق، طريقة الحل) يبقى فقاعة منه وعليها الحالة الجديدة.
+   - رأس المحادثة: صاحب البلاغ والفني المسؤول، وعدد الرسائل. وتصفية: الكل، أو الرسائل وحدها، أو السجل وحده (تُحفظ لكل جهاز).
+   - التقييم بطاقة في وسط المحادثة بنجومه. */
+const TCH = {
+  F: (() => { try { return localStorage.getItem('sq_tch_f') || 'all'; } catch (_) { return 'all'; } })(),
+  GAP: 10 * MIN,
+  isStaff: (uid) => { const u = Data.c.users.get(uid); return !!u && (['technician', 'support_manager', 'supervisor'].includes(u.role) || canUser(u, 'tickets.work')); },
+  /* دور كاتب الرسالة في هذا البلاغ */
+  role(e, t) {
+    if (e.type === 'handover') return 'ho';
+    if (e.internal) return 'int';
+    if (e.userId && e.userId === t.requesterId) return 'req';
+    return e.userId && TCH.isStaff(e.userId) ? 'staff' : 'other';
+  },
+  roleLabel(uid, t) {
+    if (uid === t.requesterId) return 'صاحب البلاغ';
+    const u = Data.c.users.get(uid) || {};
+    return uid === t.assigneeId ? 'الفني المسؤول' : ROLES[u.role] || '';
+  },
+  day(at) {
+    const d = new Date(at), a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(d); b.setHours(0, 0, 0, 0);
+    const diff = Math.round((a - b) / DAY);
+    if (diff === 0) return 'اليوم'; if (diff === 1) return 'أمس';
+    try { return d.toLocaleDateString('ar-OM-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== a.getFullYear() ? { year: 'numeric' } : {}) }); } catch (_) { return fmtDate(at); }
+  },
+  ava(uid, role) { const ic = role === 'staff' ? 'tools' : role === 'req' ? 'user' : role === 'int' ? 'lock' : role === 'ho' ? 'clipboard' : 'user'; return html`<span class="tch-av r-${role}">${UI.avatar(uid)}<i class="tch-rb" aria-hidden="true">${UI.icon(ic)}</i></span>`; },
+  /* رسالة: رد أو ملاحظة داخلية أو ملاحظة تسليم أو تغيير حالة كتب معه الفني نصاً */
+  msg(e, t, o, cont) {
+    const role = TCH.role(e, t), mine = e.userId === o.me.id, hot = o.noteEv && e === o.noteEv, ed = e.type === 'comment' && TKR.can(e);
+    const tag = e.type === 'status' ? html`<span class="tch-st">${UI.icon('refresh')} ${UI.status(e.to)}</span>` : e.type === 'handover' ? html`<span class="tch-tag ho">${UI.icon('clipboard')} ملاحظة تسليم${e.release ? ' · أتاح البلاغ للاستكمال' : ''}</span>` : e.internal ? html`<span class="tch-tag int">${UI.icon('lock')} ملاحظة داخلية لا يراها صاحب البلاغ</span>` : '';
+    return html`<div class="tch-m r-${role}${mine ? ' me' : ''}${cont ? ' cont' : ''}${hot ? ` is-hot tone-${o.nk === 'staff' ? 'amber' : 'teal'}` : ''}"${hot ? raw(' id="tlNote"') : ''} data-evid="${e.id}">
+      ${cont ? html`<span class="tch-avsp"></span>` : TCH.ava(e.userId, role)}
+      <div class="tch-body">
+        ${cont ? '' : html`<div class="tch-who"><b>${Data.userName(e.userId)}</b><span class="tch-role r-${role}">${TCH.roleLabel(e.userId, t)}</span>${hot ? html`<span class="tl-flag">${o.nFresh ? 'جديدة' : 'بانتظار الرد'}</span>` : ''}</div>`}
+        <div class="bubble ${e.type === 'handover' ? 'ho' : e.internal ? 'internal' : mine ? 'mine' : ''}">${tag}${e.text}</div>
+        <div class="tch-meta"><time title="${fmtDateTime(e.at)}">${fmtTime(e.at)}</time>${e.editedAt ? html`<span class="tl-edited" title="عدّله ${Data.userName(e.editedBy || e.userId)} — ${fmtDateTime(e.editedAt)}">${UI.icon('edit')} معدّل</span>` : ''}${ed ? html`<span class="tl-evacts"><button type="button" class="icon-btn" data-evedit="${e.id}" title="تعديل الرد" aria-label="تعديل الرد">${UI.icon('edit')}</button><button type="button" class="icon-btn danger" data-evdel="${e.id}" title="حذف الرد" aria-label="حذف الرد">${UI.icon('trash')}</button></span>` : ''}</div>
+      </div></div>`;
+  },
+  /* سطر سجل في وسط المحادثة */
+  sys(e) {
+    if (e.removed) return html`<div class="tch-sys rm" data-evid="${e.id}"><span>${UI.icon('trash')} ${e.removedBy && e.removedBy !== e.userId ? `حذف ${Data.userName(e.removedBy)} رداً كتبه ${Data.userName(e.userId)}` : `حذف ${Data.userName(e.userId)} رداً`}</span><time title="${fmtDateTime(e.removedAt || e.at)}">${fmtTime(e.removedAt || e.at)}</time></div>`;
+    const [ic, tone, headline] = (EVENT_VIEW[e.type] || EVENT_VIEW.comment)(e);
+    if (e.type === 'rating') return html`<div class="tch-rate" data-evid="${e.id}">${UI.avatar(e.userId, 'av-sm')}<div>${headline}${e.text ? html`<p>«${e.text}»</p>` : ''}</div><time title="${fmtDateTime(e.at)}">${fmtTime(e.at)}</time></div>`;
+    return html`<div class="tch-sys tone-${tone}" data-evid="${e.id}"><span><i class="tch-sic">${UI.icon(ic)}</i>${headline}</span><time title="${fmtDateTime(e.at)}">${fmtTime(e.at)}</time>${e.text ? html`<q>${e.text}</q>` : ''}</div>`;
+  },
+  isMsg: (e) => !e.removed && ((e.type === 'comment' && e.text) || (e.type === 'handover' && e.text) || (e.type === 'status' && e.text && e.userId)),
+  render(events, t, o) {
+    const list = events.filter((e) => (o.staff || !e.internal) && (o.staff || !e.removed)).sort((a, b) => (a.at || 0) - (b.at || 0));
+    const out = []; let lastDay = '', prev = null;
+    list.forEach((e) => {
+      const dk = new Date(e.at || 0).toDateString();
+      if (dk !== lastDay) { out.push(html`<div class="tch-day"><span>${TCH.day(e.at || 0)}</span></div>`); lastDay = dk; prev = null; }
+      if (TCH.isMsg(e)) {
+        const cont = !!prev && prev.userId === e.userId && TCH.role(prev, t) === TCH.role(e, t) && (e.at - prev.at) < TCH.GAP && !(o.noteEv && e === o.noteEv);
+        out.push(TCH.msg(e, t, o, cont)); prev = e;
+      } else { out.push(TCH.sys(e)); prev = null; }
+    });
+    const nMsg = list.filter(TCH.isMsg).length;
+    const who = (uid, lab, role) => (uid ? html`<div class="tch-p r-${role}">${TCH.ava(uid, role)}<div><b>${Data.userName(uid)}</b><small>${lab}</small></div></div>` : html`<div class="tch-p wait"><span class="tch-av"><span class="avatar" style="--h:210"><span class="av-n">${UI.icon('user-plus')}</span></span></span><div><b>لم يُستلم بعد</b><small>الفني المسؤول</small></div></div>`);
+    return html`<div class="tch-head">${who(t.requesterId, 'صاحب البلاغ', 'req')}<span class="tch-link" aria-hidden="true">${UI.icon('message')}<em>${fmtNum(nMsg)}</em></span>${who(t.assigneeId, 'الفني المسؤول', 'staff')}</div>
+      <div class="tch f-${TCH.F}${list.length > 14 ? ' long' : ''}" data-tch>${out.length ? out : html`<p class="hint">لا محادثة بعد.</p>`}${nMsg ? '' : html`<div class="tch-empty">${UI.icon('message')}<span>لا رسائل بعد. ${o.staff ? 'اكتب أول رد لصاحب البلاغ.' : 'إن كانت لديك معلومة إضافية فاكتبها هنا ويصل إشعارها للفني.'}</span></div>`}</div>`;
+  },
+  tools(events, staff) {
+    const segs = [['all', 'الكل', 'layers'], ['chat', 'الرسائل', 'message'], ['log', 'السجل', 'clock']];
+    return html`<div class="seg sm tch-seg" role="radiogroup" aria-label="عرض المحادثة">${segs.map(([k, l, ic]) => html`<label><input type="radio" name="tchf" value="${k}"${TCH.F === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>`;
+  },
+  /* أسفل المحادثة عند فتحها إن طالت (إلا إن كانت هناك ملاحظة بانتظار الرد فتُبرز هي)، وزر «أحدث الرسائل» حين تصعد فيها */
+  settle(view) {
+    const box = view.querySelector('[data-tch].long'); if (!box) return;
+    const hot = box.querySelector('#tlNote'); box.scrollTop = hot ? Math.max(0, hot.offsetTop - box.clientHeight * 0.35) : box.scrollHeight;
+    if (box.querySelector('.tch-jump')) return;
+    const j = document.createElement('button'); j.type = 'button'; j.className = 'tch-jump'; j.hidden = true; j.innerHTML = String(html`${UI.icon('chevron-down')} أحدث الرسائل`);
+    j.onclick = () => box.scrollTo({ top: box.scrollHeight, behavior: UI.reduced() ? 'auto' : 'smooth' });
+    box.appendChild(j);
+    const upd = () => { j.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 120; };
+    box.addEventListener('scroll', upd, { passive: true }); upd();
+  },
+  /* خانة الكتابة: «تكتب بصفتك»، وتتحول للعنبري المتقطع حين تكون الملاحظة داخلية، وCtrl+Enter للإرسال */
+  composer(view, t) {
+    const c = view.querySelector('#composer'), ta = c && c.querySelector('#cmt'); if (!c || !ta || c.querySelector('.tch-as')) return;
+    const me = Auth.user, role = me.id === t.requesterId ? 'req' : TCH.isStaff(me.id) ? 'staff' : 'other';
+    const as = document.createElement('div'); as.className = `tch-as r-${role}`;
+    const draw = () => { const int = !!(c.querySelector('#internal') || {}).checked; as.className = `tch-as r-${int ? 'int' : role}`; as.innerHTML = String(html`${TCH.ava(me.id, int ? 'int' : role)}<span>تكتب بصفتك <b>${TCH.roleLabel(me.id, t) || ROLES[me.role] || ''}</b>${int ? html` · <em>${UI.icon('lock')} ملاحظة داخلية لا يراها صاحب البلاغ</em>` : t.requesterId !== me.id ? html` · يراها صاحب البلاغ` : ''}</span><small>Ctrl+Enter للإرسال</small>`); c.classList.toggle('is-int', int); };
+    ta.closest('.field').insertAdjacentElement('beforebegin', as); draw();
+    const sw = c.querySelector('#internal'); if (sw) sw.addEventListener('change', draw);
+    ta.addEventListener('keydown', (k) => { if (k.key === 'Enter' && (k.ctrlKey || k.metaKey)) { k.preventDefault(); const b = view.querySelector('[data-act="send"]'); if (b) b.click(); } });
+  }
+};
+document.addEventListener('change', (e) => {
+  const r = e.target.closest('input[name="tchf"]'); if (!r) return;
+  TCH.F = r.value; try { localStorage.setItem('sq_tch_f', TCH.F); } catch (_) { /* تجاهل */ }
+  document.querySelectorAll('[data-tch]').forEach((b) => { b.classList.remove('f-all', 'f-chat', 'f-log'); b.classList.add(`f-${TCH.F}`); });
+});
+{
+  const tk0 = Pages.ticket;
+  Pages.ticket = async (ctx) => {
+    await tk0(ctx);
+    const fit = async () => { if (!ctx.alive()) return; TCH.settle(ctx.view); const t = await Data.tickets.get(ctx.params.id); if (t && ctx.alive()) TCH.composer(ctx.view, t); };
+    setTimeout(fit, 60);
+    const mo = new MutationObserver(() => { const b = ctx.view.querySelector('[data-tch]'); if (b && !b.dataset.settled) { b.dataset.settled = '1'; fit(); } else if (!ctx.view.querySelector('.tch-as')) fit(); });
+    mo.observe(ctx.view, { childList: true, subtree: false }); ctx.onCleanup(() => mo.disconnect());
+  };
+}
 
 /* ══════════ الجولة 94: كل حساب يعدّل بياناته الشخصية (الاسم والرتبة...) حسب سياسة المشرف ══════════
    الإعدادات ← الأمان ← «تعديل البيانات الشخصية»: موقوف، أو بموافقة المشرف، أو مسموح مباشرة؛ ويختار المشرف الحقول.
