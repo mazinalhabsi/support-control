@@ -25985,7 +25985,7 @@ const INVR = {
   },
   /* صفحة «تقرير المخزون والعهد» */
   async page(ctx) {
-    const st = { scope: 'all', depts: new Set(), warehouseId: '', cat: '', brand: '', q: '', mode: INVR.getMode(), models: null };
+    const st = { scope: 'all', depts: new Set(), warehouseId: '', cat: '', brand: '', q: '', mode: INVR.getMode(), models: null, split: '', units: new Set() };
     const cats = Data.list('itemCategories').map((c) => ({ value: c.id, label: IC.label(c.id) })).sort((a, b) => AR_COLL.compare(a.label, b.label));
     ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'تقرير المخزون والعهد', sub: 'تفصيلي بالفئات والموديلات وعدد كل موديل، أو عام بالفئات فقط، مع الطباعة والتصدير', illu: 'report', actions: html`<button class="btn" data-act="xls">${UI.icon('download')} تصدير Excel</button><button class="btn btn-primary" data-act="print">${UI.icon('print')} طباعة</button>` })}
       <section class="panel"><div class="toolbar invr-tb">
@@ -25997,7 +25997,7 @@ const INVR = {
         <select id="rbrand" aria-label="الماركة"><option value="">كل الماركات</option></select>
         <button type="button" class="btn btn-ghost" data-invrcfg title="أضف تفاصيل إلى التقرير أو احذفها">${UI.icon('sliders')} تفاصيل التقرير</button><button type="button" class="btn btn-ghost" id="rmodels">${UI.icon('layers')} <span>كل الموديلات</span></button>
         <div class="search-box" style="max-width:260px">${UI.icon('search')}<input id="rq" type="search" placeholder="اسم الصنف أو الموديل"></div>
-      </div><div id="rpick" class="panel-body" hidden><label class="field"><span class="small faint">اختر الإدارات المطلوبة، والمخزن إن أردته معها</span><div class="chip-pick" style="margin-top:8px"><label class="invr-store"><input type="checkbox" data-rstore><span>${UI.icon('warehouse')} المخزن</span></label>${Data.list('departments').map((d) => html`<label><input type="checkbox" data-rdep="${d.id}"><span>${d.name}</span></label>`)}</div></label></div><div id="rbody"></div></section>`);
+      </div><div id="rpick" class="panel-body" hidden><label class="field"><span class="small faint">اختر الإدارات المطلوبة، والمخزن إن أردته معها</span><div class="chip-pick" style="margin-top:8px"><label class="invr-store"><input type="checkbox" data-rstore><span>${UI.icon('warehouse')} المخزن</span></label>${Data.list('departments').map((d) => html`<label><input type="checkbox" data-rdep="${d.id}"><span>${d.name}</span></label>`)}</div></label>${INVU.ctlHTML()}</div><div id="rbody"></div></section>`);
     const $v = (q) => $(q, ctx.view);
     const load = async () => {
       const depts = st.scope === 'store' ? ['__none__'] : st.scope === 'pick' ? [...st.depts] : [];
@@ -26017,8 +26017,13 @@ const INVR = {
       if (st.models) rows = rows.filter((x) => st.models.has(INVR.key(INVT.of(x.item))));
       $v('#rmodels span').textContent = st.models ? `${fmtNum(st.models.size)} موديل محدد` : 'كل الموديلات';
       $v('#rmodels').classList.toggle('btn-soft', !!st.models);
-      const cols = st.scope === 'pick' ? [...st.depts] : st.scope === 'store' ? [] : (await Data.dept.all()).map((d) => d.departmentId).slice(0, 6);
-      const wide = cols.length && cols.length <= 8, dcols = wide ? cols : st.scope !== 'store' ? ['__all'] : [];
+      /* الجولة 92: تقسيم الإدارات المحددة إلى أقسامها ومكاتبها، أو أقسام ومكاتب محددة */
+      const SP = st.scope === 'pick' && st.split ? await INVU.apply(rows, [...st.depts], st.split, st.units) : null;
+      if (SP && SP.empty) { ctx.rep = null; $v('#rbody').innerHTML = String(html`<div class="panel-body">${UI.noData('اختر من شجرة الإدارة أعلاه الأقسام أو المكاتب التي تريدها في التقرير')}</div>`); return; }
+      if (SP) { rows = SP.rows; if (st.split === 'pick') INVR._store = false; }
+      INVR._forceCols = !!SP; INVR._splitTxt = SP ? SP.txt : '';
+      const cols = SP ? SP.cols : st.scope === 'pick' ? [...st.depts] : st.scope === 'store' ? [] : (await Data.dept.all()).map((d) => d.departmentId).slice(0, 6);
+      const wide = cols.length && cols.length <= (SP ? INVU.MAX : 8), dcols = wide ? cols : st.scope !== 'store' ? ['__all'] : [];
       ctx.rep = { rows, dcols };
       const groups = INVR.build(rows, dcols), T = INVR.table(groups, dcols, st.mode), G = INVR.table(groups, dcols, 'general');
       const sumStore = groups.reduce((a, g) => a + g.store, 0), sumDept = groups.reduce((a, g) => a + g.dept, 0);
@@ -26035,7 +26040,10 @@ const INVR = {
     };
     UI.on(ctx.view, 'change', 'input[name="rmode"]', (e, el) => { st.mode = el.value; INVR.setMode(st.mode); load(); });
     UI.on(ctx.view, 'change', 'input[name="scope"]', (e, el) => { st.scope = el.value; $v('#rpick').hidden = st.scope !== 'pick'; load(); });
-    UI.on(ctx.view, 'change', '[data-rdep]', (e, el) => { if (el.checked) st.depts.add(el.dataset.rdep); else st.depts.delete(el.dataset.rdep); load(); });
+    UI.on(ctx.view, 'change', '[data-rdep]', async (e, el) => { if (el.checked) st.depts.add(el.dataset.rdep); else st.depts.delete(el.dataset.rdep); await INVU.drawTree(ctx.view, st); load(); });
+    UI.on(ctx.view, 'change', 'input[name="rsplit"]', async (e, el) => { st.split = el.value; await INVU.drawTree(ctx.view, st); load(); });
+    UI.on(ctx.view, 'change', '[data-runit]', (e, el) => { if (el.checked) st.units.add(el.dataset.runit); else st.units.delete(el.dataset.runit); load(); });
+    UI.on(ctx.view, 'click', '[data-runits]', async (e, el) => { e.preventDefault(); const all = [...ctx.view.querySelectorAll('[data-runit]')]; const want = el.dataset.runits; all.forEach((c) => { c.checked = want === 'all' || (want === 'sec' && c.dataset.depth === '0'); if (c.checked) st.units.add(c.dataset.runit); else st.units.delete(c.dataset.runit); }); load(); });
     UI.on(ctx.view, 'change', '[data-rstore]', (e, el) => { st.withStore = el.checked; load(); });
     $v('#rwh').onchange = (e) => { st.warehouseId = e.target.value; load(); };
     $v('#rcat').onchange = (e) => { st.cat = e.target.value; st.brand = ''; st.models = null; load(); };
@@ -26043,7 +26051,7 @@ const INVR = {
     $v('#rq').addEventListener('input', debounce((e) => { st.q = e.target.value.trim(); load(); }, 300));
     UI.on(ctx.view, 'click', '#rmodels', async () => { const set = await INVR.pickModels(ctx.pool || [], st.models); if (set !== undefined) { st.models = set; load(); } });
     const filt = () => [st.scope === 'pick' ? `${[...st.depts].map((d) => Data.nameOf('departments', d, '')).filter(Boolean).join('، ') || 'إدارات محددة'}${st.withStore ? ' والمخزن' : ''}` : { all: 'المخازن وكل الإدارات', store: 'المخزن فقط', depts: 'كل الإدارات (بلا المخزن)' }[st.scope], st.warehouseId ? `المخزن: ${Data.nameOf('warehouses', st.warehouseId, '')}` : '', st.cat ? `الفئة: ${IC.label(st.cat)}` : '', st.brand ? `الماركة: ${st.brand}` : '', st.models ? `${fmtNum(st.models.size)} موديل محدد` : '', st.q ? `بحث: ${st.q}` : ''].filter(Boolean).join(' · ');
-    const go = (out) => { if (!ctx.rep) { UI.toast('اختر إدارة واحدة على الأقل', 'warn'); return; } INVR.run({ mode: st.mode, ...ctx.rep, filt: filt(), out, file: 'تقرير-المخزون-والعهد' }); };
+    const go = (out) => { if (!ctx.rep) { UI.toast(st.scope === 'pick' && st.depts.size && st.split === 'pick' ? 'اختر قسماً أو مكتباً واحداً على الأقل' : 'اختر إدارة واحدة على الأقل', 'warn'); return; } INVR.run({ mode: st.mode, ...ctx.rep, filt: [filt(), INVR._splitTxt].filter(Boolean).join(' · '), out, file: 'تقرير-المخزون-والعهد' }); };
     UI.on(ctx.view, 'click', '[data-act="xls"]', () => go('xls'));
     UI.on(ctx.view, 'click', '[data-act="print"]', () => go('print'));
     Pages.bindInv(ctx, load);
@@ -31649,7 +31657,7 @@ const CIMP = {
     const bl = st.blocks && st.blocks[st.bi], from = bl ? bl.hr : st.hr, B = CIMP.build(sh.rows.slice(from + 1, bl ? bl.end : sh.rows.length), st.roles, from + 2, lmHint, hdr, { struck: new Set((sh.strike || []).map((i) => i + 1)), mg: sh.mg });
     const [X, items, mem, idx] = await Promise.all([CIMP.locIndex(st.dep), MDL.all(), CIMP.mem(st.dep), Data.assets.index()]);
     const N = Data.assets.norm, byIt = new Map(items.map((i) => [i.id, i])), LOC = new Map(), MOD = new Map(), warn = [...B.warn];
-    const prev = (await DB.getAll('meta')).filter((r) => String(r.key || '').startsWith('cimp:b:') && r.value && r.value.departmentId === st.dep).map((r) => r.value).sort((a, b) => b.at - a.at);
+    const prev = (await DB.getAll('meta')).filter((r) => String(r.key || '').startsWith('cimp:b:') && r.value && r.value.departmentId === st.dep && !r.value.removed).map((r) => r.value).sort((a, b) => b.at - a.at);
     const prevQ = new Set(prev.flatMap((b) => (b.qlines || []).map((q) => `${q.unitId}|${q.itemId}`)));
     B.devs.forEach((d) => {
       const lk = d.loc.join(' / ');
@@ -31956,7 +31964,7 @@ Pages.custodyImport = async (ctx) => {
         ${card(P.ws.length + P.solo.length + P.into.size, 'محطة عمل', 'sky', 'monitor', [P.into.size ? `${fmtNum([...P.into.values()].reduce((t, l) => t + l.length, 0))} جهاز إلى ${fmtNum(P.into.size)} محطة قائمة` : '', P.ws.length ? `${fmtNum(P.ws.length)} بشاشاتها` : '', P.shared ? `${fmtNum(P.shared)} شاشة مشتركة` : '', P.solo.length ? `${fmtNum(P.solo.length)} حاسوب منفرد` : ''].filter(Boolean).join(' · '))}
         ${card(nq(ex) + nq(P.skip) + nq(P.off) + (A.addAgain ? 0 : nq(P.again)), 'لن يُستورد', nq(ex) + nq(P.skip) + nq(P.off) + (A.addAgain ? 0 : nq(P.again)) ? 'red' : 'slate', 'x', ex.length ? `${fmtNum(ex.length)} مسجّل مسبقاً` : '')}
       </div>
-      ${pv ? html`<div class="live-bar tone-sky cimp-prev">${UI.icon('info')}<div class="grow"><b>سبق استيراد عهدة لهذه الإدارة: «${pv.file || 'ملف'}» في ${fmtDate(pv.at)}${A.prev.length > 1 ? ` (و${fmtNum(A.prev.length - 1)} قبله)` : ''}</b><span>الأجهزة ذات الأرقام التسلسلية لا تتكرر. ${agQ ? `أما الأصناف بلا أرقام (${fmtNum(agQ)}) التي سبق تسجيلها في المكان نفسه فلا تُضاف ثانية إلا إن اخترت.` : ''}</span></div>${agQ ? html`<label class="row" style="gap:6px"><input type="checkbox" data-cimp-again-q${A.addAgain ? raw(' checked') : ''}> أضفها مرة أخرى</label>` : ''}</div>` : ''}
+      ${pv ? html`<div class="live-bar tone-sky cimp-prev">${UI.icon('info')}<div class="grow"><b>سبق استيراد عهدة لهذه الإدارة: «${pv.file || 'ملف'}» في ${fmtDate(pv.at)}${A.prev.length > 1 ? ` (و${fmtNum(A.prev.length - 1)} قبله)` : ''}</b><span>الأجهزة ذات الأرقام التسلسلية لا تتكرر. ${agQ ? `أما الأصناف بلا أرقام (${fmtNum(agQ)}) التي سبق تسجيلها في المكان نفسه فلا تُضاف ثانية إلا إن اخترت.` : ''}</span></div>${agQ ? html`<label class="row" style="gap:6px"><input type="checkbox" data-cimp-again-q${A.addAgain ? raw(' checked') : ''}> أضفها مرة أخرى</label>` : ''}${CDEL.can() ? html`<button type="button" class="btn btn-ghost btn-sm danger" data-cdel="${st.dep}|excel">${UI.icon('trash')} حذف ما استُورد</button>` : ''}</div>` : ''}
       <label class="cimp-opt"><input type="checkbox" data-cimp-solo${A.soloWs === false ? '' : raw(' checked')}> <span><b>كل حاسوب محطة عمل في مكانه</b> — ولو لم تُذكر له شاشة. الحاسوب مع شاشته (أو مع شاشة مشتركة) محطة واحدة دائماً.</span></label>
       ${P.moved.length ? html`<div class="live-bar tone-sky cimp-moved">${UI.icon('monitor')}<div class="grow"><b>أجهزة مرتبطة بشاشة واحدة كُتبت في أكثر من موقع: ${arCount(P.moved.length, AR_DEVICE)}</b><span>الشاشة المشتركة تعني مكتباً واحداً، فتُسجَّل أجهزتها معاً في محطة واحدة: ${P.ws.filter((c) => c.some((x) => P.moved.includes(x))).slice(0, 4).map((c) => `«${A.X.byId.get(c.unit).label}» (السطور ${c.map((x) => fmtNum(x.line)).filter((v, i, a) => a.indexOf(v) === i).join('، ')})`).join('؛ ')}. لتغيير ذلك صحّح موقع السطر في جدول المواقع.</span></div></div>` : ''}
       ${UI.panel({ title: `المواقع (${fmtNum(Ls.length)})`, icon: 'building', sub: 'ما اختلف اسمه قليلاً يُوزَّع على أقرب مكتب أو قسم (أقرب موقع). صحّح أي موقع مرة واحدة فيسري على كل أسطره ويُحفظ للملفات القادمة.', flush: true, body: html`<div class="table-wrap"><table class="table cimp-tbl"><thead><tr><th>الموقع في الملف</th><th>الأجهزة</th><th>النتيجة</th><th>يُسجَّل في</th><th></th></tr></thead><tbody>
@@ -31977,7 +31985,7 @@ Pages.custodyImport = async (ctx) => {
         <div class="cimp-card tone-${r.genQ ? 'amber' : 'slate'}">${UI.icon('inbox')}<b>${fmtNum(r.genQ)}</b><span>في عام الإدارة</span>${r.genQ ? html`<small>${r.pendQ ? `${fmtNum(r.pendQ)} قيد الفرز` : 'عهدة الإدارة نفسها'}</small>` : ''}</div>
         <div class="cimp-card tone-sky">${UI.icon('monitor')}<b>${fmtNum(r.ws)}</b><span>محطة عمل</span></div></div>
       ${r.failList.length ? html`<ul class="cimp-warn mt">${r.failList.map((f) => html`<li class="tone-red">${UI.icon('alert')} ${f}</li>`)}</ul>` : ''}
-      <div class="row mt" style="gap:8px;flex-wrap:wrap">${r.pendQ ? html`<a class="btn btn-primary" href="#/inventory/distribute?dep=${st.dep}">${UI.icon('swap')} وزّع ما في العام الآن</a>` : ''}<a class="btn btn-soft" href="#/inventory/departments/${st.dep}">${UI.icon('building')} عهدة الإدارة</a><button type="button" class="btn btn-ghost" data-cimp-again>${UI.icon('upload')} استيراد ملف آخر</button></div>` })}`;
+      <div class="row mt" style="gap:8px;flex-wrap:wrap">${r.pendQ ? html`<a class="btn btn-primary" href="#/inventory/distribute?dep=${st.dep}">${UI.icon('swap')} وزّع ما في العام الآن</a>` : ''}<a class="btn btn-soft" href="#/inventory/departments/${st.dep}">${UI.icon('building')} عهدة الإدارة</a>${CDEL.can() && r.id ? html`<button type="button" class="btn btn-ghost danger" data-cdel="${st.dep}|excel|${r.id}">${UI.icon('undo')} التراجع عن هذا الاستيراد</button>` : ''}<button type="button" class="btn btn-ghost" data-cimp-again>${UI.icon('upload')} استيراد ملف آخر</button></div>` })}`;
   };
   const draw = () => {
     if (!ctx.alive()) return;
@@ -32225,6 +32233,252 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 92: تقرير المخزون والعهد مقسّماً على الأقسام والمكاتب ══════════
+   في «إدارات محددة» صار للإدارات المختارة «التقسيم»:
+   - بلا: عمود لكل إدارة كما كان.
+   - الأقسام: عمود لكل قسم (بما تحته من مكاتب)، وعمود «عام الإدارة» لما لم يُوزَّع على قسم.
+   - الأقسام والمكاتب: عمود لكل قسم ومكتب بما سُجّل فيه هو، و«عام الإدارة».
+   - أقسام ومكاتب محددة: تختارها من شجرة الإدارة، فلا يحسب التقرير إلا ما فيها، والإجمالي مجموعها.
+   على الشاشة والطباعة وExcel، والتقسيم مكتوب في سطر نطاق التقرير. */
+const INVU = {
+  MAX: 20,
+  labels: new Map(),
+  ctlHTML: () => html`<div class="invu-ctl"><span class="small faint">التقسيم داخل الإدارات المحددة</span><div class="seg" role="radiogroup" aria-label="التقسيم">${[['', 'بلا: عمود لكل إدارة'], ['sec', 'الأقسام'], ['all', 'الأقسام والمكاتب'], ['pick', 'أقسام ومكاتب محددة']].map(([k, l], i) => html`<label><input type="radio" name="rsplit" value="${k}"${i ? '' : raw(' checked')}><span>${l}</span></label>`)}</div><div id="runits" class="invu-units" hidden></div></div>`,
+  async drawTree(view, st) {
+    const box = view.querySelector('#runits'); if (!box) return;
+    box.hidden = st.split !== 'pick';
+    if (st.split !== 'pick') return;
+    const deps = [...st.depts];
+    if (!deps.length) { box.innerHTML = String(html`<p class="faint small">اختر إدارة أولاً.</p>`); return; }
+    const units = await DB.getAll('deptUnits'), T = { section: 'قسم', office: 'مكتب', division: 'شعبة', unit: 'وحدة' };
+    box.innerHTML = String(html`<div class="invu-tools"><span class="small faint">اختر الأقسام والمكاتب</span><button type="button" class="btn btn-ghost btn-xs" data-runits="sec">الأقسام فقط</button><button type="button" class="btn btn-ghost btn-xs" data-runits="all">الكل</button><button type="button" class="btn btn-ghost btn-xs" data-runits="none">مسح</button></div>
+      ${deps.map((d) => { const flat = orgUnitsFlat(units, d); return html`<div class="invu-dep"><b>${Data.nameOf('departments', d, '')}</b>${flat.length ? html`<div class="invu-tree">${flat.map((x) => html`<label class="invu-u" style="--d:${x.depth}"><input type="checkbox" data-runit="${x.u.id}" data-depth="${x.depth}"${st.units.has(x.u.id) ? raw(' checked') : ''}><span>${x.u.name}</span><small>${T[x.u.type] || ''}</small></label>`)}</div>` : html`<p class="faint small">لا أقسام ولا مكاتب مسجلة لهذه الإدارة.</p>`}</div>`; })}`);
+  },
+  async apply(rows, deps, split, picked) {
+    const [units, us] = await Promise.all([DB.getAll('deptUnits'), DB.getAll('unitStock')]), multi = deps.length > 1;
+    const flat = deps.flatMap((d) => orgUnitsFlat(units, d).map((x) => ({ ...x, dep: d }))), kids = new Map();
+    flat.forEach((x) => { const pid = x.u.parentId || ''; if (!kids.has(pid)) kids.set(pid, []); kids.get(pid).push(x.u.id); });
+    const sub = (id, stop = new Set()) => { const out = new Set([id]), q = [id]; while (q.length) { const c = q.pop(); (kids.get(c) || []).forEach((k) => { if (!out.has(k) && !stop.has(k)) { out.add(k); q.push(k); } }); } return out; };
+    const col = (x, ids, keep) => ({ key: `u:${x.u.id}`, dep: x.dep, ids, name: x.u.name, path: x.path, keep });
+    let cols;
+    if (split === 'sec') cols = flat.filter((x) => x.depth === 0).map((x) => col(x, sub(x.u.id)));
+    else if (split === 'all') cols = flat.map((x) => col(x, new Set([x.u.id])));
+    else { const ps = new Set([...picked].filter((id) => flat.some((x) => x.u.id === id))); cols = flat.filter((x) => ps.has(x.u.id)).map((x) => col(x, sub(x.u.id, ps), 1)); }
+    if (split === 'pick' && !cols.length) return { rows: [], cols: [], txt: 'لم يُحدَّد قسم أو مكتب', empty: 1 };
+    const gen = split === 'pick' ? [] : deps.map((d) => ({ key: `g:${d}`, dep: d, gen: 1 }));
+    const q = new Map(), inUnits = new Map();
+    us.forEach((r) => { if (r.qty > 0 && deps.includes(r.departmentId)) { q.set(`${r.unitId}|${r.itemId}`, r.qty); const k = `${r.departmentId}|${r.itemId}`; inUnits.set(k, (inUnits.get(k) || 0) + r.qty); } });
+    const all = [...cols, ...gen];
+    let out = rows.map((row) => {
+      const d = {};
+      all.forEach((c) => { d[c.key] = c.gen ? Math.max(0, (row.depts[c.dep] || 0) - (inUnits.get(`${c.dep}|${row.item.id}`) || 0)) : [...c.ids].reduce((t, id) => t + (q.get(`${id}|${row.item.id}`) || 0), 0); });
+      if (split !== 'pick') return { ...row, depts: d };
+      const t = Object.values(d).reduce((a, b) => a + b, 0);
+      return { ...row, depts: d, deptTotal: t, store: 0, total: t };
+    });
+    if (split === 'pick') out = out.filter((r) => r.total > 0);
+    /* الأعمدة الفارغة لا تظهر (إلا ما اخترته بنفسك) */
+    const used = all.filter((c) => c.keep || out.some((r) => (r.depts[c.key] || 0) > 0));
+    /* عنوان العمود مختصر: اسم القسم أو المكتب، ومساره كاملاً إن تكرر الاسم، واسم الإدارة إن تعددت الإدارات */
+    const many = new Set(used.map((c) => c.dep)).size > 1, dn = (d) => Data.nameOf('departments', d, '');
+    const label = (c) => (c.gen ? `عام ${many ? dn(c.dep) : 'الإدارة'}` : `${many ? `${dn(c.dep)} — ` : ''}${used.some((o) => o !== c && !o.gen && o.dep === c.dep && o.name === c.name) ? c.path : c.name}`);
+    INVU.labels = new Map(used.map((c) => [c.key, label(c)]));
+    const capped = used.length > INVU.MAX, show = used.slice(0, INVU.MAX);
+    const names = split === 'pick' ? used.map((c) => INVU.labels.get(c.key)) : [];
+    const txt = split === 'sec' ? 'مقسّم على الأقسام' : split === 'all' ? 'مقسّم على الأقسام والمكاتب' : names.length ? `الأقسام والمكاتب المحددة: ${names.slice(0, 6).join('، ')}${names.length > 6 ? ` و${fmtNum(names.length - 6)} غيرها` : ''}` : 'لم يُحدَّد قسم أو مكتب';
+    return { rows: out, cols: show.map((c) => c.key), txt: capped ? `${txt} (أول ${fmtNum(INVU.MAX)} موقعاً)` : txt };
+  }
+};
+{ const dn0 = INVR.dname; INVR.dname = (dc) => (/^[ug]:/.test(dc) ? INVU.labels.get(dc) || 'موقع' : dn0(dc)); }
+
+/* ══════════ الجولة 91: حذف العهد المضافة من الإدارات بسهولة ══════════
+   من شريط الإضافة المباشرة (عهدة الإدارات، وصفحة كل إدارة، وتوزيع العهدة) ومن صفحة استيراد Excel:
+   - النطاق: كل الإدارات أو إدارة محددة.
+   - المصدر: كل ما أُضيف مباشرة (الإضافة المباشرة واستيراد Excel)، أو ما استُورد من ملفات Excel فقط، باختيار الملفات (الدفعات).
+   - لا يُحذف ما وصل بالصرف من المخزن ولا المُعار ولا ما في الصيانة: لا يقل رصيد الإدارة من صنف عن صافي ما صُرف لها،
+     ولا يُحذف جهاز مسلسل إلا إن كان مسجلاً بالإضافة المباشرة أو الاستيراد، ولم يرد رقمه في سند صرف أو استبدال أو إعارة.
+   - معاينة قبل التنفيذ: لكل إدارة ما سيُحذف وما يبقى، والمحطات التي تتغير.
+   - كل حذف حركة «تصحيح عهدة» في سجل الحركات (فيبقى إعادة بناء الأرصدة وفحص سلامتها صحيحين)، ويُسجَّل في سجل النشاط.
+   - من الآن تُوسم الأجهزة المضافة مباشرة بمصدرها. */
+const CDEL = {
+  can: () => !!Auth.user && (Auth.user.role === 'supervisor' || canUser(Auth.user, 'custody.direct')),
+  XL: /^استيراد من Excel/,
+  WS: ['محطة واحدة', 'محطتان', 'محطات', 'محطة'],
+  async batches(dep = '') {
+    return (await DB.getAll('meta')).filter((r) => String(r.key || '').startsWith('cimp:b:') && r.value && !r.value.removed && (!dep || r.value.departmentId === dep)).map((r) => r.value).sort((a, b) => b.at - a.at);
+  },
+  async plan({ dep = '', mode = 'direct', batchIds = null }) {
+    const [mvs, dsAll, usAll, assets, vouchers, items, wsAll, batches] = await Promise.all([DB.getAll('movements'), DB.getAll('deptStock'), DB.getAll('unitStock'), DB.getAll('assets'), DB.getAll('vouchers'), DB.getAll('items'), DB.getAll('workstations'), CDEL.batches(dep)]);
+    const inDep = (d) => !!d && (!dep || d === dep), N = Data.assets.norm, K = (d, i) => `${d}|${i}`, A = new Map(), itemOf = new Map(items.map((i) => [i.id, i]));
+    const acc = (d, i) => { const k = K(d, i); if (!A.has(k)) A.set(k, { dep: d, itemId: i, cur: 0, direct: 0, excel: 0, issued: 0, back: 0, rmD: 0, rmX: 0, want: 0 }); return A.get(k); };
+    /* أرقام وصلت من المخزن بسند (صرف، استبدال، إعارة): لا تُحذف */
+    const store = new Set(); vouchers.forEach((v) => { if (['issue', 'replace', 'loan'].includes(v.type)) (v.lines || []).forEach((l) => (l.serials || []).forEach((x) => store.add(N(x)))); });
+    mvs.forEach((m) => {
+      if (!m.itemId || !inDep(m.departmentId)) return;
+      const q = Number(m.qty) || 0;
+      if (m.type === 'dept_opening') { const x = acc(m.departmentId, m.itemId); x.direct += q; if (CDEL.XL.test(m.note || '')) x.excel += q; }
+      else if (m.type === 'issue') acc(m.departmentId, m.itemId).issued += q;
+      else if (m.type === 'dept_return') acc(m.departmentId, m.itemId).back += q;
+      else if (m.type === 'dept_adjust' && m.cdel) { const x = acc(m.departmentId, m.itemId), d = Math.abs(Number(m.ddelta) || 0); if (m.cdel === 'excel') x.rmX += d; else x.rmD += d; }
+    });
+    dsAll.forEach((r) => { if (inDep(r.departmentId) && r.qty > 0) acc(r.departmentId, r.itemId).cur = r.qty; });
+    const sel = mode === 'excel' ? batches.filter((b) => !batchIds || batchIds.has(b.id)) : [], selIds = new Set(sel.map((b) => b.id));
+    if (mode === 'excel') sel.forEach((b) => (b.qlines || []).forEach((q) => { if (inDep(b.departmentId) && q.itemId) acc(b.departmentId, q.itemId).want += Number(q.qty) || 0; }));
+    const isDirect = (a) => !!(a.batch || a.src === 'direct' || a.note === 'إضافة مباشرة');
+    const cand = new Map(), kept = { loaned: 0, maint: 0, store: 0, issuedQty: 0 };
+    assets.forEach((a) => {
+      if (!inDep(a.departmentId)) return;
+      if (!(mode === 'excel' ? selIds.has(a.batch) : isDirect(a))) return;
+      if (a.status === 'loaned') { kept.loaned++; return; }
+      if (a.status === 'maintenance') { kept.maint++; return; }
+      if (a.status !== 'issued') return;
+      if (store.has(N(a.serial)) || (a.tag && store.has(N(a.tag)))) { kept.store++; return; }
+      const k = K(a.departmentId, a.itemId); if (!cand.has(k)) cand.set(k, []); cand.get(k).push(a);
+      if (mode === 'excel') acc(a.departmentId, a.itemId).want += 1;
+    });
+    const rows = [];
+    A.forEach((x) => {
+      const prot = Math.max(0, x.issued - x.back), cap = Math.max(0, x.cur - prot);
+      if (x.cur > 0) kept.issuedQty += Math.min(prot, x.cur);
+      const left = Math.max(0, x.direct - x.rmD - x.rmX), src = mode === 'excel' ? Math.min(x.want, Math.max(0, x.excel - x.rmX), left) : left;
+      const R = Math.min(cap, src); if (!(R > 0)) return;
+      const units = (cand.get(K(x.dep, x.itemId)) || []).slice(0, R);
+      /* المواقع: وحدات الأجهزة المحذوفة من مكاتبها، ثم مكاتب الاستيراد، ثم العام، ثم بقية المكاتب */
+      const usRows = usAll.filter((u) => u.departmentId === x.dep && u.itemId === x.itemId && u.qty > 0), avail = new Map(usRows.map((u) => [u.unitId, u.qty])), dec = new Map();
+      const take = (u, k) => { const c = Math.min(k, (avail.get(u) || 0) - (dec.get(u) || 0)); if (c > 0) dec.set(u, (dec.get(u) || 0) + c); return Math.max(0, c); };
+      let rem = R;
+      units.forEach((a) => { if (a.unitId && take(a.unitId, 1)) rem--; });
+      if (mode === 'excel') sel.forEach((b) => { if (b.departmentId !== x.dep) return; (b.qlines || []).forEach((q) => { if (rem > 0 && q.itemId === x.itemId && q.unitId) rem -= take(q.unitId, Math.min(rem, Number(q.qty) || 0)); }); });
+      const general = Math.max(0, x.cur - usRows.reduce((t, u) => t + u.qty, 0)), g = Math.min(general, rem); rem -= g;
+      if (rem > 0) usRows.slice().sort((a, b) => b.qty - a.qty).forEach((u) => { if (rem > 0) rem -= take(u.unitId, rem); });
+      rows.push({ dep: x.dep, itemId: x.itemId, item: itemOf.get(x.itemId), R, units, qty: R - units.length, prot, cur: x.cur, dec, after: new Map(usRows.map((u) => [u.unitId, u.qty - (dec.get(u.unitId) || 0)])) });
+    });
+    /* المحطات: يُزال الجهاز المحذوف من طقمه، وتُنقص الكميات بقدر ما بقي في المكتب، وتُحذف المحطة التي فرغت */
+    const gone = new Set(rows.flatMap((r) => r.units.map((a) => N(a.serial)))), goneWs = new Map();
+    rows.forEach((r) => r.units.forEach((a) => { if (a.wsId) { const k = `${a.wsId}|${a.itemId}`; goneWs.set(k, (goneWs.get(k) || 0) + 1); } }));
+    const after = new Map(); rows.forEach((r) => r.after.forEach((q, u) => after.set(`${u}|${r.itemId}`, q)));
+    const wsUpd = [], wsDel = [], byUnitItem = new Map();
+    wsAll.filter((w) => inDep(w.departmentId)).forEach((w) => {
+      let ch = false;
+      const sets = JSON.parse(JSON.stringify(WSS.sets(w))).map((st) => { const m = (st.members || []).filter((x) => !gone.has(N(x.sn))); if (m.length !== (st.members || []).length) ch = true; return { ...st, members: m }; }).filter((st) => st.members.length > 1);
+      const lines = (w.lines || []).map((l) => { const d = goneWs.get(`${w.id}|${l.itemId}`) || 0; if (d) ch = true; return { ...l, qty: Math.max(0, (Number(l.qty) || 0) - d) }; });
+      const rec = { w, sets, lines, ch };
+      lines.forEach((l) => { const k = `${w.unitId}|${l.itemId}`; if (after.has(k)) { if (!byUnitItem.has(k)) byUnitItem.set(k, []); byUnitItem.get(k).push(rec); } });
+      wsUpd.push(rec);
+    });
+    /* أي المحطات تُنقص أولاً: محطات الملف المحذوف نفسه (أُنشئت في وقت استيراده)، ثم ما لا أجهزة مسلسلة فيه، ثم محطات الاستيراد عامة */
+    const win = []; batches.slice().sort((a, b) => a.at - b.at).forEach((b, i, arr) => { const nx = arr.slice(i + 1).find((x) => x.departmentId === b.departmentId); win.push([b.id, b.departmentId, b.at, nx ? nx.at : b.at + 2 * 3600e3]); });
+    const ofSel = (w) => win.some(([id, d, a, z]) => (mode !== 'excel' || selIds.has(id)) && d === w.departmentId && (w.createdAt || 0) >= a && (w.createdAt || 0) < z);
+    const pref = (r) => (ofSel(r.w) ? 4 : 0) + (r.sets.length ? 0 : 2) + (/^من استيراد Excel/.test(r.w.note || '') ? 1 : 0);
+    byUnitItem.forEach((recs, k) => {
+      let over = recs.reduce((t, r) => t + (r.lines.find((l) => `${r.w.unitId}|${l.itemId}` === k) || { qty: 0 }).qty, 0) - after.get(k);
+      recs.sort((a, b) => pref(b) - pref(a)).forEach((r) => { if (over <= 0) return; const l = r.lines.find((x) => `${r.w.unitId}|${x.itemId}` === k); const c = Math.min(over, l.qty); if (c > 0) { l.qty -= c; over -= c; r.ch = true; } });
+    });
+    const outUpd = [];
+    wsUpd.forEach((r) => {
+      if (!r.ch) return;
+      const lines = r.lines.filter((l) => l.qty > 0);
+      if (!lines.length && !r.sets.length) { wsDel.push(r.w); return; }
+      const o = { ...r.w, lines, sets: r.sets, updatedAt: now() }; delete o.pairs; outUpd.push(o);
+    });
+    const deps = [...new Set(rows.map((r) => r.dep))];
+    return { mode, dep, sel, rows, deps, kept, wsUpd: outUpd, wsDel, units: rows.reduce((t, r) => t + r.R, 0), serials: rows.reduce((t, r) => t + r.units.length, 0) };
+  },
+  async run(P) {
+    if (!CDEL.can()) throw new AppError('حذف العهد المضافة للمشرف ولمن يملك إضافة العهد مباشرة');
+    await InvLock.guard();
+    const at = now(), me = Auth.user.id, note = P.mode === 'excel' ? `حذف عهدة مستوردة من Excel${P.sel.length === 1 ? `: ${P.sel[0].file || ''}` : ` (${fmtNum(P.sel.length)} ملف)`}` : 'حذف عهدة مضافة مباشرة';
+    let done = 0;
+    for (const r of P.rows) {
+      await DB.run(['deptStock', 'unitStock', 'movements', 'assets'], async (T) => {
+        const ds = await T.get('deptStock', [r.dep, r.itemId]); if (!ds || !(ds.qty > 0)) return;
+        const n = Math.min(r.R, ds.qty); ds.qty -= n; ds.updatedAt = at; await T.put('deptStock', ds);
+        for (const [u, k] of r.dec) { const us = await T.get('unitStock', [u, r.itemId]); if (us) { us.qty = Math.max(0, (Number(us.qty) || 0) - k); us.updatedAt = at; await T.put('unitStock', us); } }
+        for (const a of r.units) await T.del('assets', a.id);
+        await T.put('movements', { id: uid('mv'), type: 'dept_adjust', itemId: r.itemId, warehouseId: '', qty: n, delta: 0, ddelta: -n, balance: null, at, userId: me, note, ref: '', party: Data.nameOf('departments', r.dep), departmentId: r.dep, fix: 1, cdel: P.mode });
+        done += n;
+      });
+    }
+    for (const w of P.wsUpd) await DB.put('workstations', w);
+    for (const w of P.wsDel) await DB.del('workstations', w.id);
+    /* الدفعات المحذوفة لا تُعد «سبق استيرادها» ولا «قيد الفرز» */
+    const bs = P.mode === 'excel' ? P.sel : await CDEL.batches(P.dep);
+    for (const b of bs) { if (P.mode !== 'excel' && !P.deps.includes(b.departmentId)) continue; await DB.put('meta', { key: `cimp:b:${b.id}`, value: { ...b, removed: at, removedBy: me, done: 1 } }); }
+    await Data.log('delete', 'inventory', P.dep || '', `${note}: ${fmtNum(done)} قطعة (${fmtNum(P.serials)} جهاز مسلسل) من ${P.dep ? Data.nameOf('departments', P.dep) : arCount(P.deps.length, ['إدارة واحدة', 'إدارتين', 'إدارات', 'إدارة'])}${P.wsDel.length ? `، وحذف ${arCount(P.wsDel.length, CDEL.WS)} فرغت` : ''}`);
+    Bus.emit('inventory', {});
+    return { done, ws: P.wsDel.length };
+  },
+  async modal({ dep = '', mode = 'direct', batch = '' } = {}) {
+    if (!CDEL.can()) { UI.toast('حذف العهد المضافة للمشرف ولمن يملك إضافة العهد مباشرة', 'warn'); return false; }
+    const deps = Data.list('departments').slice().sort((a, b) => AR_COLL.compare(a.name, b.name)), st = { dep, mode, picked: batch ? new Set([batch]) : null, P: null, seq: 0 };
+    const batchList = (bs) => (bs.length ? html`<div class="cdel-bl">${bs.map((b) => html`<label class="cdel-b"><input type="checkbox" data-cdelb="${b.id}"${!st.picked || st.picked.has(b.id) ? raw(' checked') : ''}><span><b dir="auto">${b.file || 'ملف Excel'}</b><small>${Data.nameOf('departments', b.departmentId, '')} · ${fmtDateTime(b.at)} · ${arCount(b.n || 0, AR_DEVICE)}${b.by ? ` · ${Data.userName(b.by)}` : ''}</small></span></label>`)}</div>` : html`<p class="faint small">لا توجد ملفات مستوردة${st.dep ? ' لهذه الإدارة' : ''}.</p>`);
+    const preview = (P) => {
+      if (!P.rows.length) return html`<div class="cdel-empty">${UI.icon('info')} لا شيء يُحذف بهذه الاختيارات.${P.kept.issuedQty || P.kept.loaned || P.kept.store ? ' ما في العهدة وصل بالصرف أو الإعارة فيبقى.' : ''}</div>`;
+      const byDep = P.deps.map((d) => { const rs = P.rows.filter((r) => r.dep === d); return { d, rs, q: rs.reduce((t, r) => t + r.R, 0), sn: rs.reduce((t, r) => t + r.units.length, 0) }; }).sort((a, b) => b.q - a.q);
+      return html`<div class="cdel-sum"><span class="chip tone-red">${UI.icon('trash')} سيُحذف <b>${fmtNum(P.units)}</b> قطعة</span><span class="chip tone-slate">${fmtNum(P.serials)} جهاز مسلسل</span><span class="chip tone-slate">${arCount(P.deps.length, ['إدارة واحدة', 'إدارتان', 'إدارات', 'إدارة'])}</span>${P.wsDel.length || P.wsUpd.length ? html`<span class="chip tone-amber">${UI.icon('monitor')} ${P.wsDel.length ? `تُحذف ${arCount(P.wsDel.length, CDEL.WS)} فرغت` : ''}${P.wsDel.length && P.wsUpd.length ? '، ' : ''}${P.wsUpd.length ? `وتتغير ${arCount(P.wsUpd.length, CDEL.WS)}` : ''}</span>` : ''}</div>
+        ${P.kept.issuedQty || P.kept.loaned || P.kept.maint || P.kept.store ? html`<p class="cdel-keep">${UI.icon('shield')} يبقى كما هو: ${[P.kept.issuedQty ? `${fmtNum(P.kept.issuedQty)} قطعة وصلت بالصرف من المخزن` : '', P.kept.store ? `${fmtNum(P.kept.store)} جهاز ورد رقمه في سند صرف` : '', P.kept.loaned ? `${fmtNum(P.kept.loaned)} مُعار` : '', P.kept.maint ? `${fmtNum(P.kept.maint)} في الصيانة` : ''].filter(Boolean).join('، ')}</p>` : ''}
+        <div class="cdel-deps">${byDep.slice(0, 40).map((x) => html`<details class="cdel-dep"><summary><b>${Data.nameOf('departments', x.d, '—')}</b><span>${fmtNum(x.q)} قطعة${x.sn ? ` · ${fmtNum(x.sn)} مسلسل` : ''} · ${arCount(x.rs.length, AR.item)}</span></summary><table class="table cdel-t"><thead><tr><th>الصنف</th><th>في العهدة</th><th>يُحذف</th><th>يبقى</th></tr></thead><tbody>${x.rs.map((r) => html`<tr><td><b>${(r.item || {}).name || 'صنف محذوف'}</b>${r.units.length ? html`<div class="t-sub ltr">${r.units.slice(0, 4).map((a) => a.serial).join('، ')}${r.units.length > 4 ? '…' : ''}</div>` : ''}</td><td>${fmtNum(r.cur)}</td><td class="cdel-n">${fmtNum(r.R)}</td><td>${fmtNum(r.cur - r.R)}${r.prot && r.cur - r.R ? html`<div class="t-sub">صرف من المخزن</div>` : ''}</td></tr>`)}</tbody></table></details>`)}</div>`;
+    };
+    return UI.modal({
+      title: 'حذف العهد المضافة من الإدارات', icon: 'trash', size: 'lg',
+      body: html`<div class="form-grid">
+          <div class="field"><label>النطاق</label><select name="cdep"><option value="">كل الإدارات</option>${deps.map((d) => html`<option value="${d.id}"${d.id === st.dep ? raw(' selected') : ''}>${d.name}</option>`)}</select></div>
+          <div class="field"><label>المصدر</label><select name="cmode"><option value="direct"${st.mode === 'direct' ? raw(' selected') : ''}>كل ما أُضيف مباشرة (الإضافة المباشرة واستيراد Excel)</option><option value="excel"${st.mode === 'excel' ? raw(' selected') : ''}>ما استُورد من ملفات Excel فقط</option></select></div>
+        </div>
+        <div data-cdelbs></div>
+        <p class="hint">${UI.icon('shield')} لا يشمل الصرف من المخزن ولا الإعارة ولا ما في الصيانة: تبقى عهدتها في الإدارات كما هي.</p>
+        <div class="cdel-pv" data-cdelpv><div class="cdel-empty">${UI.icon('refresh')} جارٍ الحساب…</div></div>
+        <label class="check cdel-sure"><input type="checkbox" name="csure"><span>أفهم أن الحذف نهائي، ويُسجَّل حركةَ «تصحيح عهدة» في سجل الحركات</span></label>`,
+      onMount: async (form) => {
+        const pv = form.querySelector('[data-cdelpv]'), bx = form.querySelector('[data-cdelbs]'), go = () => [...form.closest('dialog').querySelectorAll('.modal-foot button')].pop();
+        const redraw = async () => {
+          st.dep = form.querySelector('[name="cdep"]').value; st.mode = form.querySelector('[name="cmode"]').value;
+          const seq = ++st.seq;
+          if (st.mode === 'excel') { const bs = await CDEL.batches(st.dep); if (seq !== st.seq) return; bx.innerHTML = String(html`<div class="field"><label>الملفات المستوردة</label>${batchList(bs)}</div>`); if (!st.picked) st.picked = new Set(bs.map((b) => b.id)); else st.picked = new Set([...st.picked].filter((id) => bs.some((b) => b.id === id))); bx.querySelectorAll('[data-cdelb]').forEach((c) => { c.checked = st.picked.has(c.dataset.cdelb); }); }
+          else bx.innerHTML = '';
+          pv.innerHTML = String(html`<div class="cdel-empty">${UI.icon('refresh')} جارٍ الحساب…</div>`);
+          const P = await CDEL.plan({ dep: st.dep, mode: st.mode, batchIds: st.mode === 'excel' ? st.picked : null }); if (seq !== st.seq) return;
+          st.P = P; pv.innerHTML = String(preview(P)); const b = go(); if (b) { b.innerHTML = String(html`${UI.icon('trash')} حذف ${fmtNum(P.units)} قطعة`); }
+        };
+        form.addEventListener('change', (e) => { if (e.target.matches('[data-cdelb]')) { const s2 = new Set(st.picked || []); if (e.target.checked) s2.add(e.target.dataset.cdelb); else s2.delete(e.target.dataset.cdelb); st.picked = s2; redraw(); } else if (e.target.matches('[name="cdep"], [name="cmode"]')) { if (e.target.name === 'cdep') st.picked = null; redraw(); } });
+        await redraw();
+      },
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'حذف', kind: 'danger', icon: 'trash', submit: true, handler: async (form) => {
+        if (!st.P || !st.P.rows.length) throw new AppError('لا شيء يُحذف بهذه الاختيارات');
+        if (!form.querySelector('[name="csure"]').checked) throw new AppError('أكّد الحذف بالعلامة أعلى الزر');
+        const r = await CDEL.run(st.P); UI.toast(`حُذف ${fmtNum(r.done)} قطعة من العهد${r.ws ? `، و${arCount(r.ws, CDEL.WS)} فرغت` : ''}`); return r;
+      } }]
+    });
+  }
+};
+/* زر الحذف في شريط الإضافة المباشرة */
+{
+  const cb0 = Pages.custodyBar;
+  Pages.custodyBar = async (departmentId = '') => {
+    const h = String(await cb0(departmentId)); if (!h || !CDEL.can()) return raw(h);
+    return raw(h.replace('<div class="row" style="gap:8px">', `<div class="row" style="gap:8px"><button type="button" class="btn btn-sm btn-ghost danger" data-cdel="${esc(departmentId)}|direct" title="حذف العهد المضافة مباشرة أو من Excel، دون الصرف والإعارة">${String(UI.icon('trash'))} حذف العهد المضافة</button>`));
+  };
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-cdel]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const [dep, mode, batch] = String(b.dataset.cdel).split('|');
+  try { if (await CDEL.modal({ dep: dep || '', mode: mode || 'direct', batch: batch || '' })) { if (typeof Router !== 'undefined') Router.resolve(); } } catch (ex) { UI.error(ex); }
+}, true);
+/* وسم ما يُضاف مباشرة بمصدره، فيُعرف عند الحذف */
+{
+  const ad0 = Data.dept.addDirect;
+  Data.dept.addDirect = async (o) => {
+    const mv = await ad0(o);
+    try {
+      const ps = (o.serials || []).filter((p) => p && (p.serial || p.tag)), out = [];
+      for (const p of ps) { const a = await Data.assets.bySerial(p.serial || p.tag); if (a && !a.src) out.push({ ...a, src: 'direct', mvId: mv ? mv.id : '' }); }
+      if (out.length) await DB.bulkPut('assets', out);
+    } catch (_) { /* تجاهل */ }
+    return mv;
+  };
+}
 
 /* ══════════ الجولة 90: العهد المعارة في شاشة العرض، وتنبيه عند انقضاء المدة ══════════
    ١) بطاقة «العهد المعارة» بجانب حالة الخدمات: عددها وما انتهت مدته، وأشدها إلحاحاً بالجهاز ورقمه، والمستعير وإدارته، والمتأخر أو المتبقي.
@@ -33435,7 +33689,7 @@ INVR.cfgModal = async () => {
 };
 { const b0 = INVR.build; INVR.build = (rows, dcols) => b0(rows, dcols).map((g) => ({ ...g, models: g.models.filter((m) => m.total > 0) })).filter((g) => g.models.length && g.total > 0); }
 INVR.table = (groups, dcols, mode) => {
-  const C = INVR.cfg(), S = INVR._store !== false, dc = C.deps ? dcols : [], TT = !!C.total || (!S && !dc.length);
+  const C = INVR.cfg(), S = INVR._store !== false, dc = C.deps || INVR._forceCols ? dcols : [], TT = !!C.total || (!S && !dc.length);
   const nums = (x) => [...(S ? [x.store] : []), ...dc.map((d) => x.d[d] || 0), ...(TT ? [x.total] : [])];
   const numHead = [...(S ? ['المخازن'] : []), ...dc.map(INVR.dname), ...(TT ? ['الإجمالي'] : [])];
   const all = { store: 0, total: 0, d: {} }; groups.forEach((g) => { all.store += g.store; all.total += g.total; dcols.forEach((d) => { all.d[d] = (all.d[d] || 0) + (g.d[d] || 0); }); });
