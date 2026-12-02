@@ -2577,7 +2577,7 @@ Pages.ticket = async (ctx) => {
     if (TKE.can(t)) acts.push(html`<button class="btn btn-ghost" data-tkedit="${t.id}" title="تعديل تفاصيل البلاغ">${UI.icon('edit')} تعديل البلاغ</button>`);
     acts.push(html`<button class="icon-btn" data-act="print" title="طباعة" aria-label="طباعة">${UI.icon('print')}</button>`);
     const gallery = atts.map((a) => { let thumb = UI.icon('file'); if (a.blob && String(a.type).startsWith('image/')) { a._url = URL.createObjectURL(a.blob); urls.push(a._url); thumb = html`<img src="${a._url}" alt="">`; } return html`<div class="file" data-att="${a.id}" title="${a.name}"><div class="thumb">${thumb}</div><div class="fname">${a.name}</div></div>`; });
-    const tl = TCH.render(events, t, { me, staff, noteEv, nFresh, nk }); /* الجولة 95: المحادثة بفقاعات ومن كتبها، والسجل أسطر هادئة بينها */
+    const tl = TCH.render(events, t, { me, staff, noteEv, nFresh, nk, atts }); /* الجولة 95: المحادثة بفقاعات ومن كتبها، والسجل أسطر هادئة بينها */
     view.innerHTML = String(html`
       ${UI.pageHead({ crumbs: html`<a href="#/tickets">البلاغات</a>${UI.icon('chevron-left')}<span class="ltr">${t.number}</span>`, title: t.title, illu: 'cat:' + c.id, sub: html`<span class="row" style="gap:8px;margin-top:6px">${UI.status(t.status)}${UI.priority(t.priority)}<span class="faint small">فُتح ${timeAgo(t.createdAt)} بواسطة ${Data.userName(t.requesterId)}</span></span>`, actions: acts })}
       ${staff ? html`<div id="liveWork"></div>${Pages.handoverBox(t, me, mgr)}` : ''}${Ratings.ticketBar(t, staff)}
@@ -32247,9 +32247,38 @@ document.addEventListener('click', (e) => {
    - أحداث السجل (الإسناد، تغيير الحالة، الأولوية، المرفقات...) أسطر وسطية هادئة بين الرسائل، وما كتبه الفني مع تغيير الحالة
      (سبب التعليق، طريقة الحل) يبقى فقاعة منه وعليها الحالة الجديدة.
    - رأس المحادثة: صاحب البلاغ والفني المسؤول، وعدد الرسائل. وتصفية: الكل، أو الرسائل وحدها، أو السجل وحده (تُحفظ لكل جهاز).
-   - التقييم بطاقة في وسط المحادثة بنجومه. */
+   - التقييم بطاقة في وسط المحادثة بنجومه.
+   الجولة 96:
+   - إيصال القراءة: ✓ أُرسلت، و✓✓ زرقاء حين يفتح الطرف الآخر البلاغ بعدها، وتحت آخر رسالة «قرأها فلان 14:52» أو «لم تُقرأ بعد».
+     يُحفظ في سجل مستقل لكل حساب وبلاغ (حدث «seen» لا يظهر في المحادثة)، فلا يمس البلاغ نفسه ولا يتعارض مع تغيير حالته.
+   - ردود سريعة لصاحب البلاغ: «تم الحل، شكراً» و«المشكلة ما زالت» بزر واحد بعد الحل، وعبارات جاهزة أثناء العمل.
+   - المرفقات داخل المحادثة: فقاعة من رافعها بصور مصغرة تُفتح بالضغط، والملفات الأخرى باسمها وحجمها. */
 const TCH = {
   F: (() => { try { return localStorage.getItem('sq_tch_f') || 'all'; } catch (_) { return 'all'; } })(),
+  seen: new Map(),
+  TICK1: '<svg class="ic tch-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>',
+  TICK2: '<svg class="ic tch-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 12.8l4 4L14.6 7.6"/><path d="M10.2 15.6l1.2 1.2L22 7.6"/></svg>',
+  /* جهة الرسالة لإيصال القراءة: صاحب البلاغ أو الفريق (الملاحظات الداخلية بلا إيصال) */
+  side: (e, t) => (e.internal || e.type === 'handover' ? '' : e.userId === t.requesterId ? 'req' : 'staff'),
+  readers(e, t) { const S = TCH.seen.get(t.id) || [], sd = TCH.side(e, t); return S.filter((x) => (x.upto || 0) >= (e.at || 0) && (sd === 'req' ? x.userId !== t.requesterId : x.userId === t.requesterId)); },
+  receipt(e, t, o, last) {
+    if (!o.side || TCH.side(e, t) !== o.side) return '';
+    const R = TCH.readers(e, t), w = R.find((x) => x.userId === t.assigneeId) || R.sort((a, b) => (a.seenAt || 0) - (b.seenAt || 0))[0];
+    const who = w ? (w.userId === t.requesterId ? 'صاحب البلاغ' : Data.userName(w.userId)) : '';
+    return html`<span class="tch-rc${w ? ' read' : ''}" title="${w ? `قرأها ${who} — ${fmtDateTime(w.seenAt || w.at)}` : 'أُرسلت ولم تُقرأ بعد'}">${raw(w ? TCH.TICK2 : TCH.TICK1)}${last ? html`<em>${w ? `قرأها ${who} ${fmtTime(w.seenAt || w.at)}` : 'لم تُقرأ بعد'}</em>` : ''}</span>`;
+  },
+  /* تسجيل القراءة: حين يفتح صاحب البلاغ بلاغه بعد رسالة من الفريق، أو يفتحه فني بعد رسالة من صاحبه */
+  async markSeen(t) {
+    const me = Auth.user; if (!t || !me || document.hidden) return;
+    const isReq = me.id === t.requesterId; if (!isReq && !canUser(me, 'tickets.work')) return;
+    const evs = await Data.tickets.events(t.id);
+    const latest = evs.filter((e) => TCH.isMsg(e) && !e.internal && e.type !== 'handover' && e.userId !== me.id && (isReq ? e.userId !== t.requesterId : e.userId === t.requesterId)).reduce((m, e) => Math.max(m, e.at || 0), 0);
+    if (!latest) return;
+    const id = `seen:${t.id}:${me.id}`, cur = await DB.get('ticketEvents', id);
+    if (cur && (cur.upto || 0) >= latest) return;
+    /* يُبنى على السجل الموجود (ومعه رقم نسخته)، وإلا عدّه الخادم تعارضاً ورفضه */
+    await DB.put('ticketEvents', { ...(cur || {}), id, ticketId: t.id, type: 'seen', userId: me.id, at: cur ? cur.at : now(), upto: latest, seenAt: now(), text: '' });
+  },
   GAP: 10 * MIN,
   isStaff: (uid) => { const u = Data.c.users.get(uid); return !!u && (['technician', 'support_manager', 'supervisor'].includes(u.role) || canUser(u, 'tickets.work')); },
   /* دور كاتب الرسالة في هذا البلاغ */
@@ -32272,15 +32301,15 @@ const TCH = {
   },
   ava(uid, role) { const ic = role === 'staff' ? 'tools' : role === 'req' ? 'user' : role === 'int' ? 'lock' : role === 'ho' ? 'clipboard' : 'user'; return html`<span class="tch-av r-${role}">${UI.avatar(uid)}<i class="tch-rb" aria-hidden="true">${UI.icon(ic)}</i></span>`; },
   /* رسالة: رد أو ملاحظة داخلية أو ملاحظة تسليم أو تغيير حالة كتب معه الفني نصاً */
-  msg(e, t, o, cont) {
+  msg(e, t, o, cont, last) {
     const role = TCH.role(e, t), mine = e.userId === o.me.id, hot = o.noteEv && e === o.noteEv, ed = e.type === 'comment' && TKR.can(e);
-    const tag = e.type === 'status' ? html`<span class="tch-st">${UI.icon('refresh')} ${UI.status(e.to)}</span>` : e.type === 'handover' ? html`<span class="tch-tag ho">${UI.icon('clipboard')} ملاحظة تسليم${e.release ? ' · أتاح البلاغ للاستكمال' : ''}</span>` : e.internal ? html`<span class="tch-tag int">${UI.icon('lock')} ملاحظة داخلية لا يراها صاحب البلاغ</span>` : '';
+    const tag = e.type === 'attachment' ? html`<span class="tch-tag att">${UI.icon('clip')} أرفق ${arCount(TCH.names(e).length || 1, ['ملفاً واحداً', 'ملفين', 'ملفات', 'ملفاً', 'ملف'])}</span>` : e.type === 'status' ? html`<span class="tch-st">${UI.icon('refresh')} ${UI.status(e.to)}</span>` : e.type === 'handover' ? html`<span class="tch-tag ho">${UI.icon('clipboard')} ملاحظة تسليم${e.release ? ' · أتاح البلاغ للاستكمال' : ''}</span>` : e.internal ? html`<span class="tch-tag int">${UI.icon('lock')} ملاحظة داخلية لا يراها صاحب البلاغ</span>` : '';
     return html`<div class="tch-m r-${role}${mine ? ' me' : ''}${cont ? ' cont' : ''}${hot ? ` is-hot tone-${o.nk === 'staff' ? 'amber' : 'teal'}` : ''}"${hot ? raw(' id="tlNote"') : ''} data-evid="${e.id}">
       ${cont ? html`<span class="tch-avsp"></span>` : TCH.ava(e.userId, role)}
       <div class="tch-body">
         ${cont ? '' : html`<div class="tch-who"><b>${Data.userName(e.userId)}</b><span class="tch-role r-${role}">${TCH.roleLabel(e.userId, t)}</span>${hot ? html`<span class="tl-flag">${o.nFresh ? 'جديدة' : 'بانتظار الرد'}</span>` : ''}</div>`}
-        <div class="bubble ${e.type === 'handover' ? 'ho' : e.internal ? 'internal' : mine ? 'mine' : ''}">${tag}${e.text}</div>
-        <div class="tch-meta"><time title="${fmtDateTime(e.at)}">${fmtTime(e.at)}</time>${e.editedAt ? html`<span class="tl-edited" title="عدّله ${Data.userName(e.editedBy || e.userId)} — ${fmtDateTime(e.editedAt)}">${UI.icon('edit')} معدّل</span>` : ''}${ed ? html`<span class="tl-evacts"><button type="button" class="icon-btn" data-evedit="${e.id}" title="تعديل الرد" aria-label="تعديل الرد">${UI.icon('edit')}</button><button type="button" class="icon-btn danger" data-evdel="${e.id}" title="حذف الرد" aria-label="حذف الرد">${UI.icon('trash')}</button></span>` : ''}</div>
+        <div class="bubble ${e.type === 'handover' ? 'ho' : e.internal ? 'internal' : mine ? 'mine' : ''}${e.type === 'attachment' ? ' has-files' : ''}">${tag}${e.type === 'attachment' ? TCH.files(e, o.atts) : e.text}</div>
+        <div class="tch-meta"><time title="${fmtDateTime(e.at)}">${fmtTime(e.at)}</time>${TCH.receipt(e, t, o, last)}${e.editedAt ? html`<span class="tl-edited" title="عدّله ${Data.userName(e.editedBy || e.userId)} — ${fmtDateTime(e.editedAt)}">${UI.icon('edit')} معدّل</span>` : ''}${ed ? html`<span class="tl-evacts"><button type="button" class="icon-btn" data-evedit="${e.id}" title="تعديل الرد" aria-label="تعديل الرد">${UI.icon('edit')}</button><button type="button" class="icon-btn danger" data-evdel="${e.id}" title="حذف الرد" aria-label="حذف الرد">${UI.icon('trash')}</button></span>` : ''}</div>
       </div></div>`;
   },
   /* سطر سجل في وسط المحادثة */
@@ -32290,16 +32319,28 @@ const TCH = {
     if (e.type === 'rating') return html`<div class="tch-rate" data-evid="${e.id}">${UI.avatar(e.userId, 'av-sm')}<div>${headline}${e.text ? html`<p>«${e.text}»</p>` : ''}</div><time title="${fmtDateTime(e.at)}">${fmtTime(e.at)}</time></div>`;
     return html`<div class="tch-sys tone-${tone}" data-evid="${e.id}"><span><i class="tch-sic">${UI.icon(ic)}</i>${headline}</span><time title="${fmtDateTime(e.at)}">${fmtTime(e.at)}</time>${e.text ? html`<q>${e.text}</q>` : ''}</div>`;
   },
-  isMsg: (e) => !e.removed && ((e.type === 'comment' && e.text) || (e.type === 'handover' && e.text) || (e.type === 'status' && e.text && e.userId)),
+  isMsg: (e) => !e.removed && ((e.type === 'comment' && e.text) || (e.type === 'handover' && e.text) || (e.type === 'status' && e.text && e.userId) || (e.type === 'attachment' && e.userId)),
+  names: (e) => String(e.text || '').split(/،\s*/).map((x) => x.trim()).filter(Boolean),
+  /* مرفقات الحدث: ما رفعه الشخص نفسه في الوقت نفسه وبالأسماء نفسها */
+  files(e, atts) {
+    const nm = TCH.names(e), L = (atts || []).filter((a) => a.userId === e.userId && Math.abs((a.at || 0) - (e.at || 0)) < 5 * MIN && (!nm.length || nm.includes(a.name)));
+    const imgs = L.filter((a) => a._url), docs = L.filter((a) => !a._url);
+    const ext = (n) => (String(n).split('.').pop() || '').slice(0, 4).toUpperCase();
+    return html`${imgs.length ? html`<div class="tch-imgs n${Math.min(imgs.length, 4)}">${imgs.slice(0, 4).map((a, i) => html`<button type="button" class="tch-img" data-att="${a.id}" title="${a.name}"><img src="${a._url}" alt="${a.name}" loading="lazy">${i === 3 && imgs.length > 4 ? html`<b>+${fmtNum(imgs.length - 4)}</b>` : ''}</button>`)}</div>` : ''}
+      ${docs.map((a) => html`<button type="button" class="tch-file" data-att="${a.id}"><i>${ext(a.name) || UI.icon('file')}</i><span dir="auto">${a.name}</span><small>${fmtBytes(a.size || 0)}</small></button>`)}
+      ${L.length ? '' : nm.map((n) => html`<span class="tch-file na"><i>${ext(n) || UI.icon('file')}</i><span dir="auto">${n}</span><small>لم يصل بعد</small></span>`)}`;
+  },
   render(events, t, o) {
-    const list = events.filter((e) => (o.staff || !e.internal) && (o.staff || !e.removed)).sort((a, b) => (a.at || 0) - (b.at || 0));
+    const list = events.filter((e) => e.type !== 'seen' && (o.staff || !e.internal) && (o.staff || !e.removed)).sort((a, b) => (a.at || 0) - (b.at || 0));
+    o.side = o.me.id === t.requesterId ? 'req' : o.staff ? 'staff' : '';
+    const lastOf = new Map(); list.forEach((e) => { if (TCH.isMsg(e) && TCH.side(e, t)) lastOf.set(TCH.side(e, t), e); });
     const out = []; let lastDay = '', prev = null;
     list.forEach((e) => {
       const dk = new Date(e.at || 0).toDateString();
       if (dk !== lastDay) { out.push(html`<div class="tch-day"><span>${TCH.day(e.at || 0)}</span></div>`); lastDay = dk; prev = null; }
       if (TCH.isMsg(e)) {
         const cont = !!prev && prev.userId === e.userId && TCH.role(prev, t) === TCH.role(e, t) && (e.at - prev.at) < TCH.GAP && !(o.noteEv && e === o.noteEv);
-        out.push(TCH.msg(e, t, o, cont)); prev = e;
+        out.push(TCH.msg(e, t, o, cont, lastOf.get(TCH.side(e, t)) === e)); prev = e;
       } else { out.push(TCH.sys(e)); prev = null; }
     });
     const nMsg = list.filter(TCH.isMsg).length;
@@ -32329,10 +32370,22 @@ const TCH = {
     const as = document.createElement('div'); as.className = `tch-as r-${role}`;
     const draw = () => { const int = !!(c.querySelector('#internal') || {}).checked; as.className = `tch-as r-${int ? 'int' : role}`; as.innerHTML = String(html`${TCH.ava(me.id, int ? 'int' : role)}<span>تكتب بصفتك <b>${TCH.roleLabel(me.id, t) || ROLES[me.role] || ''}</b>${int ? html` · <em>${UI.icon('lock')} ملاحظة داخلية لا يراها صاحب البلاغ</em>` : t.requesterId !== me.id ? html` · يراها صاحب البلاغ` : ''}</span><small>Ctrl+Enter للإرسال</small>`); c.classList.toggle('is-int', int); };
     ta.closest('.field').insertAdjacentElement('beforebegin', as); draw();
+    if (role === 'req') {
+      const Q = t.status === 'resolved' ? [['act', 'confirmfix', 'check', 'تم الحل، شكراً'], ['act', 'notfixed', 'undo', 'المشكلة ما زالت']]
+        : OPEN.includes(t.status) ? [['txt', 'شكراً، بانتظاركم', 'star'], ['txt', 'أنا في المكتب الآن، يمكنكم الحضور', 'pin'], ['txt', 'متى يمكنكم الحضور؟', 'clock'], ['txt', 'المشكلة ما زالت قائمة', 'alert'], ['txt', 'حُلّت المشكلة، شكراً لكم', 'check']] : [];
+      if (Q.length) {
+        const q = document.createElement('div'); q.className = `tch-quick${t.status === 'resolved' ? ' done' : ''}`; q.setAttribute('role', 'group'); q.setAttribute('aria-label', 'ردود سريعة');
+        q.innerHTML = String(html`<span class="faint small">${t.status === 'resolved' ? 'هل حُلّت مشكلتك؟' : 'ردود سريعة'}</span>${Q.map((x) => (x[0] === 'act' ? html`<button type="button" class="tch-q ${x[1]}" data-act="${x[1]}">${UI.icon(x[2])} ${x[3]}</button>` : html`<button type="button" class="tch-q" data-tchq="${x[1]}">${UI.icon(x[2])} ${x[1]}</button>`))}`);
+        as.insertAdjacentElement('afterend', q);
+        q.addEventListener('click', (k) => { const b = k.target.closest('[data-tchq]'); if (!b) return; ta.value = ta.value.trim() ? `${ta.value.trim()}\n${b.dataset.tchq}` : b.dataset.tchq; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+      }
+    }
     const sw = c.querySelector('#internal'); if (sw) sw.addEventListener('change', draw);
     ta.addEventListener('keydown', (k) => { if (k.key === 'Enter' && (k.ctrlKey || k.metaKey)) { k.preventDefault(); const b = view.querySelector('[data-act="send"]'); if (b) b.click(); } });
   }
 };
+/* سجلات القراءة لا تظهر في المحادثة ولا في الطباعة: تُفصل عن أحداث البلاغ وتُحفظ لإيصالات القراءة */
+{ const ev0 = Data.tickets.events; Data.tickets.events = async (id) => { const all = await ev0(id); TCH.seen.set(id, all.filter((e) => e.type === 'seen')); return all.filter((e) => e.type !== 'seen'); }; }
 document.addEventListener('change', (e) => {
   const r = e.target.closest('input[name="tchf"]'); if (!r) return;
   TCH.F = r.value; try { localStorage.setItem('sq_tch_f', TCH.F); } catch (_) { /* تجاهل */ }
@@ -32342,9 +32395,11 @@ document.addEventListener('change', (e) => {
   const tk0 = Pages.ticket;
   Pages.ticket = async (ctx) => {
     await tk0(ctx);
-    const fit = async () => { if (!ctx.alive()) return; TCH.settle(ctx.view); const t = await Data.tickets.get(ctx.params.id); if (t && ctx.alive()) TCH.composer(ctx.view, t); };
+    const fit = async () => { if (!ctx.alive()) return; TCH.settle(ctx.view); const t = await Data.tickets.get(ctx.params.id); if (t && ctx.alive()) { TCH.composer(ctx.view, t); seen(); } };
+    const seen = debounce(async () => { if (!ctx.alive()) return; try { await TCH.markSeen(await Data.tickets.get(ctx.params.id)); } catch (_) { /* تجاهل */ } }, 900);
+    const vis = () => { if (!document.hidden) seen(); }; document.addEventListener('visibilitychange', vis); ctx.onCleanup(() => document.removeEventListener('visibilitychange', vis));
     setTimeout(fit, 60);
-    const mo = new MutationObserver(() => { const b = ctx.view.querySelector('[data-tch]'); if (b && !b.dataset.settled) { b.dataset.settled = '1'; fit(); } else if (!ctx.view.querySelector('.tch-as')) fit(); });
+    const mo = new MutationObserver(() => { const b = ctx.view.querySelector('[data-tch]'); if (b && !b.dataset.settled) { b.dataset.settled = '1'; fit(); } else if (!ctx.view.querySelector('.tch-as')) fit(); else seen(); });
     mo.observe(ctx.view, { childList: true, subtree: false }); ctx.onCleanup(() => mo.disconnect());
   };
 }
