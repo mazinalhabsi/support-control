@@ -8909,3 +8909,27 @@ html[data-lite="1"] .ct3-card{transform:none!important}
 .img-pick label.ipk.is-photo span{padding:4px}
 .img-pick label.ipk.is-photo .img-photo{width:100%;height:100%;object-fit:cover}
 .img-card b:empty{display:none}
+/* الجولة 94: تعديل البيانات الشخصية */
+.self-form{display:flex;flex-direction:column;gap:12px}
+.self-note{display:flex;align-items:flex-start;gap:8px;padding:9px 12px;border-radius:12px;font-size:12.5px;line-height:1.6;background:rgba(var(--t,var(--accent)),.1);color:var(--ink-2)}
+.self-note .ic{width:16px;height:16px;flex:none;margin-top:2px;color:rgb(var(--t,var(--accent)))}
+.self-pend{border:1px dashed rgba(233,162,59,.7);border-radius:14px;padding:10px 12px;background:rgba(233,162,59,.08)}
+.self-pend .ic{width:16px;height:16px;color:#c98512}
+.self-pend ul{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.self-pend li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.self-pend li>span{min-width:110px;color:var(--ink-3)}
+.self-pend li s{color:var(--ink-3)}
+.self-pend li .ic{width:13px;height:13px;color:var(--ink-3)}
+.self-ro{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:0}
+.self-ro>div{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.self-ro dt{font-size:11.5px;color:var(--ink-3);margin:0}
+.self-ro dd{margin:0;font-weight:700;flex:1;text-align:end;line-height:1.5;overflow-wrap:anywhere}
+.self-ro .ic{width:13px;height:13px;color:var(--ink-3);flex:none}
+.self-adm{grid-column:1/-1;margin-top:10px}
+.self-req{border:1px solid var(--line-2);border-radius:16px;padding:10px 12px;margin-bottom:10px;background:var(--surface-solid)}
+.self-req header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.self-t{font-size:13px}
+.self-t td,.self-t th{padding:6px 8px!important}
+.self-acts{gap:8px;margin-top:8px;flex-wrap:wrap}
+.self-acts .input{min-width:180px}
+.self-bar .ic{width:20px;height:20px}

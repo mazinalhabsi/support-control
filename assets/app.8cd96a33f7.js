@@ -3101,7 +3101,7 @@ Pages.settings = async (ctx, part0) => {
   const draw = async () => {
     const s = Data.c.settings; let body = '';
     if (part === 'info') body = html`<div class="grid g-main">${UI.panel({ title, icon, body: frm(blk('الهوية', 'تظهر في رأس القائمة، وعنوان تبويب المتصفح، وصفحة الدخول، وترويسة المطبوعات والسندات', [{ name: 'orgName', label: 'اسم الجهة', wide: true }, { name: 'systemName', label: 'اسم النظام' }, { name: 'supportPhone', label: 'هاتف الدعم الفني', dir: 'ltr' }])) })}${related([['favicon', 'أيقونة المتصفح', 'photo', 'settings'], ['sounds', 'الأصوات والتنبيهات', 'sound', 'settings'], ['vouchers', 'ترويسة الاستمارات الرسمية', 'print', 'vouchers.design']])}</div>`;
-    else if (part === 'security') body = html`<div class="grid g-main">${UI.panel({ title, icon, body: frm(html`${blk('الجلسة', 'بعد انقضائها يُطلب الدخول من جديد على كل جهاز', [{ name: 'sessionHours', label: 'مدة الجلسة بالساعات (1 إلى 72)', type: 'number', min: 1, max: 72, value: 12 }])}${blk('كلمة المرور المؤقتة', 'كلمة المرور التي يصدرها المسؤول عند إنشاء الحساب أو إعادة تعيينه', [{ name: 'pwForce', type: 'switch', text: 'إلزام تغييرها عند أول دخول (عند الإيقاف يدخل المستخدم بها دون إلزام)', value: Number(s.pwForce) === 1 ? 1 : 0, wide: true }])}${blk('الصور الشخصية', 'كل صورة تشغل مساحة على الخادم وتُنزَّل لكل جهاز', [{ name: 'avatars', label: 'الصور الشخصية للحسابات', type: 'select', placeholder: false, options: [{ value: 'off', label: 'معطّلة (توفير المساحة)' }, { value: 'approval', label: 'بموافقة المشرف' }, { value: 'on', label: 'مسموحة للجميع' }], value: 'off' }])}`) })}${related([['perms', 'الصلاحيات ومن يملكها', 'key', 'users.manage'], ['passwords', 'كلمات المرور', 'key', 'users.password'], ['users', 'المستخدمون', 'users', 'users.manage']])}</div>`;
+    else if (part === 'security') body = html`<div class="grid g-main">${UI.panel({ title, icon, body: frm(html`${blk('الجلسة', 'بعد انقضائها يُطلب الدخول من جديد على كل جهاز', [{ name: 'sessionHours', label: 'مدة الجلسة بالساعات (1 إلى 72)', type: 'number', min: 1, max: 72, value: 12 }])}${blk('كلمة المرور المؤقتة', 'كلمة المرور التي يصدرها المسؤول عند إنشاء الحساب أو إعادة تعيينه', [{ name: 'pwForce', type: 'switch', text: 'إلزام تغييرها عند أول دخول (عند الإيقاف يدخل المستخدم بها دون إلزام)', value: Number(s.pwForce) === 1 ? 1 : 0, wide: true }])}${blk('الصور الشخصية', 'كل صورة تشغل مساحة على الخادم وتُنزَّل لكل جهاز', [{ name: 'avatars', label: 'الصور الشخصية للحسابات', type: 'select', placeholder: false, options: [{ value: 'off', label: 'معطّلة (توفير المساحة)' }, { value: 'approval', label: 'بموافقة المشرف' }, { value: 'on', label: 'مسموحة للجميع' }], value: 'off' }])}${SELF.setBlock(blk)}`) })}${related([['perms', 'الصلاحيات ومن يملكها', 'key', 'users.manage'], ['passwords', 'كلمات المرور', 'key', 'users.password'], ['users', 'المستخدمون', 'users', 'users.manage']])}</div>`;
     else if (part === 'handling') { const aa = s.autoAssign || {}; body = html`<div class="grid g-main">${UI.panel({ title, icon, body: frm(html`${blk('الإسناد التلقائي', 'يُسند البلاغ الجديد إلى فني مختص بفئته دون انتظار توزيع يدوي', [{ name: 'autoOn', type: 'switch', text: 'الإسناد التلقائي حسب تخصص الفني', value: aa.on !== 0 ? 1 : 0, wide: true }, { name: 'autoStrategy', label: 'عند تعدد المختصين', type: 'select', placeholder: false, options: [{ value: 'least', label: 'الأقل انشغالاً' }, { value: 'round', label: 'بالتناوب' }, { value: 'notify', label: 'إشعار المختصين دون إسناد' }], value: aa.strategy || 'least' }])}${blk('التأخر عن الموعد', 'يُنبَّه المسؤولون إذا تجاوز البلاغ موعد اتفاقية الخدمة بهذه المدة', [{ name: 'escalateAfter', label: 'التنبيه بعد تجاوز الموعد بـ (دقيقة)', type: 'number', min: 5, max: 1440, value: 60 }])}${blk('الإغلاق التلقائي', 'البلاغ المحلول يُغلق بعد المدة إن لم يؤكده المستفيد أو يعترض عليه، ويُذكَّر المستفيد قبل ذلك', [{ name: 'autoCloseOn', type: 'switch', text: 'إغلاق البلاغ المحلول تلقائياً مع تذكير المستفيد', value: s.autoClose !== 0 ? 1 : 0, wide: true }, { name: 'autoCloseDays', label: 'بعد (أيام، 1 إلى 30)', type: 'number', min: 1, max: 30, value: 3 }])}`) })}${related([['sla', 'اتفاقية مستوى الخدمة', 'clock', 'settings'], ['tickets', 'فئات البلاغات وحقولها', 'clipboard', 'categories.manage'], ['ratings', 'تقييم الخدمة', 'star', 'ratings.manage']])}</div>`; }
     else if (part === 'sla') body = UI.panel({ title: 'أهداف اتفاقية مستوى الخدمة', icon: 'clock', sub: 'تُحسب مواعيد البلاغات الجديدة وفق هذه الأهداف، ولا تتغير مواعيد البلاغات القائمة', flush: true, body: html`<form class="set-form" data-setform novalidate><div class="table-wrap"><table class="table"><thead><tr><th>الأولوية</th><th>أول استجابة (بالدقائق)</th><th>الحل (بالساعات)</th><th>المعاينة</th></tr></thead><tbody>${Object.entries(PRIORITY).map(([k]) => html`<tr><td>${UI.priority(k)}</td><td><input class="input" style="max-width:140px" type="number" min="1" name="${k}_respond" value="${s.sla[k].respond}" aria-label="أول استجابة"></td><td><input class="input" style="max-width:140px" type="number" min="1" step="0.5" name="${k}_resolve" value="${s.sla[k].resolve / 60}" aria-label="الحل"></td><td class="faint small">${fmtDuration(s.sla[k].respond * MIN)} / ${fmtDuration(s.sla[k].resolve * MIN)}</td></tr>`)}</tbody></table></div><div class="panel-body set-foot"><button class="btn btn-primary" type="submit">${UI.icon('check')} حفظ الأهداف</button><span class="set-dirty" data-setdirty hidden>${UI.icon('edit')} تغييرات لم تُحفظ</span></div></form>` });
     else if (lists.length) {
@@ -3127,7 +3127,7 @@ Pages.settings = async (ctx, part0) => {
   /* ما يحفظه كل جزء: حقوله وحدها، فلا يمس إعداداً لم يُعرض في الصفحة */
   const pick = {
     info: (v) => ({ orgName: String(v.orgName || '').trim() || Data.c.settings.orgName, systemName: String(v.systemName || '').trim() || Data.c.settings.systemName, supportPhone: String(v.supportPhone || '').trim() }),
-    security: (v) => ({ sessionHours: clamp(Number(v.sessionHours) || 12, 1, 72), pwForce: Number(v.pwForce) ? 1 : 0, avatars: v.avatars || 'off' }),
+    security: (v) => ({ sessionHours: clamp(Number(v.sessionHours) || 12, 1, 72), pwForce: Number(v.pwForce) ? 1 : 0, avatars: v.avatars || 'off', selfEdit: SELF.fromForm(v) }),
     handling: (v) => ({ autoAssign: { ...(Data.c.settings.autoAssign || {}), on: Number(v.autoOn) ? 1 : 0, strategy: v.autoStrategy || 'least' }, escalateAfter: clamp(Number(v.escalateAfter) || 60, 5, 1440), autoClose: Number(v.autoCloseOn) ? 1 : 0, autoCloseDays: clamp(Number(v.autoCloseDays) || 3, 1, 30) }),
     sla: (v) => { const sla = {}; for (const k of Object.keys(PRIORITY)) { const r = Math.round(Number(v[`${k}_respond`])), h = Number(v[`${k}_resolve`]); if (!(r > 0) || !(h > 0)) throw new AppError('أدخل قيماً صحيحة أكبر من صفر'); sla[k] = { respond: r, resolve: Math.round(h * 60) }; } return { sla }; }
   };
@@ -3454,7 +3454,7 @@ Pages.userModal = async (id) => {
   };
   const monitorHTML = () => html`<h3>${UI.icon('monitor')} ما الذي تعرضه هذه الشاشة؟</h3><p class="hint" style="margin:-6px 0 12px">اتركها دون اختيار لعرض كل البلاغات، أو اختر فئات فريق الفنيين والإدارات التي يخدمها المكتب.</p><div class="field"><label>الفئات</label><div class="chip-pick">${Data.list('categories').map((c) => html`<label><input type="checkbox" data-mcat="${c.id}"${mcfg.categories.includes(c.id) ? raw(' checked') : ''}><span>${c.name}</span></label>`)}</div></div><div class="field mt"><label>الإدارات</label><div class="chip-pick">${Data.list('departments').map((d) => html`<label><input type="checkbox" data-mdep="${d.id}"${(mcfg.departments || []).includes(d.id) ? raw(' checked') : ''}><span>${d.name}</span></label>`)}</div></div><div class="mt">${UI.field({ name: 'msound', type: 'switch', text: 'التنبيهات الصوتية على هذه الشاشة (البلاغ الجديد والعاجل والتأخر…)' }, mcfg.sound !== 0)}</div><div class="field mt"><label>نغمة هذه الشاشة <small class="faint">(تُسمع عند اختيارها)</small></label><select name="mstyle" data-tone-preview><option value="">— نغمة شاشات العرض من «الأصوات والتنبيهات» —</option>${SND_STYLES.map(([k, l]) => html`<option value="${k}"${mcfg.style === k ? raw(' selected') : ''}>${l}</option>`)}</select></div><div class="field mt"><label>مظهر الشاشة</label><select name="mtheme">${TvTheme.MODES.map(([k, l, , tip]) => html`<option value="${k}"${(mcfg.theme || 'dark') === k ? raw(' selected') : ''}>${l} — ${tip}</option>`)}</select><small class="hint">يمكن تغييره من الشاشة نفسها لذلك الجهاز، ويعود إلى اختيارك هنا متى غيّرته.</small></div>`;
   const body = html`<div class="umodal">
-    <div class="u-sec"><h3>${UI.icon('user')} البيانات الأساسية</h3>${UI.fields([{ name: 'name', label: 'الاسم الكامل', required: true }, { name: 'username', label: 'اسم المستخدم للدخول', required: true, dir: 'ltr', autocomplete: 'off' }, { name: 'militaryNo', label: 'الرقم العسكري', dir: 'ltr' }, { name: 'rankId', label: 'الرتبة', type: 'select', options: UI.opts('ranks') }, { name: 'phone', label: 'الهاتف', type: 'tel', dir: 'ltr' }, { name: 'email', label: 'البريد الإلكتروني', type: 'email', dir: 'ltr' }], u)}</div>
+    <div class="u-sec"><h3>${UI.icon('user')} البيانات الأساسية</h3>${UI.fields([{ name: 'name', label: 'الاسم الكامل', required: true }, { name: 'username', label: 'اسم المستخدم للدخول', required: true, dir: 'ltr', autocomplete: 'off' }, { name: 'militaryNo', label: 'الرقم العسكري', dir: 'ltr' }, { name: 'rankId', label: 'الرتبة', type: 'select', options: UI.opts('ranks') }, { name: 'phone', label: 'الهاتف', type: 'tel', dir: 'ltr' }, { name: 'email', label: 'البريد الإلكتروني', type: 'email', dir: 'ltr' }], u)}${id ? SELF.adminHTML(u) : ''}</div>
     <div class="u-sec"><h3>${UI.icon('layers')} الانتماء في الهيكل</h3>${UI.fields([{ name: 'departmentId', label: 'الإدارة', type: 'select', options: UI.opts('departments') }, { name: 'unitId', label: 'القسم / الشعبة / الوحدة / المكتب', type: 'select', options: [] }], u)}</div>
     <div class="u-sec"><h3>${UI.icon('shield')} الدور</h3><div class="role-pick">${Object.entries(ROLE_INFO).map(([k, r]) => html`<label class="tone-${r.tone} ${roleOk(k) ? '' : 'locked'}" title="${roleOk(k) ? '' : 'من صلاحية المشرف فقط'}"><input type="radio" name="role" value="${k}"${k === role ? raw(' checked') : ''}${roleOk(k) ? '' : raw(' disabled')}><span>${UI.icon(r.icon)}<b>${r.label}</b><small>${r.desc}</small></span></label>`)}</div></div>
     ${sup && (u.avatarPending || u.avatar) ? html`<div class="u-sec"><h3>${UI.icon('user')} الصورة الشخصية</h3><div class="row" style="gap:10px;align-items:center">${u.avatarPending ? html`<img src="${u.avatarPending}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover"><span class="chip tone-amber"><i class="dot"></i>بانتظار الاعتماد</span><button type="button" class="btn btn-sm btn-ok" data-avatar="ok">${UI.icon('check')} اعتماد</button><button type="button" class="btn btn-sm btn-danger" data-avatar="no">${UI.icon('x')} رفض</button>` : html`<img src="${u.avatar}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover"><button type="button" class="btn btn-sm btn-danger" data-avatar="del">${UI.icon('trash')} إزالة الصورة</button>`}</div></div>` : ''}
@@ -32239,6 +32239,211 @@ document.addEventListener('click', (e) => {
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
 
+/* ══════════ الجولة 94: كل حساب يعدّل بياناته الشخصية (الاسم والرتبة...) حسب سياسة المشرف ══════════
+   الإعدادات ← الأمان ← «تعديل البيانات الشخصية»: موقوف، أو بموافقة المشرف، أو مسموح مباشرة؛ ويختار المشرف الحقول.
+   ولكل حساب قفل منفصل من نافذة تعديله: «منع هذا الحساب من تعديل بياناته».
+   - مباشرة: يُحفظ التعديل فوراً ويُسجَّل في السجل.
+   - بموافقة المشرف: يصبح طلباً معلقاً يصل إشعاره لمن يدير المستخدمين، فيعتمده أو يرفضه من «المستخدمون ← طلبات تعديل البيانات»،
+     ويصل صاحبه إشعار بالقرار. ويستطيع صاحبه سحب طلبه قبل البت فيه.
+   - رقم الهاتف يعدّله صاحبه دائماً كما كان، لأنه وسيلة الوصول إليه في البلاغات.
+   الخادم يفرض السياسة والحقول والقفل، فلا يتجاوزها أحد من خارج الواجهة. */
+const SELF = {
+  F: [['name', 'الاسم الكامل'], ['rankId', 'الرتبة'], ['militaryNo', 'الرقم العسكري'], ['email', 'البريد الإلكتروني']],
+  DEF: ['name', 'rankId', 'email'],
+  MODES: { off: 'موقوف: يعدّلها المشرف وحده', approval: 'بموافقة المشرف', on: 'مسموح مباشرة' },
+  label: (k) => (SELF.F.find((x) => x[0] === k) || [k, k])[1],
+  pol(u = Auth.user) {
+    const p = Data.c.settings.selfEdit || {}, mode0 = ['on', 'approval'].includes(p.mode) ? p.mode : 'off', locked = !!(u && u.selfEditLock), mode = locked ? 'off' : mode0;
+    const list = Array.isArray(p.fields) ? p.fields : SELF.DEF, fields = SELF.F.map((x) => x[0]).filter((k) => list.includes(k));
+    return { mode, mode0, locked, all: fields, fields: mode === 'off' ? [] : fields };
+  },
+  show(k, v) { if (k === 'rankId') return Data.nameOf('ranks', v, '—'); return String(v == null ? '' : v).trim() || '—'; },
+  clean(k, v) {
+    const t = String(v == null ? '' : v).trim().slice(0, 120);
+    if (k === 'rankId' && t && !Data.c.ranks.has(t)) return '';
+    if (k === 'email' && t && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) throw new AppError('البريد الإلكتروني غير صحيح');
+    return t;
+  },
+  dupMil(v, id) { const mk = milKey(v); return mk ? Data.list('users').find((x) => x.id !== id && milKey(x.militaryNo) === mk) || null : null; },
+  desc: (ch, from) => Object.keys(ch).map((k) => `${SELF.label(k)}: ${SELF.show(k, (from || {})[k])} ← ${SELF.show(k, ch[k])}`).join('، '),
+  /* من يعتمد: المشرف دائماً، ومن يدير المستخدمين لغير حسابات المشرف والإداري */
+  canFor: (t, me = Auth.user) => !!me && (me.role === 'supervisor' || (canUser(me, 'users.manage') && !['supervisor', 'support_manager'].includes((t || {}).role) && !(t || {}).system)),
+  can: () => !!Auth.user && (Auth.user.role === 'supervisor' || canUser(Auth.user, 'users.manage')),
+  approvers: (t) => Data.list('users').filter((x) => x.active !== 0 && x.id !== t.id && SELF.canFor(t, x)).map((x) => x.id),
+  pending: () => Data.list('users').filter((x) => x.profilePending && x.profilePending.changes && Object.keys(x.profilePending.changes).length && SELF.canFor(x)),
+
+  /* حفظ صاحب الحساب: الهاتف دائماً، والبيانات الشخصية حسب السياسة */
+  async save(v) {
+    const u = Auth.user, P = SELF.pol(u), rec = await DB.get('users', u.id); if (!rec) throw new AppError('الحساب غير موجود');
+    const pend = rec.profilePending && rec.profilePending.changes ? rec.profilePending : null, ch = {};
+    for (const k of P.fields) {
+      if (!(k in v) || (pend && P.mode === 'approval')) continue;
+      const val = SELF.clean(k, v[k]);
+      if (k === 'name' && !val) throw new AppError('اكتب اسمك الكامل');
+      if (val !== String(rec[k] || '')) ch[k] = val;
+    }
+    if (ch.militaryNo) { const d = SELF.dupMil(ch.militaryNo, u.id); if (d) throw new AppError('هذا الرقم العسكري مسجّل لحساب آخر، راجع المشرف'); }
+    const phone = String(v.phone || '').trim(), phoneCh = phone !== String(rec.phone || ''), keys = Object.keys(ch);
+    if (!phoneCh && !keys.length) return { none: 1 };
+    const from = Object.fromEntries(keys.map((k) => [k, String(rec[k] || '')]));
+    rec.phone = phone; rec.updatedAt = now();
+    if (keys.length && P.mode === 'on') Object.assign(rec, ch);
+    if (keys.length && P.mode === 'approval') rec.profilePending = { changes: ch, from, at: now() };
+    await DB.put('users', rec); await Data.refresh('users'); Auth.user = (await DB.get('users', u.id)) || rec;
+    const d = SELF.desc(ch, from);
+    if (keys.length && P.mode === 'on') await Data.log('update', 'user', u.id, `تعديل بياناته الشخصية: ${d}`);
+    else if (keys.length) {
+      await Data.log('update', 'user', u.id, `طلب تعديل بياناته الشخصية: ${d}`);
+      await Data.notify(SELF.approvers(rec), { title: `طلب تعديل بيانات: ${rec.name}`, body: d, link: `/users?selfreq=${u.id}`, kind: 'user', tone: 'amber', key: `selfreq:${u.id}:${rec.profilePending.at}` });
+    } else await Data.log('update', 'user', u.id, 'تحديث رقم الهاتف');
+    if (keys.includes('name') && P.mode === 'on' && Shell.mounted) { Shell.unmount(); Router.resolve(); }
+    return { mode: P.mode, keys, phoneCh };
+  },
+  async cancel() {
+    const rec = await DB.get('users', Auth.user.id); if (!rec || !rec.profilePending) return;
+    rec.profilePending = null; rec.updatedAt = now();
+    await DB.put('users', rec); await Data.refresh('users'); Auth.user = (await DB.get('users', rec.id)) || rec;
+    await Data.log('update', 'user', rec.id, 'سحب طلب تعديل البيانات الشخصية');
+  },
+  async decide(id, ok, note = '') {
+    const rec = await DB.get('users', id);
+    if (!rec || !rec.profilePending || !rec.profilePending.changes) throw new AppError('لم يعد هذا الطلب قائماً: سحبه صاحبه أو بتّ فيه غيرك');
+    if (!SELF.canFor(rec)) throw new AppError('اعتماد بيانات حسابات المشرف والإداري من صلاحية المشرف');
+    const ch = { ...rec.profilePending.changes }, from = rec.profilePending.from || {};
+    if (ok) {
+      if (ch.militaryNo) { const d = SELF.dupMil(ch.militaryNo, id); if (d) throw new AppError(`الرقم العسكري «${ch.militaryNo}» مسجّل لـ«${d.name}»`); }
+      if (ch.rankId && !Data.c.ranks.has(ch.rankId)) delete ch.rankId;
+      Object.assign(rec, ch);
+    }
+    rec.profilePending = null; rec.updatedAt = now();
+    await DB.put('users', rec); await Data.refresh('users'); Bus.emit('users', {});
+    const d = SELF.desc(ch, from);
+    await Data.log('update', 'user', id, `${ok ? 'اعتماد' : 'رفض'} طلب تعديل بيانات ${rec.name}: ${d}${note ? ` — ${note}` : ''}`);
+    await Data.notify([id], { title: ok ? 'اعتُمد تعديل بياناتك الشخصية' : 'لم يُعتمد تعديل بياناتك الشخصية', body: ok ? d : [d, note && `السبب: ${note}`].filter(Boolean).join(' — '), link: '/profile', kind: 'user', tone: ok ? 'teal' : 'red' });
+  },
+
+  /* ── الإعدادات ← الأمان ── */
+  setBlock(blk) {
+    const P = SELF.pol(null);
+    return blk('تعديل البيانات الشخصية', 'ما يعدّله كل حساب بنفسه من «الملف الشخصي». رقم الهاتف يعدّله صاحبه دائماً، ولكل حساب قفل منفصل من نافذة تعديله', [
+      { name: 'selfMode', label: 'تعديل الحسابات لبياناتها', type: 'select', placeholder: false, options: Object.entries(SELF.MODES).map(([value, label]) => ({ value, label })), value: P.mode0 },
+      ...SELF.F.map(([k, l]) => ({ name: `self_${k}`, type: 'switch', text: k === 'militaryNo' ? `${l} (يُستخدم في الدخول واستعادة كلمة المرور، فاتركه للمشرف إلا لحاجة)` : l, value: P.all.includes(k) ? 1 : 0, wide: true }))
+    ]);
+  },
+  fromForm: (v) => ({ mode: ['on', 'approval'].includes(v.selfMode) ? v.selfMode : 'off', fields: SELF.F.map((x) => x[0]).filter((k) => Number(v[`self_${k}`])) }),
+
+  /* ── نافذة تعديل الحساب: القفل والطلب المعلق ── */
+  adminHTML(u) {
+    const pp = u.profilePending && u.profilePending.changes ? u.profilePending : null;
+    return html`<div class="self-adm">${UI.field({ name: 'selfEditLock', type: 'switch', text: 'منع صاحب هذا الحساب من تعديل بياناته الشخصية بنفسه' }, u.selfEditLock ? 1 : 0)}
+      ${pp ? html`<div class="banner tone-amber mt">${UI.icon('clock')}<div class="grow"><b>طلب تعديل بانتظار المراجعة</b><div class="t-sub">${SELF.desc(pp.changes, pp.from)}</div></div><button type="button" class="btn btn-sm btn-soft" data-selfrevx="${u.id}" title="تُغلق هذه النافذة دون حفظ وتُفتح المراجعة">${UI.icon('check')} مراجعة</button></div>` : ''}</div>`;
+  },
+
+  /* ── نافذة مراجعة الطلبات ── */
+  async review(first = '') {
+    const rowHTML = (u) => { const pp = u.profilePending, ks = Object.keys(pp.changes); return html`<section class="self-req" data-selfreq="${u.id}"><header>${UI.avatar(u, 'av-sm')}<div class="grow"><b>${u.name}</b><div class="t-sub">${[ROLES[u.role], Data.nameOf('departments', u.departmentId, '')].filter(Boolean).join(' — ')} · ${fmtDateTime(pp.at)}</div></div></header>
+      <table class="table self-t"><thead><tr><th>الحقل</th><th>الحالي</th><th>المطلوب</th></tr></thead><tbody>${ks.map((k) => html`<tr><td>${SELF.label(k)}</td><td class="faint">${SELF.show(k, u[k])}</td><td><b>${SELF.show(k, pp.changes[k])}</b></td></tr>`)}</tbody></table>
+      <div class="row self-acts"><input type="text" class="input grow" data-selfnote placeholder="سبب الرفض (اختياري)"><button type="button" class="btn btn-sm btn-danger" data-selfdec="no">${UI.icon('x')} رفض</button><button type="button" class="btn btn-sm btn-ok" data-selfdec="ok">${UI.icon('check')} اعتماد</button></div></section>`; };
+    const body = () => { const L = SELF.pending().sort((a, b) => (a.id === first ? -1 : b.id === first ? 1 : (a.profilePending.at || 0) - (b.profilePending.at || 0))); return L.length ? html`${L.length > 1 ? html`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button type="button" class="btn btn-sm btn-soft" data-selfall>${UI.icon('check')} اعتماد الكل (${fmtNum(L.length)})</button></div>` : ''}${L.map(rowHTML)}` : UI.empty({ illu: 'card', title: 'لا طلبات معلقة', text: 'كل طلبات تعديل البيانات الشخصية بُتّ فيها.' }); };
+    return UI.modal({ title: 'طلبات تعديل البيانات الشخصية', icon: 'user', size: 'lg', body: html`<div class="self-rev">${body()}</div>`,
+      onMount: (form) => {
+        const box = form.querySelector('.self-rev'), redraw = () => { box.innerHTML = String(body()); };
+        box.addEventListener('click', async (e) => {
+          const b = e.target.closest('[data-selfdec], [data-selfall]'); if (!b) return; e.preventDefault();
+          try {
+            if (b.dataset.selfall != null) { if (!(await UI.confirm(`اعتماد كل الطلبات (${fmtNum(SELF.pending().length)})؟`, { ok: 'اعتماد' }))) return; for (const u of SELF.pending()) await SELF.decide(u.id, true); UI.toast('اعتُمدت كل الطلبات'); }
+            else { const sec = b.closest('[data-selfreq]'), ok = b.dataset.selfdec === 'ok', note = ((sec.querySelector('[data-selfnote]') || {}).value || '').trim(); UI.busy(b, true); await SELF.decide(sec.dataset.selfreq, ok, ok ? '' : note); UI.toast(ok ? 'اعتُمد التعديل' : 'رُفض الطلب'); }
+          } catch (ex) { UI.error(ex); }
+          redraw();
+        });
+      },
+      actions: [{ label: 'إغلاق', kind: 'ghost' }] });
+  }
+};
+
+/* الملف الشخصي ← «بياناتي»: الحقول المسموحة قابلة للتعديل، والباقي للعرض بقفل، والطلب المعلق وسحبه */
+{
+  const pf0 = Pages.profile;
+  Pages.profile = async (ctx) => {
+    await pf0(ctx); if (!ctx.alive()) return;
+    const draw = () => {
+      const f0 = ctx.view.querySelector('#meForm'); if (!f0 || !Auth.user) return;
+      const u = Auth.user, P = SELF.pol(u), pp = u.profilePending && u.profilePending.changes ? u.profilePending : null, held = !!pp && P.mode === 'approval';
+      const place = f0.querySelector('.me-place'), placeHTML = place ? place.outerHTML : '';
+      const edit = SELF.F.filter(([k]) => P.fields.includes(k) && !held), ro = SELF.F.filter(([k]) => !edit.some((x) => x[0] === k));
+      const def = (k, l) => (k === 'rankId' ? { name: k, label: l, type: 'select', options: UI.opts('ranks'), placeholder: 'بدون رتبة' } : k === 'email' ? { name: k, label: l, type: 'email', dir: 'ltr' } : k === 'militaryNo' ? { name: k, label: l, dir: 'ltr', inputmode: 'numeric' } : { name: k, label: l, required: true });
+      const note = P.locked ? ['red', 'lock', 'أوقف المشرف تعديل البيانات الشخصية لحسابك. لتصحيح أي منها راجع المشرف.'] : P.mode === 'off' ? ['slate', 'lock', 'تعديل البيانات الشخصية موقوف حالياً، ويعدّلها المشرف. رقم الهاتف تعدّله أنت دائماً.'] : P.mode === 'approval' ? ['amber', 'clock', 'تعديلاتك تُرسل إلى المشرف، ولا تظهر حتى يعتمدها. رقم الهاتف يُحفظ مباشرة.'] : ['teal', 'check', 'تعديلاتك تُحفظ مباشرة، ويُسجَّل كل تغيير في سجل النظام.'];
+      const f = document.createElement('form'); f.id = 'meForm'; f.noValidate = true; f.className = 'self-form';
+      f.innerHTML = String(html`<div class="self-note tone-${note[0]}">${UI.icon(note[1])}<span>${note[2]}</span></div>
+        ${pp ? html`<div class="self-pend"><div class="row" style="gap:8px;align-items:center">${UI.icon('clock')}<b class="grow">طلبك بانتظار موافقة المشرف</b><small class="faint">${fmtDateTime(pp.at)}</small></div><ul>${Object.keys(pp.changes).map((k) => html`<li><span>${SELF.label(k)}</span><s>${SELF.show(k, (pp.from || {})[k] != null ? pp.from[k] : u[k])}</s>${UI.icon('chevron-left')}<b>${SELF.show(k, pp.changes[k])}</b></li>`)}</ul><button type="button" class="btn btn-sm btn-ghost" data-selfcancel>${UI.icon('undo')} سحب الطلب</button></div>` : ''}
+        ${ro.length ? html`<dl class="self-ro">${ro.map(([k, l]) => html`<div><dt>${l}</dt><dd>${SELF.show(k, u[k])}</dd>${UI.icon('lock')}</div>`)}</dl>` : ''}
+        ${UI.fields([...edit.map(([k, l]) => def(k, l)), { name: 'phone', label: 'رقم الهاتف', type: 'tel', dir: 'ltr' }], u)}
+        ${raw(placeHTML)}
+        <div class="row mt" style="justify-content:flex-end"><button class="btn btn-primary" type="submit">${UI.icon(P.mode === 'approval' && edit.length ? 'send' : 'check')} ${P.mode === 'approval' && edit.length ? 'حفظ وإرسال الطلب' : 'حفظ'}</button></div>`);
+      f0.replaceWith(f);
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault(); const btn = f.querySelector('[type="submit"]'); UI.busy(btn, true);
+        try {
+          const r = await SELF.save(UI.formValues(f));
+          UI.toast(r.none ? 'لا تغييرات للحفظ' : r.keys.length && r.mode === 'approval' ? 'أُرسل طلبك إلى المشرف، وستصلك الموافقة في الإشعارات' : 'تم حفظ بياناتك', r.none ? 'info' : 'ok');
+        } catch (ex) { UI.error(ex); } finally { UI.busy(btn, false); }
+        if (ctx.alive()) draw();
+      });
+      const c = f.querySelector('[data-selfcancel]');
+      if (c) c.addEventListener('click', async () => { if (!(await UI.confirm('سحب طلب تعديل بياناتك؟', { ok: 'سحب الطلب' }))) return; try { await SELF.cancel(); UI.toast('سُحب الطلب'); } catch (ex) { UI.error(ex); } if (ctx.alive()) draw(); });
+    };
+    draw();
+    /* قرار المشرف يصل بالمزامنة: يُحدَّث الحساب والنموذج دون إعادة الصفحة */
+    ctx.onCleanup(Bus.on('users', debounce(async () => { if (!ctx.alive() || !Auth.user) return; const fr = await DB.get('users', Auth.user.id); if (!fr) return; const sig = (x) => JSON.stringify([x.name, x.rankId, x.militaryNo, x.email, x.phone, x.profilePending || null, x.selfEditLock || 0]); if (sig(fr) !== sig(Auth.user)) { Auth.user = fr; draw(); } }, 400)));
+    ctx.onCleanup(Bus.on('settings', () => { if (ctx.alive()) draw(); }));
+  };
+}
+/* الاسم والرتبة يتغيران بقرار المشرف وأنت داخل: يُحدَّث الحساب على هذا الجهاز (والاسم في الرأس) */
+Bus.on('users', debounce(async () => {
+  if (!Auth.user) return; const fr = await DB.get('users', Auth.user.id); if (!fr) return;
+  const nm = fr.name !== Auth.user.name, sig = (x) => JSON.stringify([x.name, x.rankId, x.militaryNo, x.email, x.profilePending || null, x.selfEditLock || 0]);
+  if (sig(fr) === sig(Auth.user)) return;
+  Auth.user = fr; if (nm && Shell.mounted && !/^\/profile/.test(location.hash.slice(1))) { Shell.unmount(); Router.resolve(); }
+}, 600));
+
+/* «مراجعة» من نافذة تعديل الحساب: تُغلق النافذة أولاً (لئلا يُحفظ فوق القرار ما فيها من قيم قديمة) ثم تُفتح المراجعة */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-selfrevx]'); if (!b) return; e.preventDefault();
+  const dlg = b.closest('dialog'), x = dlg && dlg.querySelector('[data-x]'); if (x) x.click();
+  setTimeout(() => { SELF.review(b.dataset.selfrevx).then(() => Bus.emit('users', {})); }, 60);
+});
+/* القفل لكل حساب يُحفظ مع نافذة تعديله */
+{
+  const s0 = Data.users.save;
+  Data.users.save = async function (input, password) {
+    const r = await s0.call(this, input, password);
+    if (r && r.id && input && 'selfEditLock' in input) {
+      const rec = await DB.get('users', r.id), lk = Number(input.selfEditLock) ? 1 : 0;
+      if (rec && Number(rec.selfEditLock || 0) !== lk) { rec.selfEditLock = lk; rec.updatedAt = now(); await DB.put('users', rec); await Data.refresh('users'); await Data.log('update', 'user', rec.id, lk ? `منع ${rec.name} من تعديل بياناته الشخصية` : `السماح لـ${rec.name} بتعديل بياناته الشخصية`); }
+    }
+    return r;
+  };
+}
+
+/* صفحة المستخدمين: شريط الطلبات المعلقة، ورابط الإشعار يفتح المراجعة */
+{
+  const pu0 = Pages.users;
+  Pages.users = async (ctx) => {
+    await pu0(ctx); if (!ctx.alive()) return;
+    const bar = () => {
+      const old = ctx.view.querySelector('.self-bar'), L = SELF.pending();
+      if (!L.length) { if (old) old.remove(); return; }
+      const el = document.createElement('div'); el.className = 'banner tone-amber mt self-bar';
+      el.innerHTML = String(html`${UI.icon('user')}<div class="grow"><b>طلبات تعديل البيانات الشخصية: ${fmtNum(L.length)}</b><div class="t-sub">${L.slice(0, 4).map((u) => u.name).join('، ')}${L.length > 4 ? ` و${fmtNum(L.length - 4)} غيرهم` : ''}</div></div><button type="button" class="btn btn-sm btn-primary" data-selfrev>${UI.icon('check')} مراجعة</button>`);
+      if (old) old.replaceWith(el); else { const h = ctx.view.querySelector('.page-head'); if (h) h.insertAdjacentElement('afterend', el); else ctx.view.prepend(el); }
+    };
+    bar();
+    UI.on(ctx.view, 'click', '[data-selfrev]', async () => { await SELF.review(); bar(); });
+    ctx.onCleanup(Bus.on('users', debounce(() => { if (ctx.alive()) bar(); }, 400)));
+    if (ctx.query.selfreq != null && SELF.can()) { await SELF.review(String(ctx.query.selfreq || '')); if (ctx.alive()) bar(); }
+  };
+}
+
 /* ══════════ الجولة 93: العهدة في «توزيع العهدة» مصنّفة بفئات المخزن ══════════
    أجهزة كل موضع (العهدة العامة للإدارة، والمشتركة في المكتب) لم تعد شبكة واحدة مختلطة:
    - كل فئة من فئات المخزن بعنوانها وأيقونتها كما في المخزن وعددها: «أجهزة حاسب 10»، «شاشات 11»، «طابعات 8»...
@@ -35472,6 +35677,229 @@ const R3X = (() => {
   const GLOW = { ipadcase: '45,99,180', tablet: '45,127,240', smartphone: '200,80,192', charger: '148,163,184', kbmouse: '100,116,139', projector: '234,179,8', smartboard: '125,92,242', usb: '42,112,184', extdrive: '35,179,231', ups: '243,179,58', fingerprint: '20,184,166', vconf: '59,125,235', laptopbag: '71,85,105', hdmi: '71,85,105', mic: '220,38,38', shield: '42,112,184', account: '59,130,246', install: '125,92,242', paper: '59,139,235', cardprinter: '28,86,176', barcode: '255,77,79', wifi: '45,127,240', camera: '100,116,139', hub: '148,163,184' };
   return { D, KW, GLOW };
 })();
+/* الجولة 94 (ب): 18 أيقونة أخرى بالأسلوب نفسه: أربعة أقلام إلكترونية (قلم يكتب، وقلم نشط بشحنه، ولوح رسم بقلمه، وأقلام السبورة الذكية)،
+   وعدة الصيانة، وسلك الشبكة، والسويتش، وآلة التصوير، وآلة التمزيق، واللاسلكي، والتلفاز، وسماعة القاعة، وقارئ بطاقات الدخول،
+   والموقع الإلكتروني، وقاعدة البيانات، والفيروس، والسحابة، ومقبس الكهرباء. بلا أسماء كسابقاتها، والبحث بكلمات مخفية */
+const R3Y = (() => {
+  const SH = '<radialGradient id="r3sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0b1220" stop-opacity=".5"/><stop offset=".55" stop-color="#0b1220" stop-opacity=".18"/><stop offset="1" stop-color="#0b1220" stop-opacity="0"/></radialGradient>';
+  const AL = '<linearGradient id="r3al" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d969f"/><stop offset=".3" stop-color="#eef1f4"/><stop offset=".55" stop-color="#c8ced5"/><stop offset=".8" stop-color="#e3e7eb"/><stop offset="1" stop-color="#848d97"/></linearGradient>';
+  const GL = '<linearGradient id="r3gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".38" stop-color="#fff" stop-opacity=".08"/><stop offset=".39" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+  const lg = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`;
+  const rg = (id, stops, cx = 0.35, cy = 0.3, r = 0.8) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</radialGradient>`;
+  const sh = (cx, cy, rx, ry) => `<ellipse class="r3-sh" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#r3sh)"/>`;
+  const WHITE = lg('r3wh', [[0, '#ffffff'], [0.6, '#eef1f5'], [1, '#c9d0d8']]);
+  const DARKV = lg('r3dv', [[0, '#4a515c'], [0.5, '#262b32'], [1, '#101216']], 1, 1);
+  const spark = (x, y, r, c = '#ffd32a') => `<path d="M${x} ${y - r}q${r * 0.18} ${r * 0.82} ${r} ${r}q-${r * 0.82} ${r * 0.18}-${r} ${r}q-${r * 0.18}-${r * 0.82}-${r}-${r}q${r * 0.82}-${r * 0.18} ${r}-${r}z" fill="${c}"/>`;
+  const D = {
+    /* قلم إلكتروني أبيض يكتب، وخطه الملون أمامه */
+    stylus: () => `<defs>${SH}${AL}${lg('r3sw', [[0, '#ffffff'], [0.55, '#eef1f5'], [1, '#c3cad3']])}${lg('r3ink', [[0, '#19b9a6'], [0.5, '#2d7ff0'], [1, '#7d5cf2']], 1, 0)}</defs>
+      ${sh(100, 168, 82, 9)}
+      <path d="M150 168c-18-6-30 8-48 0s-22-26-40-20-18 4-22 2" fill="none" stroke="url(#r3ink)" stroke-width="6" stroke-linecap="round"/>
+      ${spark(160, 140, 9)}${spark(146, 158, 5, '#7d5cf2')}
+      <g transform="rotate(-42 100 100)">
+        <rect x="30" y="91" width="140" height="18" rx="9" fill="#9aa3ad"/><rect x="30" y="89" width="140" height="18" rx="9" fill="url(#r3sw)"/>
+        <rect x="40" y="90" width="124" height="4" rx="2" fill="#fff"/><rect x="164" y="89" width="8" height="18" rx="4" fill="#e3e7eb"/>
+        <rect x="36" y="89" width="4" height="18" fill="url(#r3al)"/>
+        <path d="M30 89l-22 9 22 9z" fill="#eef1f4"/><path d="M30 89l-22 9 22 2z" fill="#fff" opacity=".7"/><path d="M12 96.4l-4 1.6 4 1.6z" fill="#2b3038"/>
+      </g>`,
+
+    /* قلم نشط داكن بزر جانبي ورأس مضيء، وشارة شحنه */
+    activepen: () => `<defs>${SH}${DARKV}${rg('r3tg', [[0, '#5ff5d9', 0.9], [1, '#5ff5d9', 0]], 0.5, 0.5, 0.5)}${lg('r3cg', [[0, '#3ee08f'], [1, '#13994f']], 1, 1)}</defs>
+      ${sh(100, 170, 78, 9)}
+      <circle cx="44" cy="150" r="20" fill="url(#r3tg)"/>
+      <g transform="rotate(-52 100 100)">
+        <rect x="38" y="90" width="132" height="22" rx="11" fill="#07080a"/><rect x="38" y="88" width="132" height="22" rx="11" fill="url(#r3dv)"/>
+        <rect x="46" y="90" width="118" height="5" rx="2.5" fill="#fff" opacity=".16"/>
+        <rect x="88" y="84" width="22" height="7" rx="3.5" fill="#3b4049"/><rect x="90" y="85" width="18" height="2" rx="1" fill="#fff" opacity=".25"/>
+        <rect x="158" y="88" width="14" height="22" rx="7" fill="#2d7ff0"/><rect x="160" y="90" width="10" height="5" rx="2.5" fill="#9cc8ff" opacity=".7"/>
+        <rect x="60" y="88" width="3" height="22" fill="#5b6370"/>
+        <path d="M38 89l-18 10 18 10z" fill="#3b4049"/><path d="M24 97l-6 2 6 2z" fill="#5ff5d9"/>
+      </g>
+      <circle cx="150" cy="52" r="22" fill="#0a7a3c"/><circle cx="148" cy="49" r="22" fill="url(#r3cg)"/><path d="M151 34l-11 17h8l-4 13 12-18h-8z" fill="#fff"/>`,
+
+    /* لوح رسم رقمي وقلمه وخط مرسوم */
+    penpad: () => {
+      const P = (t, u) => { const l = 30 + (12 - 30) * t, r = 170 + (188 - 170) * t; return [(l + (r - l) * u).toFixed(1), (78 + 70 * t).toFixed(1)]; };
+      const poly = (t0, t1, u0, u1) => [P(t0, u0), P(t0, u1), P(t1, u1), P(t1, u0)].map((p) => p.join(',')).join(' ');
+      return `<defs>${SH}${lg('r3pd', [[0, '#3b4049'], [1, '#15181d']])}${lg('r3pa', [[0, '#2b313b'], [1, '#1b1f26']])}${lg('r3sw', [[0, '#5b6370'], [1, '#1d2026']])}${lg('r3ink', [[0, '#ff6f91'], [1, '#ffb36b']], 1, 0)}</defs>
+      ${sh(100, 166, 92, 9)}
+      <polygon points="${poly(0, 1, 0, 1)}" fill="url(#r3pd)"/><path d="M12 148h176v7q0 4-4 4H16q-4 0-4-4z" fill="#0b0d10"/>
+      <polygon points="${poly(0.12, 0.9, 0.2, 0.94)}" fill="url(#r3pa)"/>
+      ${[0.2, 0.4, 0.6, 0.8].map((t) => `<polygon points="${poly(0.12 + t * 0.78, 0.12 + t * 0.78 + 0.004, 0.2, 0.94)}" fill="#fff" opacity=".06"/>`).join('')}
+      ${[0.22, 0.42, 0.62].map((t) => `<polygon points="${poly(t, t + 0.12, 0.05, 0.14)}" fill="#4a525e"/>`).join('')}
+      <path d="M70 128c14-22 28 4 44-14s26-8 34-18" fill="none" stroke="url(#r3ink)" stroke-width="4.5" stroke-linecap="round"/>
+      <g transform="rotate(-50 150 70)"><rect x="96" y="64" width="112" height="12" rx="6" fill="url(#r3sw)"/><rect x="100" y="65" width="100" height="3" rx="1.5" fill="#fff" opacity=".2"/><rect x="128" y="60" width="14" height="4" rx="2" fill="#5b6370"/><path d="M96 64l-14 6 14 6z" fill="#3b4049"/><path d="M85 69l-3 1 3 1z" fill="#d9dee4"/></g>`;
+    },
+
+    /* أقلام السبورة الذكية في حاملها */
+    boardpens: () => {
+      const pen = (x, rot, cap, ring) => `<g transform="rotate(${rot} ${x} 150)"><rect x="${x - 9}" y="34" width="18" height="118" rx="9" fill="url(#r3bw)"/><rect x="${x - 6}" y="38" width="4" height="108" rx="2" fill="#fff" opacity=".7"/><rect x="${x - 9}" y="58" width="18" height="10" fill="${ring}"/><path d="M${x - 9} 42a9 9 0 0 1 18 0v-2l-5-14h-8l-5 14z" fill="${cap}"/><path d="M${x - 2} 26l2-8 2 8z" fill="#2b3038"/></g>`;
+      return `<defs>${SH}${lg('r3bw', [[0, '#ffffff'], [1, '#cdd3da']], 1, 0)}${lg('r3cu', [[0, '#3b4049'], [0.5, '#1a1d22'], [1, '#0a0b0d']], 1, 1)}</defs>
+      ${sh(100, 178, 70, 9)}
+      ${pen(74, -16, '#e5484d', '#e5484d')}${pen(100, 0, '#2d7ff0', '#2d7ff0')}${pen(126, 16, '#23b866', '#23b866')}
+      <path d="M52 108h96l-8 64q-1 6-7 6H67q-6 0-7-6z" fill="url(#r3cu)"/><path d="M52 108h96v8H52z" fill="#4a525e"/><rect x="60" y="120" width="8" height="48" rx="4" fill="#fff" opacity=".1"/>
+      <rect x="84" y="138" width="32" height="14" rx="4" fill="#2b3038"/><rect x="88" y="143" width="24" height="4" rx="2" fill="#5ff5d9" opacity=".7"/>`;
+    },
+
+    /* عدة صيانة: مفك ومفتاح متقاطعان */
+    tools: () => `<defs>${SH}${AL}${lg('r3hr', [[0, '#ff8a80'], [0.5, '#e53935'], [1, '#9e2130']], 1, 0)}${lg('r3wr', [[0, '#eef1f4'], [0.5, '#a8b2c1'], [1, '#6b7480']], 1, 1)}</defs>
+      ${sh(100, 176, 76, 9)}
+      <g transform="rotate(45 100 100)"><path d="M92 18a22 22 0 1 0 16 0v18h-16z" fill="url(#r3wr)"/><rect x="92" y="34" width="16" height="118" rx="4" fill="url(#r3wr)"/><circle cx="100" cy="166" r="18" fill="url(#r3wr)"/><circle cx="100" cy="166" r="9" fill="#e9edf2"/><rect x="95" y="50" width="4" height="96" rx="2" fill="#fff" opacity=".55"/></g>
+      <g transform="rotate(-45 100 100)"><rect x="96" y="14" width="8" height="98" fill="url(#r3al)"/><path d="M96 14l4-8 4 8z" fill="#9aa3ad"/><rect x="86" y="108" width="28" height="72" rx="12" fill="url(#r3hr)"/>${[0, 1, 2, 3].map((i) => `<rect x="${90 + i * 6}" y="116" width="3" height="56" rx="1.5" fill="#000" opacity=".18"/>`).join('')}<rect x="86" y="104" width="28" height="10" rx="4" fill="#ffd32a"/><rect x="88" y="110" width="8" height="64" rx="4" fill="#fff" opacity=".22"/></g>`,
+
+    /* رأس سلك شبكة RJ45 */
+    rj45: () => `<defs>${SH}${lg('r3rc', [[0, '#5db1f5'], [0.5, '#2a70b8'], [1, '#173f75']], 1, 0)}${lg('r3rp', [[0, '#ffffff', 0.9], [1, '#cfe3f5', 0.75]])}${lg('r3au', [[0, '#ffe49a'], [1, '#c98512']], 1, 0)}</defs>
+      ${sh(100, 178, 64, 9)}
+      <path d="M100 150c0 22 30 26 50 14" fill="none" stroke="#173f75" stroke-width="15" stroke-linecap="round"/><path d="M100 150c0 22 30 26 50 14" fill="none" stroke="url(#r3rc)" stroke-width="12" stroke-linecap="round"/>
+      <path d="M82 104h36l-6 52H88z" fill="url(#r3rc)"/>${[0, 1, 2, 3].map((i) => `<rect x="${86 + i * 0.5}" y="${112 + i * 10}" width="${28 - i}" height="2.4" rx="1.2" fill="#000" opacity=".18"/>`).join('')}
+      <rect x="70" y="38" width="60" height="70" rx="6" fill="url(#r3rp)"/><rect x="70" y="38" width="60" height="70" rx="6" fill="none" stroke="#9fb8d1" stroke-width="1.4"/>
+      ${Array.from({ length: 8 }, (_, i) => `<rect x="${75 + i * 6.6}" y="40" width="3.6" height="22" rx="1" fill="url(#r3au)"/>`).join('')}
+      ${['#f5a623', '#ffffff', '#23b866', '#2d7ff0', '#ffffff', '#23b866', '#f5a623', '#8d6e63'].map((c, i) => `<rect x="${75.5 + i * 6.6}" y="64" width="2.6" height="34" rx="1.3" fill="${c}" opacity=".75"/>`).join('')}
+      <path d="M84 108v-26q0-6 6-6h20q6 0 6 6v26" fill="none" stroke="#bcd6ef" stroke-width="3"/><rect x="72" y="42" width="8" height="62" rx="4" fill="#fff" opacity=".45"/>`,
+
+    /* موزّع شبكة (سويتش) بمنافذه وأسلاكه */
+    netswitch: () => {
+      let ports = '';
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 10; c++) { const x = 34 + c * 12.4, y = 84 + r * 17; ports += `<rect x="${x.toFixed(1)}" y="${y}" width="10" height="12" rx="1.5" fill="#0b0d10"/><rect x="${(x + 2).toFixed(1)}" y="${y + 3}" width="6" height="6" fill="#20252c"/><circle cx="${(x + 2).toFixed(1)}" cy="${y - 1.6}" r="1.1" fill="${(r * 10 + c) % 3 ? '#2ef08a' : '#f3b33a'}"/>`; }
+      return `<defs>${SH}${lg('r3nb', [[0, '#4a515c'], [0.5, '#2b3038'], [1, '#15181d']])}${lg('r3nt', [[0, '#6b7480'], [1, '#3b4049']])}${AL}</defs>
+      ${sh(100, 168, 92, 9)}
+      <path d="M48 120c-6 22-20 30-30 34M72 120c0 20 8 30 2 40M120 120c8 18 20 26 34 28M146 120c2 14 18 20 30 18" fill="none" stroke-width="5" stroke-linecap="round" stroke="#2d7ff0"/><path d="M72 120c0 20 8 30 2 40" fill="none" stroke="#f3b33a" stroke-width="5" stroke-linecap="round"/><path d="M146 120c2 14 18 20 30 18" fill="none" stroke="#e5484d" stroke-width="5" stroke-linecap="round"/>
+      <path d="M22 72l12-10h138l12 10z" fill="url(#r3nt)"/>
+      <rect x="22" y="72" width="162" height="50" rx="4" fill="url(#r3nb)"/><rect x="10" y="74" width="14" height="44" rx="3" fill="url(#r3al)"/><rect x="182" y="74" width="14" height="44" rx="3" fill="url(#r3al)"/><circle cx="17" cy="84" r="2.4" fill="#5b6370"/><circle cx="17" cy="108" r="2.4" fill="#5b6370"/><circle cx="189" cy="84" r="2.4" fill="#5b6370"/><circle cx="189" cy="108" r="2.4" fill="#5b6370"/>
+      ${ports}<rect x="160" y="84" width="18" height="12" rx="1.5" fill="#0b0d10"/><rect x="160" y="101" width="18" height="12" rx="1.5" fill="#0b0d10"/><rect x="26" y="74" width="156" height="4" rx="2" fill="#fff" opacity=".1"/>`;
+    },
+
+    /* آلة تصوير المستندات (طابعة كبيرة بأدراج) */
+    copier: () => `<defs>${SH}${WHITE}${lg('r3cb2', [[0, '#e9edf2'], [1, '#b9c1ca']])}${lg('r3cs', [[0, '#1f6fe5'], [1, '#0a2d6e']], 1, 1)}${lg('r3cg2', [[0, '#5b6370'], [1, '#2b3038']])}</defs>
+      ${sh(100, 182, 74, 8)}
+      <rect x="38" y="104" width="124" height="74" rx="6" fill="url(#r3cb2)"/>
+      ${[0, 1].map((i) => `<rect x="44" y="${110 + i * 32}" width="112" height="28" rx="4" fill="#f4f6f9"/><rect x="82" y="${120 + i * 32}" width="36" height="6" rx="3" fill="url(#r3cg2)"/>`).join('')}
+      <rect x="30" y="56" width="140" height="52" rx="10" fill="url(#r3wh)"/><rect x="36" y="86" width="74" height="9" rx="4.5" fill="#2a2f37"/><rect x="40" y="80" width="66" height="8" rx="2" fill="#fff" transform="skewX(-10)"/>
+      <rect x="120" y="66" width="44" height="26" rx="4" fill="url(#r3cs)"/><rect x="125" y="71" width="20" height="4" rx="2" fill="#fff" opacity=".9"/><rect x="125" y="79" width="30" height="3" rx="1.5" fill="#bcd6ff" opacity=".6"/>
+      <path d="M36 56l8-22h112l8 22z" fill="url(#r3cg2)"/><path d="M60 34l4-10h72l4 10z" fill="#e9edf2"/><rect x="66" y="26" width="64" height="4" rx="1" fill="#fff"/>
+      <circle cx="160" cy="100" r="2.6" fill="#2ef08a"/>`,
+
+    /* آلة تمزيق الورق وقصاصاته */
+    shredder: () => `<defs>${SH}${lg('r3sb2', [[0, '#5b6370', 0.92], [1, '#1d2026', 0.95]])}${lg('r3sh2', [[0, '#6b7480'], [1, '#2b3038']])}</defs>
+      ${sh(100, 180, 64, 8)}
+      <path d="M46 82h108l-10 92q-1 6-7 6H63q-6 0-7-6z" fill="url(#r3sb2)"/>
+      ${Array.from({ length: 11 }, (_, i) => `<path d="M${60 + i * 8} 100c${(i % 2 ? 4 : -4)} 20 ${(i % 3) * 3} 40 ${(i % 2 ? -3 : 3)} 70" stroke="#f4f6f9" stroke-width="4" fill="none" opacity=".9"/>`).join('')}
+      <path d="M46 82h108l-1 10H47z" fill="#000" opacity=".3"/>
+      <rect x="38" y="62" width="124" height="26" rx="8" fill="url(#r3sh2)"/><rect x="58" y="62" width="84" height="6" rx="3" fill="#15181d"/><circle cx="148" cy="76" r="4" fill="#2ef08a"/><rect x="44" y="72" width="22" height="7" rx="3.5" fill="#15181d"/>
+      <path d="M62 64V24h76v40" fill="#fff"/><path d="M62 24h76v40H62z" fill="none" stroke="#d6dce4"/>${[0, 1, 2, 3].map((i) => `<rect x="72" y="${34 + i * 7}" width="${48 - i * 8}" height="3" rx="1.5" fill="#c9d3e1"/>`).join('')}`,
+
+    /* جهاز لاسلكي محمول */
+    radio: () => `<defs>${SH}${DARKV}${lg('r3rl', [[0, '#9ee6a8'], [1, '#3a9b5a']], 1, 1)}${AL}</defs>
+      ${sh(100, 182, 46, 8)}
+      <rect x="66" y="10" width="12" height="44" rx="6" fill="#15181d"/><rect x="68" y="12" width="4" height="38" rx="2" fill="#fff" opacity=".12"/>
+      <rect x="104" y="30" width="14" height="12" rx="4" fill="url(#r3al)"/><rect x="86" y="32" width="12" height="10" rx="3" fill="#e5484d"/>
+      <rect x="62" y="38" width="80" height="140" rx="16" fill="#07080a"/><rect x="58" y="40" width="80" height="138" rx="16" fill="url(#r3dv)"/>
+      <rect x="54" y="74" width="6" height="30" rx="3" fill="#2b3038"/>
+      <rect x="70" y="52" width="56" height="22" rx="4" fill="url(#r3rl)"/><rect x="74" y="57" width="22" height="5" rx="1" fill="#0b3d1c" opacity=".8"/><rect x="74" y="65" width="34" height="3.4" rx="1.7" fill="#0b3d1c" opacity=".5"/>
+      ${Array.from({ length: 6 }, (_, r) => Array.from({ length: 6 }, (_, c) => `<circle cx="${74 + c * 9.6}" cy="${88 + r * 9}" r="2.4" fill="#000" opacity=".55"/>`).join('')).join('')}
+      <rect x="70" y="146" width="56" height="22" rx="6" fill="#2b3038"/><rect x="74" y="150" width="48" height="4" rx="2" fill="#f3b33a"/>
+      <rect x="62" y="44" width="8" height="130" rx="4" fill="#fff" opacity=".08"/>`,
+
+    /* تلفاز على قاعدته */
+    tv: () => `<defs>${SH}${GL}${lg('r3fr', [[0, '#454b54'], [0.45, '#1d2026'], [1, '#0b0c0f']])}${lg('r3sky', [[0, '#5db1f5'], [0.6, '#ffc795'], [1, '#ff7b30']])}${lg('r3mt', [[0, '#3a6ea5'], [1, '#173f75']])}</defs>
+      ${sh(100, 172, 84, 8)}
+      <path d="M40 150l-10 20M160 150l10 20" stroke="#2b3038" stroke-width="7" stroke-linecap="round"/>
+      <rect x="8" y="34" width="184" height="116" rx="6" fill="url(#r3fr)"/>
+      <rect x="13" y="39" width="174" height="104" rx="2" fill="url(#r3sky)"/>
+      <circle cx="140" cy="96" r="16" fill="#fff3b0" opacity=".9"/>
+      <path d="M13 143V112l32-30 26 22 34-36 40 40 42-26v61z" fill="url(#r3mt)"/><path d="M13 143v-14l40-16 40 12 46-18 48 14v22z" fill="#0f2d57" opacity=".85"/>
+      <rect x="13" y="39" width="174" height="104" rx="2" fill="url(#r3gl)"/><circle cx="100" cy="147" r="1.6" fill="#2ef08a"/>`,
+
+    /* سماعة قاعة على حامل */
+    speaker: () => `<defs>${SH}${DARKV}${rg('r3cn', [[0, '#5b6370'], [0.6, '#1d2026'], [1, '#0b0c0f']], 0.4, 0.35, 0.7)}${AL}</defs>
+      ${sh(100, 182, 62, 8)}
+      <path d="M100 150v24M100 174l-36 8M100 174l36 8" stroke="#2b3038" stroke-width="6" stroke-linecap="round"/><rect x="95" y="140" width="10" height="16" fill="url(#r3al)"/>
+      <path d="M62 14h82l8 124q0 6-6 6H60q-6 0-6-6z" fill="#07080a"/><path d="M56 12h82l8 124q0 6-6 6H54q-6 0-6-6z" fill="url(#r3dv)"/>
+      <circle cx="97" cy="44" r="16" fill="#2b3038"/><circle cx="97" cy="44" r="11" fill="url(#r3cn)"/><circle cx="97" cy="44" r="4" fill="#5b6370"/>
+      <circle cx="97" cy="98" r="34" fill="#2b3038"/><circle cx="97" cy="98" r="28" fill="url(#r3cn)"/><circle cx="97" cy="98" r="10" fill="#3b4049"/><circle cx="93" cy="94" r="3.5" fill="#fff" opacity=".2"/>
+      <path d="M66 76a40 40 0 0 1 14-14" stroke="#fff" stroke-opacity=".15" stroke-width="3" fill="none"/><circle cx="128" cy="132" r="2.4" fill="#2d7ff0"/>`,
+
+    /* قارئ بطاقات الدخول وبطاقة تُمرَّر عليه */
+    cardreader: () => `<defs>${SH}${DARKV}${lg('r3kc', [[0, '#5db1f5'], [1, '#1c56b0']], 1, 1)}</defs>
+      ${sh(96, 182, 54, 8)}
+      <rect x="54" y="16" width="80" height="160" rx="14" fill="#07080a"/><rect x="48" y="18" width="80" height="158" rx="14" fill="url(#r3dv)"/>
+      <g fill="none" stroke="#5ff5d9" stroke-width="3.4" stroke-linecap="round" opacity=".9"><path d="M80 44a14 14 0 0 1 0 20"/><path d="M88 38a24 24 0 0 1 0 32"/><path d="M96 32a34 34 0 0 1 0 44"/></g><circle cx="74" cy="54" r="4" fill="#5ff5d9"/>
+      ${Array.from({ length: 4 }, (_, r) => Array.from({ length: 3 }, (_, c) => `<rect x="${62 + c * 18}" y="${92 + r * 18}" width="14" height="13" rx="3" fill="#3b4049"/><rect x="${62 + c * 18}" y="${92 + r * 18}" width="14" height="4" rx="2" fill="#fff" opacity=".12"/>`).join('')).join('')}
+      <circle cx="88" cy="166" r="3" fill="#2ef08a"/><circle cx="88" cy="166" r="7" fill="#2ef08a" opacity=".25"/>
+      <g transform="rotate(-18 150 70)"><rect x="112" y="44" width="74" height="48" rx="7" fill="url(#r3kc)"/><rect x="120" y="54" width="16" height="12" rx="2" fill="#ffd27a"/><rect x="142" y="56" width="34" height="4" rx="2" fill="#fff" opacity=".85"/><rect x="142" y="64" width="24" height="3" rx="1.5" fill="#fff" opacity=".55"/><rect x="120" y="76" width="56" height="3" rx="1.5" fill="#fff" opacity=".4"/><rect x="112" y="44" width="74" height="10" rx="5" fill="#fff" opacity=".18"/></g>`,
+
+    /* نافذة متصفح: الموقع والبوابة الإلكترونية */
+    browser: () => `<defs>${SH}${lg('r3bwh', [[0, '#ffffff'], [1, '#eef2f7']])}${lg('r3bh', [[0, '#e3e8ee'], [1, '#cfd6df']])}${lg('r3bb2', [[0, '#5db1f5'], [1, '#2a70b8']], 1, 1)}</defs>
+      ${sh(100, 176, 86, 9)}
+      <rect x="20" y="34" width="168" height="130" rx="14" fill="#9aa3ad"/><rect x="14" y="28" width="168" height="130" rx="14" fill="url(#r3bwh)"/>
+      <path d="M14 42a14 14 0 0 1 14-14h140a14 14 0 0 1 14 14v12H14z" fill="url(#r3bh)"/>
+      <circle cx="28" cy="41" r="3.4" fill="#ff5f57"/><circle cx="39" cy="41" r="3.4" fill="#febc2e"/><circle cx="50" cy="41" r="3.4" fill="#28c840"/>
+      <rect x="62" y="35" width="108" height="12" rx="6" fill="#fff"/><circle cx="70" cy="41" r="3" fill="none" stroke="#23b866" stroke-width="1.6"/><rect x="78" y="39" width="52" height="4" rx="2" fill="#c3cddb"/>
+      <rect x="24" y="64" width="146" height="34" rx="6" fill="url(#r3bb2)"/><rect x="32" y="72" width="60" height="6" rx="3" fill="#fff"/><rect x="32" y="84" width="40" height="4" rx="2" fill="#fff" opacity=".7"/>
+      ${[0, 1, 2].map((i) => `<rect x="${24 + i * 50}" y="106" width="46" height="40" rx="6" fill="${['#e8f1fd', '#e7f8f2', '#fdf0e3'][i]}"/><rect x="${30 + i * 50}" y="112" width="20" height="14" rx="3" fill="${['#2d7ff0', '#19b9a6', '#f3b33a'][i]}" opacity=".85"/><rect x="${30 + i * 50}" y="132" width="32" height="3.4" rx="1.7" fill="#c3cddb"/>`).join('')}
+      <path d="M132 116l26 10-11 4-4 11z" fill="#1d2026" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`,
+
+    /* قاعدة بيانات: أقراص مكدسة */
+    database: () => {
+      const disc = (y, top) => `<path d="M40 ${y}v22c0 9 27 16 60 16s60-7 60-16v-22" fill="url(#r3ds)"/>${top ? `<ellipse cx="100" cy="${y}" rx="60" ry="16" fill="url(#r3dt)"/>` : ''}<circle cx="140" cy="${y + 20}" r="2.6" fill="#2ef08a"/><circle cx="130" cy="${y + 21}" r="2.6" fill="#5ff5d9"/>`;
+      return `<defs>${SH}${lg('r3ds', [[0, '#173f75'], [0.3, '#3b8beb'], [0.55, '#5db1f5'], [1, '#1c56b0']], 1, 0)}${lg('r3dt', [[0, '#c4e5ff'], [1, '#7fb4f0']])}</defs>
+      ${sh(100, 176, 70, 9)}
+      ${disc(124, 0)}<ellipse cx="100" cy="124" rx="60" ry="16" fill="#0f2d57"/>${disc(88, 0)}<ellipse cx="100" cy="88" rx="60" ry="16" fill="#0f2d57"/>${disc(52, 1)}
+      <path d="M40 74c0 9 27 16 60 16s60-7 60-16M40 110c0 9 27 16 60 16s60-7 60-16" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1.5"/>
+      <ellipse cx="88" cy="48" rx="26" ry="5" fill="#fff" opacity=".35"/>`;
+    },
+
+    /* فيروس وبرمجيات ضارة */
+    bug: () => `<defs>${SH}${rg('r3bgb', [[0, '#ff8a80'], [0.55, '#e53935'], [1, '#8e1b1b']], 0.35, 0.3, 0.8)}${rg('r3bgh', [[0, '#4a515c'], [1, '#0b0c0f']], 0.35, 0.3, 0.8)}</defs>
+      ${sh(100, 180, 60, 9)}
+      <g stroke="#1d2026" stroke-width="6" stroke-linecap="round" fill="none"><path d="M64 96l-26-8-10-16M62 120H30l-12 8M66 142l-24 14-4 16M136 96l26-8 10-16M138 120h32l12 8M134 142l24 14 4 16"/><path d="M86 52l-12-22M114 52l12-22"/></g>
+      <circle cx="73" cy="28" r="5" fill="#1d2026"/><circle cx="127" cy="28" r="5" fill="#1d2026"/>
+      <ellipse cx="100" cy="122" rx="42" ry="52" fill="url(#r3bgb)"/><path d="M100 72v102" stroke="#5c0f0f" stroke-width="3"/>
+      <circle cx="84" cy="112" r="7" fill="#1d2026"/><circle cx="118" cy="132" r="9" fill="#1d2026"/><circle cx="86" cy="146" r="5" fill="#1d2026"/><circle cx="116" cy="100" r="5" fill="#1d2026"/>
+      <ellipse cx="100" cy="68" rx="24" ry="18" fill="url(#r3bgh)"/><circle cx="91" cy="64" r="5" fill="#fff"/><circle cx="109" cy="64" r="5" fill="#fff"/><circle cx="92" cy="65" r="2.4" fill="#e53935"/><circle cx="110" cy="65" r="2.4" fill="#e53935"/>
+      <ellipse cx="84" cy="96" rx="12" ry="20" fill="#fff" opacity=".22" transform="rotate(20 84 96)"/>`,
+
+    /* سحابة الحفظ والمزامنة */
+    cloudup: () => `<defs>${SH}${lg('r3cl2', [[0, '#ffffff'], [1, '#cfe0f5']])}${lg('r3ca', [[0, '#5db1f5'], [1, '#1c56b0']], 1, 1)}</defs>
+      ${sh(100, 170, 80, 9)}
+      <path d="M50 156a34 34 0 0 1-4-68 46 46 0 0 1 88-14 38 38 0 0 1 24 82z" fill="#9fb8d1"/>
+      <path d="M46 150a34 34 0 0 1-4-68 46 46 0 0 1 88-14 38 38 0 0 1 24 82z" fill="url(#r3cl2)"/>
+      <path d="M56 84a46 46 0 0 1 70-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="100" cy="112" r="28" fill="url(#r3ca)"/><path d="M100 128V98M88 108l12-12 12 12" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
+
+    /* مقبس كهرباء وقابس */
+    socket: () => `<defs>${SH}${lg('r3so', [[0, '#ffffff'], [1, '#dde3ea']])}${lg('r3sp', [[0, '#3b4049'], [1, '#15181d']])}${AL}</defs>
+      ${sh(96, 180, 74, 8)}
+      <rect x="26" y="22" width="132" height="132" rx="16" fill="#aab3bd"/><rect x="20" y="16" width="132" height="132" rx="16" fill="url(#r3so)"/><rect x="26" y="20" width="120" height="16" rx="8" fill="#fff"/>
+      <rect x="104" y="40" width="30" height="20" rx="4" fill="#e9edf2" stroke="#c9d0d8"/><rect x="108" y="44" width="22" height="12" rx="3" fill="#e5484d"/>
+      <rect x="62" y="48" width="12" height="22" rx="2" fill="#2b3038"/><rect x="40" y="88" width="20" height="10" rx="2" fill="#2b3038"/><rect x="80" y="88" width="20" height="10" rx="2" fill="#2b3038"/>
+      <path d="M86 150c20 26 60 20 84 4" fill="none" stroke="#2b3038" stroke-width="8" stroke-linecap="round"/>
+      <g transform="rotate(-12 150 140)"><rect x="118" y="110" width="58" height="46" rx="10" fill="url(#r3sp)"/><rect x="122" y="114" width="50" height="8" rx="4" fill="#fff" opacity=".12"/><rect x="134" y="130" width="26" height="10" rx="3" fill="#2b3038"/><path d="M150 124l-6 9h5l-2 8 7-10h-5z" fill="#f3b33a"/></g>`
+  };
+  const KW = {
+    stylus: 'قلم قلم إلكتروني أقلام الكترونية ابل بنسل ستايلس قلم ايباد قلم لمس stylus pencil pen',
+    activepen: 'قلم إلكتروني نشط شحن قلم سيرفس قلم لمس أقلام active pen stylus charge',
+    penpad: 'لوح رسم قلم رسم تابلت رسم واكوم أقلام إلكترونية drawing tablet pen wacom',
+    boardpens: 'أقلام السبورة الذكية أقلام الشاشة التفاعلية أقلام إلكترونية smart board pens',
+    tools: 'صيانة عدة أدوات مفك مفتاح تصليح tools repair maintenance',
+    rj45: 'سلك شبكة كابل انترنت توصيل شبكة منفذ rj45 lan ethernet',
+    netswitch: 'سويتش موزع شبكة منافذ شبكة switch network',
+    copier: 'آلة تصوير تصوير مستندات فوتوكوبي طابعة كبيرة copier photocopy mfp',
+    shredder: 'آلة تمزيق تمزيق ورق إتلاف مستندات shredder',
+    radio: 'لاسلكي جهاز لاسلكي راديو ووكي توكي اتصالات radio walkie talkie',
+    tv: 'تلفاز تلفزيون شاشة عرض tv television',
+    speaker: 'سماعة سماعات صوت قاعة نظام صوتي مكبر speaker audio sound',
+    cardreader: 'قارئ بطاقات بوابة دخول تحكم بالدخول باب بطاقة دخول card reader access control',
+    browser: 'موقع إلكتروني بوابة متصفح انترنت صفحة ويب website portal browser',
+    database: 'قاعدة بيانات بيانات أنظمة خادم database data',
+    bug: 'فيروس فيروسات برمجيات ضارة اختراق خلل virus malware bug',
+    cloudup: 'سحابة نسخ احتياطي حفظ مزامنة رفع cloud backup sync upload',
+    socket: 'كهرباء مقبس فيش قابس تيار طاقة power socket plug electricity'
+  };
+  const GLOW = { stylus: '45,127,240', activepen: '20,184,166', penpad: '255,111,145', boardpens: '45,127,240', tools: '229,57,53', rj45: '42,112,184', netswitch: '46,240,138', copier: '45,127,240', shredder: '100,116,139', radio: '58,155,90', tv: '255,123,48', speaker: '45,127,240', cardreader: '95,245,217', browser: '45,127,240', database: '59,139,235', bug: '229,57,53', cloudup: '93,177,245', socket: '243,179,58' };
+  return { D, KW, GLOW };
+})();
+Object.assign(R3X.D, R3Y.D); Object.assign(R3X.KW, R3Y.KW); Object.assign(R3X.GLOW, R3Y.GLOW);
 R3X.kw = (ref) => { const s = String(ref || ''); return s.startsWith('r3d:') ? R3X.KW[s.slice(4)] || '' : ''; };
 {
   const g0 = R3D.get, cache = new Map(); let seq = 0;

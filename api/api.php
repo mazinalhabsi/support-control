@@ -1007,7 +1007,7 @@ function strip_user(array $data): array { unset($data['pass']); return $data; }
 /** سجل مستخدم آخر كما يراه الموظف أو شاشة العرض: بلا الرقم العسكري واسم الدخول (وهو الرقم العسكري لمن استُورد) وآخر دخول؛
     ويبقى للفنيين ما يلزم الإسناد التلقائي والتواصل (الفئات والصلاحيات والهاتف) */
 function strip_user_public(array $d): array {
-  unset($d['pass'], $d['militaryNo'], $d['username'], $d['lastLoginAt'], $d['passChangedAt'], $d['mustChangePassword'], $d['imported']);
+  unset($d['pass'], $d['militaryNo'], $d['username'], $d['lastLoginAt'], $d['passChangedAt'], $d['mustChangePassword'], $d['imported'], $d['profilePending'], $d['selfEditLock']);
   if (!in_array($d['role'] ?? '', ['technician', 'support_manager', 'supervisor'], true)) unset($d['phone'], $d['email'], $d['extraPerms'], $d['deniedPerms'], $d['categories']);
   return $d;
 }
@@ -1046,7 +1046,24 @@ function can_set_password(array $actor, array $target): bool {
 }
 
 /** حقول لا يغيّرها صاحب الحساب بنفسه */
-const USER_PROTECTED = ['role', 'username', 'active', 'extraPerms', 'deniedPerms', 'categories', 'system', 'name', 'militaryNo', 'rankId', 'createdAt', 'imported', 'demo', 'passChangedAt'];
+const USER_PROTECTED = ['role', 'username', 'active', 'extraPerms', 'deniedPerms', 'categories', 'system', 'name', 'militaryNo', 'rankId', 'createdAt', 'imported', 'demo', 'passChangedAt', 'selfEditLock'];
+/** البيانات الشخصية التي يعدّلها صاحب الحساب بنفسه حسب سياسة المشرف (selfEdit في الإعدادات). الهاتف خارجها: يعدّله صاحبه دائماً */
+const SELF_EDIT_FIELDS = ['name', 'rankId', 'militaryNo', 'email'];
+/** قيمة حقل شخصي كما يرسلها صاحبه: نص مقصوص، ورتبة موجودة، وبريد صحيح */
+function self_val(string $k, $v): string {
+  $s = trim(cut(is_scalar($v) ? (string) $v : '', 120));
+  if ($k === 'rankId' && $s !== '' && !doc_data('ranks', $s)) return '';
+  if ($k === 'email' && $s !== '' && !filter_var($s, FILTER_VALIDATE_EMAIL)) return '';
+  return $s;
+}
+/** سياسة التعديل الذاتي لحساب: off أو approval أو on، وحقولها. القفل على الحساب يعطّلها له وحده */
+function self_policy(array $acct): array {
+  $sp = setting('selfEdit', []); $sp = is_array($sp) ? $sp : [];
+  $mode = in_array($sp['mode'] ?? '', ['on', 'approval'], true) ? (string) $sp['mode'] : 'off';
+  if (!empty($acct['selfEditLock'])) $mode = 'off';
+  $fields = array_values(array_intersect(SELF_EDIT_FIELDS, array_map('strval', (array) ($sp['fields'] ?? []))));
+  return [$mode, $mode === 'off' ? [] : $fields];
+}
 
 /**
  * يقرر مصير عملية كتابة واحدة: يعيد البيانات المسموح حفظها، أو null للرفض.
@@ -1216,6 +1233,21 @@ function authorize(array $user, string $store, ?array $old, $new, bool $deleted)
       if (($old['id'] ?? '') === ($user['id'] ?? '')) {
         /* صاحب الحساب: الملف الشخصي وكلمة مروره فقط */
         foreach ($data as $k => $v) if (!in_array($k, USER_PROTECTED, true) && $k !== 'mustChangePassword' && $k !== 'pass' && $k !== 'passChangedAt') $merged[$k] = $v;
+        /* البيانات الشخصية حسب سياسة المشرف: مباشرة لحقولها في وضع «مسموح»، وإلا تبقى كما هي (البريد كان يُكتب دون قيد) */
+        [$smode, $sfields] = self_policy($old);
+        foreach (SELF_EDIT_FIELDS as $k) {
+          if ($smode === 'on' && in_array($k, $sfields, true) && array_key_exists($k, $data)) { $val = self_val($k, $data[$k]); $merged[$k] = $k === 'name' && $val === '' ? ($old['name'] ?? '') : $val; }
+          elseif (array_key_exists($k, $old)) $merged[$k] = $old[$k]; else unset($merged[$k]);
+        }
+        /* طلب التعديل المعلق: يُرسل في وضع «بموافقة المشرف» بحقول السياسة وحدها، ويسحبه صاحبه بإرسال null */
+        $pp = array_key_exists('profilePending', $data) ? $data['profilePending'] : ($old['profilePending'] ?? null);
+        if (empty($pp)) unset($merged['profilePending']);
+        elseif ($pp !== ($old['profilePending'] ?? null)) {
+          $ch = [];
+          if ($smode === 'approval' && is_array($pp) && is_array($pp['changes'] ?? null)) foreach ($pp['changes'] as $k => $v) { $k = (string) $k; if (!in_array($k, $sfields, true)) continue; $val = self_val($k, $v); if ($k === 'name' && $val === '') continue; if ($val !== (string) ($old[$k] ?? '')) $ch[$k] = $val; }
+          if ($ch) { $from = []; foreach ($ch as $k => $v) $from[$k] = (string) ($old[$k] ?? ''); $merged['profilePending'] = ['changes' => $ch, 'from' => $from, 'at' => now_ms()]; }
+          elseif (!empty($old['profilePending'])) $merged['profilePending'] = $old['profilePending']; else unset($merged['profilePending']);
+        }
         /* الصورة الشخصية حسب سياسة المشرف: صورة جديدة تُحفظ مباشرة إن كانت «مسموحة للجميع» فقط، وبموافقته تبقى طلباً معلقاً،
            ومعطّلة لا يُحفظ شيء. كانت تُكتب مباشرة لمن يرسلها خارج الواجهة. إزالة الصورة متاحة دائماً */
         $pol = (string) setting('avatars', 'off');
