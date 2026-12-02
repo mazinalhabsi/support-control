@@ -5658,6 +5658,8 @@ Pages.deptDetail = async (ctx) => {
     const assigned = [...unitData.byUnit.values()].reduce((s, u) => s + u.units, 0), unassigned = Math.max(0, units - assigned);
     const officeCount = tree.reduce((s, x) => s + x.offices.length, 0);
     const unitRows = (unitId) => unitData.rows.filter((r) => r.unitId === unitId);
+    /* الجولة 93: أصناف الإدارة مصنّفة بفئات المخزن */
+    const rowOf = new Map(rows.map((r) => [r.itemId, r])), DG = CMG.groups(rows.map((r) => [r.itemId, r.qty]), items), dk = (g) => `dd|${id}|${g.key}`;
     const itemLine = (r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف' }; return html`<div class="list-row unit-item" data-device="${r.itemId}" role="button" tabindex="0"><div class="grow ellipsis"><b dir="auto">${it.id ? DNM.model(it) : it.name}</b><div class="t-sub">${it.id ? DNM.brand(it) : ''}</div></div>${QSTEP.dept(id, r.itemId, r.qty, r.unitId || '')}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}" data-qunit="${esc(r.unitId)}"`) : ''}${UI.icon('eye')}${CACT.can() ? CACT.bar({ itemId: r.itemId, dep: id, at: `u:${r.unitId}` }) : ''}</div>`; };
     ctx.view.innerHTML = String(html`
       ${UI.pageHead({ crumbs: html`<a href="#/inventory/departments">عهدة الإدارات</a>${UI.icon('chevron-left')}<span>${name}</span>`, title: `عهدة ${name}`, sub: `${arCount(rows.length, AR.item)} بإجمالي ${fmtNum(units)} وحدة — ${fmtNum(tree.length)} قسم و${fmtNum(officeCount)} مكتب`, illu: 'building', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary" data-move="issue" data-dept="${id}">${UI.icon('upload')} صرف جديد</button><button class="btn btn-ok" data-act="dret">${UI.icon('undo')} إرجاع</button><button class="btn" data-act="dtr">${UI.icon('swap')} نقل لإدارة</button>` : ''}${OrgScope.covers(id) ? html`<button class="btn btn-soft" data-act="addunit">${UI.icon('plus')} أقسام ومكاتب</button>` : ''}<button class="btn btn-ghost" data-scanfor="lookup">${UI.icon('search')} بحث بالشفرة</button><button class="btn btn-ghost" data-act="print">${UI.icon('print')} كشف العهدة</button><button class="btn btn-ghost" data-act="xls">${UI.icon('download')} Excel</button>` })}
@@ -5673,7 +5675,7 @@ Pages.deptDetail = async (ctx) => {
       <div class="grid g-side mt">
         <div class="stack">
           ${UI.panel({ title: 'التوزيع على الأقسام والمكاتب', icon: 'building', sub: 'اضغط القسم لعرض مكاتبه وما بداخلها', body: tree.length ? html`<div class="unit-tree">${tree.map((s) => { const secUnits = s.offices.reduce((a, o) => a + ((unitData.byUnit.get(o.id) || {}).units || 0), 0), open = st.open.has(s.id); return html`<div class="unit-sec ${open ? 'open' : ''}"><button type="button" class="unit-head" data-sec="${s.id}">${UI.icon(open ? 'chevron-down' : 'chevron-left')}<span class="icon3d unit-ic tone-${s.tone || (UNIT_TYPES[s.type] || UNIT_TYPES.section).tone}" style="width:38px;height:38px">${UI.icon(s.icon || (UNIT_TYPES[s.type] || UNIT_TYPES.section).icon)}</span><b>${s.name}</b><span class="faint small">${arCount(s.offices.length, AR.item).replace('صنف', 'مكتب').replace('أصناف', 'مكاتب')}</span><span class="unit-count">${fmtNum(secUnits)}</span></button>${open ? html`<div class="unit-offices">${s.offices.length ? s.offices.map((o) => { const u = unitData.byUnit.get(o.id) || { units: 0 }, list = unitRows(o.id); return html`<div class="unit-office"><div class="uo-head tone-${o.tone || (UNIT_TYPES[o.type] || UNIT_TYPES.office).tone}"><span class="uo-ic">${UI.icon(o.icon || (UNIT_TYPES[o.type] || UNIT_TYPES.office).icon)}</span><b>${o.name}</b><span class="unit-count">${fmtNum(u.units)}</span>${OrgScope.covers(id, o.id) ? html`<button class="icon-btn" style="width:28px;height:28px" data-editunit="${o.id}" aria-label="تعديل">${UI.icon('edit')}</button><button class="icon-btn" style="width:28px;height:28px" data-delunit="${o.id}" aria-label="حذف">${UI.icon('trash')}</button>` : ''}</div>${list.length ? html`<div class="list">${list.map(itemLine)}</div>` : html`<p class="faint small" style="padding:6px 10px">لا توجد عهدة في هذا المكتب</p>`}</div>`; }) : html`<p class="faint small" style="padding:8px 12px">لا توجد مكاتب في هذا القسم${OrgScope.covers(id, s.id) ? html` — <button class="btn btn-ghost btn-sm" data-addoffice="${s.id}">${UI.icon('plus')} إضافة مكاتب</button>` : ''}</p>`}${OrgScope.covers(id, s.id) ? html`<div class="row" style="padding:6px 10px"><button class="btn btn-ghost btn-sm" data-addoffice="${s.id}">${UI.icon('plus')} إضافة مكاتب</button><button class="btn btn-ghost btn-sm" data-editunit="${s.id}">${UI.icon('edit')} تعديل القسم</button><button class="btn btn-ghost btn-sm" data-delunit="${s.id}">${UI.icon('trash')} حذف القسم</button></div>` : ''}</div>` : ''}</div>`; })}</div>` : UI.empty({ illu: 'network', title: 'لم تُقسَّم هذه الإدارة بعد', text: 'أضف الأقسام الرئيسية ثم المكاتب داخل كل قسم لتوزيع العهدة عليها.', action: OrgScope.covers(id) ? html`<button class="btn btn-primary" data-act="addunit">${UI.icon('plus')} إضافة أقسام</button>` : '' }) })}
-          ${UI.panel({ title: 'كل أصناف الإدارة', icon: 'box', flush: st.view !== 'grid', tools: html`${Auth.can('inventory.move') ? html`<button class="btn btn-sm btn-soft" data-act="bulk">${UI.icon('swap')} نقل المحدد</button>` : ''}<div class="seg sm">${[['list', 'قائمة', 'menu'], ['grid', 'شبكة', 'grid']].map(([k, l, ic]) => html`<label><input type="radio" name="devview" value="${k}"${st.view === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>`, body: st.view === 'grid' ? (rows.length ? html`<div class="dev-grid">${rows.map((r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف', categoryId: '' }; return html`<div class="qe-host">${CACT.card(it, r.qty, { itemId: r.itemId, dep: id })}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}"`) : ''}</div>`; })}</div>` : UI.empty({ illu: 'box', title: 'لا توجد عهدة لهذه الإدارة', text: 'اصرف صنفاً من المخزن إلى هذه الإدارة.' })) : rows.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th style="width:36px"></th><th>الصنف</th><th>التصنيف</th><th>الكمية</th><th>الموزّع</th><th></th></tr></thead><tbody class="stagger">${rows.map((r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف', sku: '' }, dist = unitData.rows.filter((x) => x.itemId === r.itemId).reduce((a, x) => a + x.qty, 0); return html`<tr><td><input type="checkbox" data-sel="${r.itemId}" aria-label="تحديد"></td><td><button type="button" class="t-title link-title" data-device="${r.itemId}">${UI.illu(itemIllu(it))}<div><div dir="auto">${it.id ? DNM.model(it) : it.name}</div><div class="t-sub" style="text-align:start">${it.id ? DNM.brand(it) : ''}</div></div></button></td><td>${Data.nameOf('itemCategories', it.categoryId)}</td><td>${QSTEP.dept(id, r.itemId, r.qty)}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}"`) : ''}</td><td>${dist >= r.qty ? UI.chip('teal', 'موزّع بالكامل') : UI.chip('amber', `${fmtNum(dist)} من ${fmtNum(r.qty)}`)}</td><td class="nowrap">${Auth.can('inventory.move') ? html`<button class="btn btn-ghost btn-sm" data-assign="${r.itemId}" data-name="${it.name}">${UI.icon('pin')} توزيع</button><button class="btn btn-ghost btn-sm" data-xfer="${r.itemId}">${UI.icon('swap')} نقل</button><button class="btn btn-ghost btn-sm" data-swap="${r.itemId}">${UI.icon('refresh')} استبدال</button><button class="btn btn-ghost btn-sm" data-maint="${r.itemId}">${UI.icon('tools')} صيانة</button><button class="btn btn-ghost btn-sm" data-ret="${r.itemId}">${UI.icon('undo')}</button>` : ''}</td></tr>`; })}</tbody></table></div>` : html`<div class="panel-body">${UI.empty({ illu: 'box', title: 'لا توجد عهدة لهذه الإدارة', text: 'اصرف صنفاً من المخزن إلى هذه الإدارة لتظهر هنا.' })}</div>` })}
+          ${UI.panel({ title: 'كل أصناف الإدارة', icon: 'box', flush: st.view !== 'grid', tools: html`${Auth.can('inventory.move') ? html`<button class="btn btn-sm btn-soft" data-act="bulk">${UI.icon('swap')} نقل المحدد</button>` : ''}<div class="seg sm">${[['list', 'قائمة', 'menu'], ['grid', 'شبكة', 'grid']].map(([k, l, ic]) => html`<label><input type="radio" name="devview" value="${k}"${st.view === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>`, body: st.view === 'grid' ? (rows.length ? html`${CMG.nav(DG, dk)}<div class="cm-dgrps">${DG.map((g) => html`<section class="cm-dg${CMG.shut(dk(g)) ? ' shut' : ''}" data-cmg="${dk(g)}">${CMG.head(g, dk(g))}${(g.subs || [g]).map((x) => html`${g.subs ? CMG.subHead(x) : ''}<div class="dev-grid">${x.rows.map(([iid]) => rowOf.get(iid)).map((r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف', categoryId: '' }; return html`<div class="qe-host">${CACT.card(it, r.qty, { itemId: r.itemId, dep: id })}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}"`) : ''}</div>`; })}</div>`)}</section>`)}</div>` : UI.empty({ illu: 'box', title: 'لا توجد عهدة لهذه الإدارة', text: 'اصرف صنفاً من المخزن إلى هذه الإدارة.' })) : rows.length ? html`<div class="dd-nav">${CMG.nav(DG, dk)}</div><div class="table-wrap"><table class="table"><thead><tr><th style="width:36px"></th><th>الصنف</th><th>التصنيف</th><th>الكمية</th><th>الموزّع</th><th></th></tr></thead>${DG.map((g) => html`<tbody class="cm-dgb${CMG.shut(dk(g)) ? ' shut' : ''}" data-cmg="${dk(g)}"><tr class="cm-dgr"><td colspan="6">${CMG.head(g, dk(g))}</td></tr>${g.rows.map(([iid]) => rowOf.get(iid)).map((r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف', sku: '' }, dist = unitData.rows.filter((x) => x.itemId === r.itemId).reduce((a, x) => a + x.qty, 0); return html`<tr><td><input type="checkbox" data-sel="${r.itemId}" aria-label="تحديد"></td><td><button type="button" class="t-title link-title" data-device="${r.itemId}">${UI.illu(itemIllu(it))}<div><div dir="auto">${it.id ? DNM.model(it) : it.name}</div><div class="t-sub" style="text-align:start">${it.id ? DNM.brand(it) : ''}</div></div></button></td><td>${CMG.kindName(g, r.itemId, it) || '—'}</td><td>${QSTEP.dept(id, r.itemId, r.qty)}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}"`) : ''}</td><td>${dist >= r.qty ? UI.chip('teal', 'موزّع بالكامل') : UI.chip('amber', `${fmtNum(dist)} من ${fmtNum(r.qty)}`)}</td><td class="nowrap">${Auth.can('inventory.move') ? html`<button class="btn btn-ghost btn-sm" data-assign="${r.itemId}" data-name="${it.name}">${UI.icon('pin')} توزيع</button><button class="btn btn-ghost btn-sm" data-xfer="${r.itemId}">${UI.icon('swap')} نقل</button><button class="btn btn-ghost btn-sm" data-swap="${r.itemId}">${UI.icon('refresh')} استبدال</button><button class="btn btn-ghost btn-sm" data-maint="${r.itemId}">${UI.icon('tools')} صيانة</button><button class="btn btn-ghost btn-sm" data-ret="${r.itemId}">${UI.icon('undo')}</button>` : ''}</td></tr>`; })}</tbody>`)}</table></div>` : html`<div class="panel-body">${UI.empty({ illu: 'box', title: 'لا توجد عهدة لهذه الإدارة', text: 'اصرف صنفاً من المخزن إلى هذه الإدارة لتظهر هنا.' })}</div>` })}
         </div>
         <div class="stack">
           ${await QFIX.deptPanel(id)}
@@ -5972,7 +5974,7 @@ Pages.replaceModal = async ({ itemId, departmentId, unitId = '' }) => {
 };
 
 /* بطاقة جهاز للعرض الشبكي */
-UI.deviceCard = (it, qty, extra = '') => html`<button type="button" class="dev-card" data-device="${it.id}">${UI.illu(itemIllu(it))}<div class="dc-body"><b class="ellipsis">${it.name}</b><div class="t-sub ellipsis">${[it.brand, it.model].filter(Boolean).join(' ') || Data.nameOf('itemCategories', it.categoryId)}</div>${extra}</div><span class="dc-qty">${fmtNum(qty)}</span></button>`;
+UI.deviceCard = (it, qty, extra = '') => html`<button type="button" class="dev-card" data-device="${it.id}">${UI.illu(it._ill || itemIllu(it))}<div class="dc-body"><b class="ellipsis">${it.name}</b><div class="t-sub ellipsis">${[it.brand, it.model].filter(Boolean).join(' ') || Data.nameOf('itemCategories', it.categoryId)}</div>${extra}</div><span class="dc-qty">${fmtNum(qty)}</span></button>`;
 
 /* ── الاستفسارات، البحث الشامل، الاختصارات، النقل الجماعي، سندات الإرجاع ── */
 VOUCHER_KIND.return = { title: 'سند إرجاع عهدة', icon: 'undo', tone: 'green', label: 'إرجاع' };
@@ -11444,8 +11446,8 @@ Pages.imagesTab = (el, ctx) => {
       ${CATT.styleBar()}
       ${UI.panel({ title: 'صور فئات البلاغات', icon: 'tag', sub: 'اضغط على أي فئة لتغيير صورتها أو لرفع صورة حقيقية تملأ بطاقتها', body: html`<div class="img-cats">${cats.map((c) => html`<button class="img-cat${ImgLib.isPhoto(CatIcon.ref(c.id)) ? ' has-photo' : ''}" data-cat="${c.id}">${raw(CatIcon.svg(c.id))}<b>${c.name}</b><span class="faint small">${UI.icon('edit')} تغيير</span></button>`)}</div>` })}
       ${UI.panel({ title: 'صوري المرفوعة', icon: 'upload', sub: 'الأيقونات تُصغَّر إلى 256 بكسل (يُفضَّل PNG أو WebP بخلفية شفافة)، والصور الحقيقية إلى 640 بكسل', body: ImgLib.custom.filter((x) => hit(x.name)).length ? html`<div class="img-lib">${ImgLib.custom.filter((x) => hit(x.name)).map((x) => card(`lib:${x.id}`, x.name, x.id))}</div>` : html`<div class="empty-mini">${UI.icon('photo')} ${ImgLib.custom.length ? 'لا نتائج' : 'لم تُرفع صور بعد. استخدم زر «رفع صور» لإضافة صور خاصة بجهتك.'}</div>` })}
-      ${UI.panel({ title: 'الصور الواقعية', icon: 'sparkle', sub: `${fmtNum(R3D.names.length)} صورة بإضاءة استوديو، وهي صور الفئات في النمط الواقعي`, body: html`<div class="img-lib img-lib-real">${R3D.names.filter((n) => hit(`${n} ${R3D.LABELS[n]}`)).map((n) => card(`r3d:${n}`, R3D.LABELS[n] || n, ''))}</div>` })}
-      ${UI.panel({ title: 'الصور المدمجة ثلاثية الأبعاد', icon: 'grid', sub: `${fmtNum(Img3D.names.length)} صورة مجسمة لامعة جاهزة لتقنية المعلومات`, body: html`<div class="img-lib">${Img3D.names.filter((n) => hit(`${n} ${Img3D.LABELS[n]}`)).map((n) => card(`i3d:${n}`, Img3D.LABELS[n] || n, ''))}</div>` })}`);
+      ${UI.panel({ title: 'الصور الواقعية', icon: 'sparkle', sub: `${fmtNum(R3D.names.length)} صورة بإضاءة استوديو، وهي صور الفئات في النمط الواقعي`, body: html`<div class="img-lib img-lib-real">${R3D.names.filter((n) => hit(`${n} ${R3D.LABELS[n] || ''} ${R3X.kw(`r3d:${n}`)}`)).map((n) => card(`r3d:${n}`, '', ''))}</div>` })}
+      ${UI.panel({ title: 'الصور المدمجة ثلاثية الأبعاد', icon: 'grid', sub: `${fmtNum(Img3D.names.length)} صورة مجسمة لامعة جاهزة لتقنية المعلومات`, body: html`<div class="img-lib">${Img3D.names.filter((n) => hit(`${n} ${Img3D.LABELS[n]}`)).map((n) => card(`i3d:${n}`, '', ''))}</div>` })}`);
     const qi = $('#imq', el); qi.addEventListener('input', debounce(() => { st.q = qi.value; draw(); const n = $('#imq', el); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250));
     $('#imph', el).addEventListener('change', async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; try { const r = await ImgLib.addPhoto(f); UI.toast(`رُفعت «${r.name}». اختر فئة من الأعلى لتجعلها صورة بطاقتها`); } catch (er) { UI.toast(er.message || 'تعذر الرفع', 'error'); } draw(); });
     $('#imup', el).addEventListener('change', async (e) => { try { const a = await ImgLib.add([...e.target.files]); if (a.length) UI.toast(`أُضيفت ${arCount(a.length, ['صورة واحدة', 'صورتان', 'صور', 'صورة', 'صورة'])}`); } catch (er) { UI.toast(er.message || 'تعذر الرفع', 'error'); } draw(); });
@@ -21133,7 +21135,7 @@ Pages.custodyMap = async (ctx) => {
     const rest = ms.filter((i) => !seen.has(i.id)); if (rest.length) out.push({ k: 't:_', c: { name: 'أخرى', illustration: 'box' }, list: rest });
     return out;
   };
-  const allKeys = () => { const ks = ['k', 'a']; treeData().forEach(({ k, list }) => { ks.push(k); groupBy(list, brandOf).forEach(([b, l2]) => { ks.push(`${k}|${b}`); (subGroups(l2) || []).forEach(([s]) => { if (s) ks.push(`${k}|${b}|${s}`); }); }); }); return ks; };
+  const allKeys = () => { const ks = ['k', 'a']; if (st.dep) CMG.groups([...pool(st.dep)].filter(([id, q]) => q > 0 && items.get(id)), items).forEach((g) => ks.push(`a|${g.key}`)); treeData().forEach(({ k, list }) => { ks.push(k); groupBy(list, brandOf).forEach(([b, l2]) => { ks.push(`${k}|${b}`); (subGroups(l2) || []).forEach(([s]) => { if (s) ks.push(`${k}|${b}|${s}`); }); }); }); return ks; };
   /* ── طريقة عرض لوحة النماذج: شجرة، أو شبكة، أو قائمة، أو أعمدة (كل فئة عمود بجانب الأخرى).
      اللوحة العريضة (أعلى الصفحة أو أسفلها) تُفتح شبكةً تستغل عرضها، والجانبية والحرة شجرة؛ ولكل منهما اختيارها المحفوظ ── */
   const palWide = () => { const d = innerWidth < 760 && st.dock !== 'float' ? 'bottom' : st.dock; return d === 'top' || d === 'bottom'; };
@@ -21147,7 +21149,7 @@ Pages.custodyMap = async (ctx) => {
     const qn = normalizeAr(st.q.trim()), out = [], kits = MDL.kits().filter((kt) => !qn || SRCH.has(kt.name, qn));
     if (kits.length && PSRC.get() !== 'store') out.push({ k: 'k', name: 'الحزم', ic: UI.illu('box', 'mini'), n: kits.length, body: () => kits.map(kitCard) });
     const po = st.dep ? pool(st.dep) : new Map(), pl = [...po].filter(([id]) => items.get(id) && (!qn || SRCH.has(items.get(id).name, qn)));
-    if (pl.length && PSRC.get() === 'all') out.push({ k: 'a', name: 'العهدة العامة', hot: true, ic: UI.illu('archive', 'mini'), n: pl.reduce((s2, [, q]) => s2 + q, 0), body: () => pl.map(([id, q]) => card(items.get(id), `في العهدة العامة: ${fmtNum(q)}`, `a:${id}`)) });
+    if (pl.length && PSRC.get() === 'all') out.push({ k: 'a', name: 'العهدة العامة', hot: true, ic: UI.illu('archive', 'mini'), n: pl.reduce((s2, [, q]) => s2 + q, 0), body: () => CMG.groups(pl, items).flatMap(CMG.flat).map(([id, q]) => card(items.get(id), `في العهدة العامة: ${fmtNum(q)}`, `a:${id}`)) });
     treeData().forEach(({ k, c, list }) => { const l = [...list].sort((a, b) => AR_COLL.compare(brandOf(a), brandOf(b)) || AR_COLL.compare(a.name || '', b.name || '')); out.push({ k, name: c.name, tone: c.tone || '', ic: UI.illu(c.illustration || 'box', 'mini'), n: l.length, list: l, body: () => l.map((i) => card(i)) }); });
     return out;
   };
@@ -21170,7 +21172,7 @@ Pages.custodyMap = async (ctx) => {
     const brandBody = (k, list) => { const ser = subGroups(list); return ser ? html`${ser.map(([s, l3]) => (s && l3.length > 1 ? grp(`${k}|${s}`, s, l3.length, () => html`<div class="cm-models">${l3.map((i) => card(i))}</div>`, '', 'lvl3') : html`<div class="cm-models">${l3.map((i) => card(i))}</div>`))}` : html`<div class="cm-models">${list.map((i) => card(i))}</div>`; };
     const parts = [];
     if (!qn && kits.length) parts.push(grp('k', 'الحزم', kits.length, () => html`<div class="cm-models">${kits.map((kt) => html`<div class="cm-model kit${st.armed === `k:${kt.id}` ? ' armed' : ''}" draggable="true" data-pdrag="k:${kt.id}" tabindex="0" role="button">${UI.illu('box', 'mini')}<div class="grow"><b>${kt.name}</b><small>${kt.rows.map((r) => `${fmtNum(r.qty)}× ${(items.get(r.itemId) || {}).name || ''}`).join('، ')}</small></div>${UI.icon('menu')}</div>`)}</div>`, UI.illu('box', 'mini')));
-    if (po.size) { const list = [...po].filter(([id]) => items.get(id) && (!qn || normalizeAr(items.get(id).name).includes(normalizeAr(qn)))); if (list.length) parts.push(grp('a', `العهدة العامة لـ${Data.nameOf('departments', st.dep, '')}`, list.reduce((s, [, q]) => s + q, 0), () => html`<p class="hint" style="margin:0 0 6px">اسحبها إلى فرع أو محطة لتخصيصها، أو اتركها عامة.</p><div class="cm-models">${list.map(([id, q]) => card(items.get(id), `في العهدة العامة: ${fmtNum(q)}`, `a:${id}`))}</div>`, UI.illu('archive', 'mini'), 'hot')); }
+    if (po.size) { const list = [...po].filter(([id]) => items.get(id) && (!qn || normalizeAr(items.get(id).name).includes(normalizeAr(qn)))); if (list.length) parts.push(grp('a', `العهدة العامة لـ${Data.nameOf('departments', st.dep, '')}`, list.reduce((s, [, q]) => s + q, 0), () => html`<p class="hint" style="margin:0 0 6px">اسحبها إلى فرع أو محطة لتخصيصها، أو اتركها عامة.</p>${CMG.groups(list, items).map((g) => grp(`a|${g.key}`, g.name, g.n, () => html`<div class="cm-models">${CMG.flat(g).map(([id, q]) => card(items.get(id), `في العهدة العامة: ${fmtNum(q)}`, `a:${id}`))}</div>`, UI.illu(g.ill, 'mini'), 'lvl2'))}`, UI.illu('archive', 'mini'), 'hot')); }
     data.forEach(({ k, c, list }) => parts.push(grp(k, c.name, list.length, () => { const brands = groupBy(list, brandOf); return brands.length === 1 && brands[0][0] === 'بدون ماركة' ? brandBody(`${k}|بدون ماركة`, list) : html`${brands.map(([b, l2]) => grp(`${k}|${b}`, b, l2.length, () => brandBody(`${k}|${b}`, l2), html`<span class="cm-blogo">${b === 'بدون ماركة' ? UI.icon('tag') : Forms.optIco({ k: 'brand' }, b) || UI.icon('tag')}</span>`, 'lvl2'))}`; }, UI.illu(c.illustration || 'box', 'mini'))));
     return html`<div class="cm-paltools"><div class="cm-palsearch search-box grow">${UI.icon('search')}<input type="search" data-pq value="${st.q}" placeholder="ابحث: Dell، طابعة، شاشة 24..."></div>${pvSeg('tree')}<button type="button" class="icon-btn" data-gall="1" title="توسيع الكل">${UI.icon('expand')}</button><button type="button" class="icon-btn" data-gall="0" title="طي الكل">${UI.icon('shrink')}</button></div>
       <div class="cm-tree2">${parts.length ? parts : html`<p class="hint">${qn ? 'لا نماذج بهذا الاسم.' : 'لا نماذج بعد.'} <a href="#/inventory/models">أضف نماذج الأجهزة</a> مرة واحدة ثم وزّعها من هنا.</p>`}</div>`;
@@ -21201,8 +21203,11 @@ Pages.custodyMap = async (ctx) => {
   };
   const devs = (map, mode, kind) => {
     const list = [...map].filter(([id, q]) => q > 0 && items.get(id)); if (!list.length) return '';
-    if (mode === 'list') return html`<div class="table-wrap"><table class="table cm-devt"><thead><tr><th>الجهاز</th><th>النوع</th><th style="width:70px">العدد</th><th></th></tr></thead><tbody>${list.map(([id, q]) => { const it = items.get(id); return html`<tr data-dev="${id}" tabindex="0"><td><div class="t-title">${UI.illu(cmIllu(it), 'mini')}<div><div dir="auto">${DNM.model(it)}</div><div class="t-sub">${DNM.brand(it)}</div></div></div></td><td>${Data.nameOf('itemCategories', it.categoryId, '')}</td><td><b>${fmtNum(q)}</b></td><td class="nowrap">${devActs(kind, id, q)}${CACT.can() ? CACT.bar({ itemId: id, dep: st.dep, at: st.at }, true) : ''}</td></tr>`; })}</tbody></table></div>`;
-    return html`<div class="cm-devs">${CMU.expand(list).map(([id, q, i, tot]) => { const it = items.get(id), sn = CMU.sn(kind, st, id, i); return html`<div class="cm-dev" data-dev="${id}" tabindex="0" role="button" title="تفاصيل الجهاز">${UI.illu(cmIllu(it), 'mini')}<b dir="auto">${DNM.model(it)}</b><small>${DNM.brand(it) || Data.nameOf('itemCategories', it.categoryId, '')}</small>${sn ? html`<span class="wss-sn">S/N ${sn}</span>` : ''}${q > 1 ? html`<span class="cm-dq">×${fmtNum(q)}</span>` : tot > 1 ? html`<span class="cm-dq n">${fmtNum(i + 1)}/${fmtNum(tot)}</span>` : ''}${devActs(kind, id, q)}${CACT.can() ? CACT.bar({ itemId: id, dep: st.dep, at: st.at }) : ''}</div>`; })}</div>`;
+    /* الجولة 93: كل فئة من فئات المخزن بعنوانها وأيقونتها، وتحتها أجهزتها مرتبة بالماركة والموديل */
+    const G = CMG.groups(list, items), gk = (g) => `${st.dep}|${st.at}|${kind}|${g.key}`;
+    if (mode === 'list') return html`${CMG.nav(G, gk)}<div class="table-wrap"><table class="table cm-devt"><thead><tr><th>الجهاز</th><th>النوع</th><th style="width:70px">العدد</th><th></th></tr></thead>${G.map((g) => html`<tbody class="cm-dgb${CMG.shut(gk(g)) ? ' shut' : ''}" data-cmg="${gk(g)}"><tr class="cm-dgr"><td colspan="4">${CMG.head(g, gk(g))}</td></tr>${CMG.flat(g).map(([id, q]) => { const it = items.get(id); return html`<tr data-dev="${id}" tabindex="0"><td><div class="t-title">${UI.illu(cmIllu(it), 'mini')}<div><div dir="auto">${DNM.model(it)}</div><div class="t-sub">${DNM.brand(it)}</div></div></div></td><td>${CMG.kindName(g, id, it)}</td><td><b>${fmtNum(q)}</b></td><td class="nowrap">${devActs(kind, id, q)}${CACT.can() ? CACT.bar({ itemId: id, dep: st.dep, at: st.at }, true) : ''}</td></tr>`; })}</tbody>`)}</table></div>`;
+    const dcard = ([id, q, i, tot]) => { const it = items.get(id), sn = CMU.sn(kind, st, id, i); return html`<div class="cm-dev" data-dev="${id}" tabindex="0" role="button" title="تفاصيل الجهاز">${UI.illu(cmIllu(it), 'mini')}<b dir="auto">${DNM.model(it)}</b><small>${DNM.brand(it) || Data.nameOf('itemCategories', it.categoryId, '')}</small>${sn ? html`<span class="wss-sn">S/N ${sn}</span>` : ''}${q > 1 ? html`<span class="cm-dq">×${fmtNum(q)}</span>` : tot > 1 ? html`<span class="cm-dq n">${fmtNum(i + 1)}/${fmtNum(tot)}</span>` : ''}${devActs(kind, id, q)}${CACT.can() ? CACT.bar({ itemId: id, dep: st.dep, at: st.at }) : ''}</div>`; };
+    return html`${CMG.nav(G, gk)}<div class="cm-dgrps">${G.map((g) => html`<section class="cm-dg${CMG.shut(gk(g)) ? ' shut' : ''}" data-cmg="${gk(g)}">${CMG.head(g, gk(g))}${(g.subs || [g]).map((x) => html`${g.subs ? CMG.subHead(x) : ''}<div class="cm-devs">${CMU.expand(x.rows).map(dcard)}</div>`)}</section>`)}</div>`;
   };
   const sec = (icon, title, n, body, tools = '') => html`<section class="cm-sec"><h3>${UI.icon(icon)} ${title}${n != null ? html` <small>${fmtNum(n)}</small>` : ''}<span class="grow"></span>${tools}</h3>${body}</section>`;
   const lendRows = (list) => (list.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>الجهاز</th><th>لدى</th><th>العدد</th><th>منذ</th><th>حتى</th><th></th></tr></thead><tbody>${list.map((l) => { const it = items.get(l.itemId) || { name: 'صنف' }; return html`<tr class="${DL.late(l) ? 'late' : ''}"><td>${it.name}</td><td>${l.unitId ? orgLabel(l.departmentId, l.unitId, T.units) : ''}${l.holderId ? html`${l.unitId ? ' — ' : ''}${Data.userName(l.holderId)}` : ''}${l.note ? html`<div class="t-sub">${l.note}</div>` : ''}</td><td><b>${fmtNum(l.qty)}</b></td><td>${fmtDate(l.at)}</td><td>${l.dueAt ? (DL.late(l) ? UI.chip('red', `${fmtDate(l.dueAt)} — متأخر`, 'alert') : fmtDate(l.dueAt)) : html`<span class="faint">—</span>`}</td><td>${DL.can() ? html`<button type="button" class="btn btn-soft btn-sm" data-dlret="${l.id}">${UI.icon('undo')} إرجاع للعهدة العامة</button>` : ''}</td></tr>`; })}</tbody></table></div>` : '');
@@ -26319,7 +26324,7 @@ const CACT = {
     if (!itemId) return '';
     return html`<span class="cact${inline ? ' inl' : ''}" data-cact-item="${itemId}" data-cact-dep="${dep}" data-cact-at="${at || ''}">${CACT.ACTS.map(([k, ic, l]) => html`<button type="button" data-cact="${k}" title="${l}" aria-label="${l}">${UI.icon(ic)}</button>`)}</span>`;
   },
-  card(it, qty, ctx) { return html`<div class="cact-host">${UI.deviceCard(it.id ? { ...it, name: DNM.model(it), brand: DNM.brand(it), model: '' } : it, qty)}${CACT.can() ? CACT.bar(ctx) : ''}</div>`; },
+  card(it, qty, ctx) { return html`<div class="cact-host">${UI.deviceCard(it.id ? { ...it, name: DNM.model(it), brand: DNM.brand(it), model: '', _ill: itemIllu(it) } : it, qty)}${CACT.can() ? CACT.bar(ctx) : ''}</div>`; },
   async where(at) {
     const [k, id] = String(at || '').split(':');
     if (k === 'u') return { unit: id, ws: '' };
@@ -32234,6 +32239,53 @@ document.addEventListener('click', (e) => {
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
 
+/* ══════════ الجولة 93: العهدة في «توزيع العهدة» مصنّفة بفئات المخزن ══════════
+   أجهزة كل موضع (العهدة العامة للإدارة، والمشتركة في المكتب) لم تعد شبكة واحدة مختلطة:
+   - كل فئة من فئات المخزن بعنوانها وأيقونتها كما في المخزن وعددها: «أجهزة حاسب 10»، «شاشات 11»، «طابعات 8»...
+   - إن كان للفئة فئات فرعية (أو فيها حاسب مكتبي ومحمول معاً) تُقسم تحت العنوان إليها.
+   - الأجهزة مرتبة بالماركة ثم الموديل، فتتجاور نسخ الموديل الواحد.
+   - شريط قفز بالفئات أعلى القائمة، وكل فئة تُطوى وتُفتح، ويُحفظ طيّها.
+   وفي لوحة النماذج: «العهدة العامة لـ…» مقسومة بالفئات نفسها. */
+const CMG = {
+  closed: (() => { try { return new Set(JSON.parse(localStorage.getItem('sq_cmg_closed') || '[]')); } catch (_) { return new Set(); } })(),
+  save() { try { localStorage.setItem('sq_cmg_closed', JSON.stringify([...CMG.closed].slice(-300))); } catch (_) { /* التخزين المحلي غير متاح */ } },
+  shut: (k) => CMG.closed.has(k),
+  OTHER: /^(أخرى|اخرى|متفرقات|أخرى ومتفرقات)$/,
+  /* الفرع تحت الفئة: فئتها الفرعية إن وُجدت، وإلا «حاسب مكتبي/محمول» لما في فئة الحاسب */
+  sub(it, type) {
+    const ch = IC.chain(it.categoryId), i = ch.findIndex((c) => c.id === type.id);
+    if (i >= 0 && ch[i + 1]) return { key: `c:${ch[i + 1].id}`, name: ch[i + 1].name, ill: ch[i + 1].illustration && ch[i + 1].illustration !== 'box' ? ch[i + 1].illustration : '', rank: ch[i + 1].order || 0 };
+    let k = ''; try { k = DIC.kindOf(it); } catch (_) { k = ''; }
+    if (k === 'pc' || k === 'laptop') return { key: `k:${k}`, name: DIC.tlabel(k), ill: k === 'pc' ? 'tower' : 'laptop', rank: k === 'pc' ? 5000 : 5001 };
+    return { key: '', name: 'أخرى', ill: '', rank: 9000 };
+  },
+  groups(list, items) {
+    const DEL = { id: '', name: 'صنف محذوف', categoryId: '' }, get = (id) => items.get(id) || DEL, bm = (x) => (x.id ? [DNM.brand(x) || '', DNM.model(x) || x.name || ''] : ['', x.name || '']);
+    const types = MDL.types(), by = new Map(types.map((c) => [c.id, { c, rows: [] }]));
+    const oth = types.find((c) => CMG.OTHER.test(String(c.name || '').trim())), rest = oth ? by.get(oth.id) : { c: { id: '_', name: 'أخرى', illustration: 'box' }, rows: [] };
+    list.forEach((row) => { const it = get(row[0]), top = IC.chain(it.categoryId)[0]; ((top && by.get(top.id)) || rest).rows.push(row); });
+    const all = [...by.values()]; if (!oth) all.push(rest);
+    return all.filter((g) => g.rows.length).map((g) => {
+      const sb = new Map(g.rows.map((r) => [r[0], CMG.sub(get(r[0]), g.c)]));
+      const rows = g.rows.slice().sort((a, b) => { const x = bm(get(a[0])), y = bm(get(b[0])), p = sb.get(a[0]), q = sb.get(b[0]); return p.rank - q.rank || AR_COLL.compare(p.name, q.name) || AR_COLL.compare(x[0], y[0]) || AR_COLL.compare(x[1], y[1]); });
+      const subs = []; rows.forEach((r) => { const sx = sb.get(r[0]), last = subs[subs.length - 1]; if (last && last.key === sx.key) { last.rows.push(r); last.n += r[1]; } else subs.push({ ...sx, rows: [r], n: r[1] }); });
+      return { key: g.c.id, name: g.c.name, ill: g.c.illustration || 'box', tone: g.c.tone || '', n: rows.reduce((t, r) => t + r[1], 0), m: rows.length, rows, sb, subs: subs.length > 1 ? subs : null };
+    });
+  },
+  flat: (g) => g.rows,
+  /* عمود «النوع» في الجداول: الفرع (مكتبي/محمول أو الفئة الفرعية) إن انقسمت الفئة، وإلا فئة الصنف نفسها */
+  kindName: (g, id, it) => (g.subs && g.sb.get(id) ? g.sb.get(id).name : Data.nameOf('itemCategories', (it || {}).categoryId, '')),
+  head: (g, k) => html`<button type="button" class="cm-dgh${g.tone ? ` tone-${g.tone} tinted` : ''}" data-cmgt="${k}" aria-expanded="${CMG.shut(k) ? 'false' : 'true'}" title="طي الفئة أو فتحها">${UI.illu(g.ill, 'mini')}<b>${g.name}</b><small>${fmtNum(g.n)}</small>${g.m > 1 ? html`<em>${fmtNum(g.m)} موديل</em>` : ''}<span class="grow"></span>${UI.icon('chevron-down', 'cm-dgc')}</button>`,
+  subHead: (x) => html`<h5 class="cm-dsh">${x.ill ? UI.illu(x.ill, 'mini') : ''}<span>${x.name}</span><small>${fmtNum(x.n)}</small></h5>`,
+  nav: (G, gk) => (G.length > 2 ? html`<div class="cm-dgnav" role="navigation" aria-label="الفئات">${G.map((g) => html`<button type="button" data-cmgj="${gk(g)}" title="انتقل إلى ${g.name}">${UI.illu(g.ill, 'mini')}<b>${g.name}</b><small>${fmtNum(g.n)}</small></button>`)}</div>` : '')
+};
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-cmgt]');
+  if (t) { e.preventDefault(); const k = t.dataset.cmgt, box = t.closest('[data-cmg]'), shut = !CMG.closed.has(k); if (shut) CMG.closed.add(k); else CMG.closed.delete(k); CMG.save(); if (box) box.classList.toggle('shut', shut); t.setAttribute('aria-expanded', shut ? 'false' : 'true'); return; }
+  const j = e.target.closest('[data-cmgj]');
+  if (j) { e.preventDefault(); const k = j.dataset.cmgj, box = [...document.querySelectorAll('[data-cmg]')].find((x) => x.dataset.cmg === k); if (!box) return; if (CMG.closed.delete(k)) { CMG.save(); box.classList.remove('shut'); const h = box.querySelector('[data-cmgt]'); if (h) h.setAttribute('aria-expanded', 'true'); } box.scrollIntoView({ behavior: UI.reduced() ? 'auto' : 'smooth', block: 'start' }); box.classList.remove('cm-flash'); void box.offsetWidth; box.classList.add('cm-flash'); }
+});
+
 /* ══════════ الجولة 92: تقرير المخزون والعهد مقسّماً على الأقسام والمكاتب ══════════
    في «إدارات محددة» صار للإدارات المختارة «التقسيم»:
    - بلا: عمود لكل إدارة كما كان.
@@ -33500,7 +33552,7 @@ const CATSTYLE = {
   ImgLib.load = async () => { await ld0(); await CATSTYLE.load(); };
   /* الصور المدمجة لأي منتقٍ: الواقعية أولاً. في منتقي صور الفئات بالنمط الواقعي تُخفى اللامعة التي لها نظير واقعي (لأنها تظهر بنسختها الواقعية) */
   ImgLib.builtins = (mode = '') => {
-    const R = R3D.names.map((n) => [`r3d:${n}`, R3D.LABELS[n] || n, 3]);
+    const R = R3D.names.map((n) => [`r3d:${n}`, R3D.LABELS[n] || '', 3]);
     const cat = mode === 'cat', G = Img3D.names.filter((n) => !(cat && CATSTYLE.real() && R3D.MAP[n])).map((n) => [`i3d:${n}`, Img3D.LABELS[n] || n, 0]);
     return cat && !CATSTYLE.real() ? [...G, ...R] : [...R, ...G];
   };
@@ -33804,7 +33856,7 @@ const DIC = {
     const tile = (ref, label) => html`<label class="dic-t" title="${label}"><input type="radio" name="dic" value="${ref}"${cur === ref ? raw(' checked') : ''}><span>${ref ? UI.illu(ref, 'dic-pv') : html`<i class="dic-def">${UI.icon('undo')}</i>`}<small>${label}</small></span></label>`;
     const libs = ImgLib.custom.map((c) => [`lib:${c.id}`, c.name]);
     return html`<div class="dic-grp"><h5>${UI.icon('box')} أجهزة</h5><div class="dic-grid">${tile('', 'الافتراضية')}${DIC.ISO.map((k) => tile(`iso:${k}`, ILLU_LABELS[k] || k))}</div></div>
-      <div class="dic-grp"><h5>${UI.icon('photo')} واقعية</h5><div class="dic-grid">${R3D.names.map((k) => tile(`r3d:${k}`, R3D.LABELS[k] || k))}</div></div>
+      <div class="dic-grp"><h5>${UI.icon('photo')} واقعية</h5><div class="dic-grid">${R3D.names.map((k) => tile(`r3d:${k}`, R3D.LABELS[k] || ''))}</div></div>
       <div class="dic-grp"><h5>${UI.icon('sparkle')} مجسمة لامعة</h5><div class="dic-grid">${Img3D.names.map((k) => tile(`i3d:${k}`, Img3D.LABELS[k] || k))}</div></div>
       ${libs.length ? html`<div class="dic-grp"><h5>${UI.icon('palette')} صور مخزن الصور</h5><div class="dic-grid">${libs.map(([r, l]) => tile(r, l))}</div></div>` : ''}`;
   },
@@ -35110,6 +35162,333 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.q
     return rs.apply(this, arguments);
   };
 }
+
+/* ══════════ الجولة 93 (ب): أيقونات جديدة لفئات البلاغات، والأيقونات تظهر بلا أسماء ══════════
+   24 أيقونة واقعية بالأسلوب نفسه (إضاءة استوديو وظل أرضي): قلاب الأجهزة اللوحية، والجهاز اللوحي وقلمه، والهاتف الذكي،
+   والشاحن، ولوحة المفاتيح والفأرة، وجهاز العرض، والسبورة الذكية، والفلاش، والقرص الخارجي، ومزود الطاقة، وجهاز البصمة،
+   والاجتماع المرئي، وحقيبة الحاسب، وسلك HDMI، والمايكروفون، ودرع الحماية، وحساب المستخدم، وتثبيت البرامج، والورق،
+   وطابعة البطاقات، وقارئ الباركود، ونقطة الوصول اللاسلكية، والكاميرا، وموزّع المنافذ.
+   لا اسم لها ظاهراً: في منتقي صورة الفئة ومخزن الصور تظهر الأيقونات وحدها، والبحث يجدها بكلمات مخفية («قلاب»، «ايباد»، «بصمة»...). */
+const R3X = (() => {
+  const SH = '<radialGradient id="r3sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0b1220" stop-opacity=".5"/><stop offset=".55" stop-color="#0b1220" stop-opacity=".18"/><stop offset="1" stop-color="#0b1220" stop-opacity="0"/></radialGradient>';
+  const AL = '<linearGradient id="r3al" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d969f"/><stop offset=".3" stop-color="#eef1f4"/><stop offset=".55" stop-color="#c8ced5"/><stop offset=".8" stop-color="#e3e7eb"/><stop offset="1" stop-color="#848d97"/></linearGradient>';
+  const GL = '<linearGradient id="r3gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".38" stop-color="#fff" stop-opacity=".08"/><stop offset=".39" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+  const lg = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`;
+  const rg = (id, stops, cx = 0.35, cy = 0.3, r = 0.8) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</radialGradient>`;
+  const sh = (cx, cy, rx, ry) => `<ellipse class="r3-sh" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#r3sh)"/>`;
+  const DARK = lg('r3dk', [[0, '#454b54'], [0.45, '#1d2026'], [1, '#0b0c0f']]);
+  const WHITE = lg('r3wh', [[0, '#ffffff'], [0.6, '#eef1f5'], [1, '#c9d0d8']]);
+  /* شبكة أيقونات تطبيقات على شاشة */
+  const apps = (x, y, cols, rows, s, gap, cs = ['#ff9f43', '#2ed573', '#1e90ff', '#ff4757', '#a55eea', '#ffd32a', '#0abde3', '#ff6b81']) => { let o = ''; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) o += `<rect x="${(x + c * (s + gap)).toFixed(1)}" y="${(y + r * (s + gap)).toFixed(1)}" width="${s}" height="${s}" rx="${(s * 0.28).toFixed(1)}" fill="${cs[(r * cols + c) % cs.length]}"/><rect x="${(x + c * (s + gap)).toFixed(1)}" y="${(y + r * (s + gap)).toFixed(1)}" width="${s}" height="${(s / 2).toFixed(1)}" rx="${(s * 0.28).toFixed(1)}" fill="#fff" opacity=".22"/>`; return o; };
+  const D = {
+    /* جهاز لوحي داخل قلاب (غطاء جلدي) وطرفه المطوي أمامه، ومكان القلم بجانبه */
+    ipadcase: () => `<defs>${SH}${GL}${lg('r3cv', [[0, '#3f78c9'], [0.55, '#22529c'], [1, '#143566']], 1, 1)}${lg('r3cf', [[0, '#2c62ad'], [1, '#132f5c']])}${lg('r3tf', [[0, '#3a414c'], [1, '#14171c']])}${lg('r3tw', [[0, '#ffb36b'], [0.45, '#ff6f91'], [1, '#6a5cff']], 1, 1)}${lg('r3pw', [[0, '#ffffff'], [1, '#cfd5dc']])}</defs>
+      ${sh(102, 176, 88, 10)}
+      <path d="M40 146h126l16 20q2 5-4 5H26q-6 0-4-5z" fill="url(#r3cf)"/><path d="M68 146l-6 25M110 146v25M152 146l6 25" stroke="#0b2247" stroke-opacity=".6" stroke-width="1.6"/><path d="M34 166h140" stroke="#fff" stroke-opacity=".18" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <rect x="22" y="26" width="160" height="124" rx="16" fill="url(#r3cv)"/><rect x="25.5" y="29.5" width="153" height="117" rx="13" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-dasharray="3.5 3"/>
+      <rect x="182" y="48" width="9" height="62" rx="4.5" fill="#173a6e"/><rect x="184" y="40" width="5" height="78" rx="2.5" fill="url(#r3pw)"/><path d="M184 40l2.5-8 2.5 8z" fill="#3a414c"/>
+      <rect x="32" y="35" width="140" height="106" rx="10" fill="url(#r3tf)"/>
+      <rect x="38" y="41" width="128" height="94" rx="5" fill="url(#r3tw)"/>
+      <rect x="46" y="50" width="44" height="26" rx="6" fill="#fff" opacity=".88"/><rect x="51" y="56" width="20" height="4" rx="2" fill="#ff6f91"/><rect x="51" y="64" width="30" height="3" rx="1.5" fill="#c9d3e1"/>
+      ${apps(98, 50, 4, 2, 12, 5.5)}${apps(46, 84, 7, 2, 12, 5.5)}
+      <rect x="66" y="121" width="72" height="10" rx="5" fill="#fff" opacity=".28"/>${apps(72, 122.5, 4, 1, 7, 10)}
+      <rect x="38" y="41" width="128" height="94" rx="5" fill="url(#r3gl)"/><circle cx="102" cy="38" r="1.3" fill="#5a6270"/>`,
+
+    /* جهاز لوحي قائم وقلمه أمامه */
+    tablet: () => `<defs>${SH}${GL}${lg('r3tf', [[0, '#3a414c'], [1, '#14171c']])}${lg('r3tw', [[0, '#0fb9b1'], [0.5, '#2d7ff0'], [1, '#5b3fd9']], 1, 1)}${lg('r3pw', [[0, '#ffffff'], [1, '#cdd3da']])}</defs>
+      ${sh(100, 178, 70, 10)}
+      <rect x="50" y="14" width="100" height="156" rx="13" fill="url(#r3tf)"/><rect x="50.5" y="14.5" width="99" height="155" rx="12.5" fill="none" stroke="#a8b2c1" stroke-opacity=".65"/>
+      <rect x="56" y="20" width="88" height="144" rx="7" fill="url(#r3tw)"/>
+      <rect x="64" y="30" width="72" height="30" rx="7" fill="#fff" opacity=".9"/><rect x="70" y="36" width="26" height="6" rx="3" fill="#2d7ff0"/><rect x="70" y="47" width="40" height="3.4" rx="1.7" fill="#c9d3e1"/><circle cx="124" cy="45" r="7" fill="#ffd32a"/>
+      ${apps(64, 68, 4, 4, 14, 5.3)}
+      <rect x="66" y="142" width="68" height="14" rx="7" fill="#fff" opacity=".25"/>${apps(71, 144.5, 4, 1, 9, 7.6)}
+      <rect x="56" y="20" width="88" height="144" rx="7" fill="url(#r3gl)"/><circle cx="100" cy="17" r="1.3" fill="#5a6270"/>
+      <g transform="rotate(-34 140 160)"><rect x="84" y="156" width="92" height="8" rx="4" fill="url(#r3pw)"/><rect x="84" y="156" width="92" height="2.5" rx="1.2" fill="#fff"/><path d="M176 156l12 4-12 4z" fill="#e3e7eb"/><path d="M184 158.7l4 1.3-4 1.3z" fill="#2b3038"/></g>`,
+
+    /* هاتف ذكي بشاشة وتطبيقات */
+    smartphone: () => `<defs>${SH}${GL}${lg('r3tf', [[0, '#4a515c'], [1, '#121418']])}${lg('r3tw', [[0, '#ff7e5f'], [0.5, '#c850c0'], [1, '#4158d0']], 1, 1)}</defs>
+      ${sh(100, 180, 52, 9)}
+      <rect x="58" y="50" width="3" height="16" rx="1.5" fill="#2b3038"/><rect x="58" y="72" width="3" height="24" rx="1.5" fill="#2b3038"/><rect x="139" y="62" width="3" height="30" rx="1.5" fill="#2b3038"/>
+      <rect x="60" y="12" width="80" height="160" rx="18" fill="url(#r3tf)"/><rect x="60.5" y="12.5" width="79" height="159" rx="17.5" fill="none" stroke="#a8b2c1" stroke-opacity=".6"/>
+      <rect x="65" y="17" width="70" height="150" rx="14" fill="url(#r3tw)"/>
+      <rect x="88" y="23" width="24" height="7" rx="3.5" fill="#0b0c0f"/>
+      <rect x="80" y="40" width="40" height="12" rx="3" fill="#fff" opacity=".92"/><rect x="86" y="56" width="28" height="3.4" rx="1.7" fill="#fff" opacity=".6"/>
+      ${apps(73, 72, 4, 3, 11, 5.7)}
+      <rect x="71" y="142" width="58" height="17" rx="8.5" fill="#fff" opacity=".25"/>${apps(75, 145, 4, 1, 11, 3.7)}
+      <rect x="65" y="17" width="70" height="150" rx="14" fill="url(#r3gl)"/>`,
+
+    /* شاحن وسلكه */
+    charger: () => `<defs>${SH}${AL}${WHITE}${lg('r3cb', [[0, '#ffffff'], [1, '#cfd5dc']], 1, 1)}</defs>
+      ${sh(100, 176, 82, 10)}
+      <rect x="60" y="34" width="9" height="26" rx="2.5" fill="url(#r3al)"/><rect x="89" y="34" width="9" height="26" rx="2.5" fill="url(#r3al)"/>
+      <rect x="44" y="64" width="72" height="80" rx="16" fill="#aeb7c2"/><rect x="38" y="56" width="78" height="82" rx="16" fill="url(#r3wh)"/><rect x="42" y="60" width="70" height="20" rx="10" fill="#fff" opacity=".7"/>
+      <path d="M80 88l-10 16h9l-3 13 12-18h-9z" fill="#c3cad3"/>
+      <rect x="64" y="126" width="22" height="7" rx="3.5" fill="#2a2f37"/>
+      <path d="M75 136c0 26 26 34 48 24s26-38 44-50" fill="none" stroke="#b7c0cb" stroke-width="9" stroke-linecap="round"/><path d="M75 134c0 26 26 34 48 24s26-38 44-50" fill="none" stroke="url(#r3cb)" stroke-width="8" stroke-linecap="round"/>
+      <g transform="rotate(-34 170 100)"><rect x="160" y="76" width="20" height="34" rx="6" fill="url(#r3wh)"/><rect x="164" y="64" width="12" height="14" rx="4" fill="url(#r3al)"/><rect x="167" y="67" width="6" height="7" rx="2" fill="#5b6370"/></g>`,
+
+    /* لوحة مفاتيح وفأرة */
+    kbmouse: () => {
+      const q = (t) => ({ l: 26 + (6 - 26) * t, r: 140 + (158 - 140) * t, y: 74 + 74 * t });
+      let keys = '';
+      for (let r = 0; r < 5; r++) {
+        const a = q(0.06 + r * 0.18), b = q(0.06 + r * 0.18 + 0.14), n = r === 4 ? 1 : 12;
+        for (let c = 0; c < n; c++) {
+          const f0 = r === 4 ? 0.28 : c / n + 0.008, f1 = r === 4 ? 0.72 : (c + 1) / n - 0.008, X = (p, f) => p.l + (p.r - p.l) * f;
+          keys += `<polygon points="${X(a, f0).toFixed(1)},${a.y.toFixed(1)} ${X(a, f1).toFixed(1)},${a.y.toFixed(1)} ${X(b, f1).toFixed(1)},${b.y.toFixed(1)} ${X(b, f0).toFixed(1)},${b.y.toFixed(1)}" fill="#2a2f37"/>`;
+        }
+      }
+      return `<defs>${SH}${lg('r3kb', [[0, '#fbfcfd'], [0.7, '#dde2e8'], [1, '#b6bec8']])}${lg('r3ms', [[0, '#ffffff'], [1, '#b9c1ca']], 1, 1)}</defs>
+      ${sh(100, 166, 94, 10)}
+      <path d="M100 74c0-20 30-30 44-46" fill="none" stroke="#b7c0cb" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M26 74h114l18 74v8H6v-8z" fill="#9aa3ad"/><path d="M26 72h114l18 76H6z" fill="url(#r3kb)"/>${keys}
+      <path d="M180 86c-8-14 2-30 0-44" fill="none" stroke="#b7c0cb" stroke-width="3" stroke-linecap="round"/>
+      <path d="M180 92c13 0 19 12 19 30 0 22-8 36-19 36s-19-14-19-36c0-18 6-30 19-30z" fill="#a9b2bd"/><path d="M180 88c13 0 19 12 19 30 0 22-8 34-19 34s-19-12-19-34c0-18 6-30 19-30z" fill="url(#r3ms)"/>
+      <path d="M180 88v28M161 116c8 4 30 4 38 0" fill="none" stroke="#a9b2bd" stroke-width="1.6"/><rect x="177.5" y="96" width="5" height="12" rx="2.5" fill="#5b6370"/>`;
+    },
+
+    /* جهاز عرض وشعاع ضوئه */
+    projector: () => `<defs>${SH}${WHITE}${lg('r3bm', [[0, '#fff3b0', 0.85], [1, '#fff3b0', 0]], 1, 0)}${rg('r3ln', [[0, '#7fb4ff'], [0.35, '#1c3f7a'], [1, '#05080f']], 0.4, 0.35, 0.7)}</defs>
+      ${sh(94, 170, 84, 10)}
+      <path d="M130 100L198 52v110z" fill="url(#r3bm)"/>
+      <rect x="30" y="148" width="14" height="12" rx="3" fill="#5b6370"/><rect x="130" y="148" width="14" height="12" rx="3" fill="#5b6370"/>
+      <rect x="18" y="78" width="140" height="72" rx="18" fill="#aab3bd"/><rect x="14" y="72" width="140" height="74" rx="18" fill="url(#r3wh)"/><rect x="20" y="76" width="128" height="18" rx="9" fill="#fff" opacity=".8"/>
+      ${[0, 1, 2, 3, 4].map((i) => `<rect x="${26 + i * 9}" y="104" width="4" height="30" rx="2" fill="#c3cad3"/>`).join('')}
+      <circle cx="78" cy="86" r="3" fill="#2ef08a"/><circle cx="90" cy="86" r="3" fill="#c3cad3"/>
+      <circle cx="122" cy="112" r="28" fill="#cfd5dc"/><circle cx="122" cy="112" r="26" fill="#eef1f4"/><circle cx="122" cy="112" r="20" fill="#2b3038"/><circle cx="122" cy="112" r="16" fill="url(#r3ln)"/>
+      <path d="M112 104a12 12 0 0 1 12-6" stroke="#fff" stroke-opacity=".75" stroke-width="2.5" fill="none" stroke-linecap="round"/>`,
+
+    /* شاشة تفاعلية (سبورة ذكية) على حامل بعجلات */
+    smartboard: () => `<defs>${SH}${GL}${lg('r3fr', [[0, '#454b54'], [0.45, '#1d2026'], [1, '#0b0c0f']])}${lg('r3sb', [[0, '#ffffff'], [1, '#eef2f7']])}</defs>
+      ${sh(100, 184, 78, 8)}
+      <rect x="92" y="140" width="16" height="36" fill="#3b4049"/><rect x="50" y="172" width="100" height="7" rx="3.5" fill="#2b3038"/><circle cx="56" cy="181" r="4" fill="#15181d"/><circle cx="144" cy="181" r="4" fill="#15181d"/>
+      <rect x="10" y="18" width="180" height="124" rx="8" fill="url(#r3fr)"/><rect x="10.5" y="18.5" width="179" height="123" rx="7.5" fill="none" stroke="#7b838d" stroke-opacity=".5"/>
+      <rect x="17" y="25" width="166" height="108" rx="3" fill="url(#r3sb)"/>
+      <rect x="26" y="34" width="54" height="6" rx="3" fill="#2d7ff0"/><rect x="26" y="45" width="40" height="3.5" rx="1.7" fill="#c9d3e1"/>
+      ${[[30, 36, '#2d7ff0'], [44, 52, '#19b9a6'], [58, 28, '#f3b33a'], [72, 64, '#e5484d']].map(([x, h, c]) => `<rect x="${x}" y="${124 - h}" width="10" height="${h}" rx="2" fill="${c}"/>`).join('')}
+      <path d="M96 112c14-30 26 6 40-18s22-32 36-40" fill="none" stroke="#7d5cf2" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="148" cy="96" r="18" fill="#f3b33a"/><path d="M148 96V78a18 18 0 0 1 17 22z" fill="#19b9a6"/>
+      <rect x="17" y="25" width="166" height="108" rx="3" fill="url(#r3gl)"/>
+      <rect x="62" y="142" width="76" height="6" rx="3" fill="#4a525e"/>${['#e5484d', '#2d7ff0', '#23b866'].map((c, i) => `<rect x="${72 + i * 18}" y="139" width="14" height="4" rx="2" fill="${c}"/>`).join('')}`,
+
+    /* ذاكرة فلاش */
+    usb: () => `<defs>${SH}${AL}${lg('r3ub', [[0, '#5db1f5'], [0.5, '#2a70b8'], [1, '#173f75']], 1, 1)}</defs>
+      ${sh(100, 176, 60, 9)}
+      <path d="M118 150c20 6 40 4 46-10s-10-22-24-12" fill="none" stroke="#e5484d" stroke-width="4" stroke-linecap="round"/>
+      <g transform="rotate(-32 100 100)">
+        <rect x="83" y="12" width="34" height="40" rx="3" fill="url(#r3al)"/><rect x="91" y="20" width="7" height="7" fill="#4a525e"/><rect x="102" y="20" width="7" height="7" fill="#4a525e"/>
+        <rect x="74" y="48" width="52" height="116" rx="15" fill="#13335f"/><rect x="72" y="46" width="52" height="114" rx="15" fill="url(#r3ub)"/>
+        <rect x="76" y="52" width="16" height="100" rx="8" fill="#fff" opacity=".22"/>
+        <rect x="84" y="78" width="28" height="40" rx="5" fill="#fff" opacity=".92"/><rect x="89" y="86" width="18" height="4" rx="2" fill="#2a70b8"/><rect x="89" y="95" width="14" height="3" rx="1.5" fill="#c9d3e1"/>
+        <circle cx="98" cy="146" r="6.5" fill="#0d2346"/><circle cx="110" cy="62" r="2.4" fill="#2ef08a"/>
+      </g>`,
+
+    /* قرص صلب خارجي وسلكه */
+    extdrive: () => `<defs>${SH}${lg('r3hd', [[0, '#4a515c'], [0.5, '#262b32'], [1, '#101216']], 1, 1)}${lg('r3hs', [[0, '#ffffff', 0.28], [1, '#ffffff', 0]], 1, 0)}</defs>
+      ${sh(100, 176, 80, 10)}
+      <path d="M128 160c10 14 34 12 44-2s4-30-8-36" fill="none" stroke="#2b3038" stroke-width="6" stroke-linecap="round"/>
+      <rect x="52" y="26" width="108" height="140" rx="16" fill="#0b0c0f"/><rect x="42" y="20" width="108" height="140" rx="16" fill="url(#r3hd)"/>
+      <rect x="42" y="20" width="108" height="64" rx="16" fill="url(#r3hs)"/>
+      ${Array.from({ length: 9 }, (_, i) => `<path d="M50 ${34 + i * 13}h92" stroke="#fff" stroke-opacity=".05" stroke-width="5"/>`).join('')}
+      <rect x="62" y="56" width="68" height="44" rx="8" fill="#2d333c"/><path d="M80 78h32M96 66v24" stroke="#5d6673" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="96" cy="134" r="4" fill="#23b3e7"/><circle cx="96" cy="134" r="9" fill="#23b3e7" opacity=".2"/>
+      <rect x="84" y="152" width="24" height="5" rx="2.5" fill="#0b0c0f"/>`,
+
+    /* مزود طاقة احتياطية بشاشته */
+    ups: () => `<defs>${SH}${lg('r3uk', [[0, '#3b4049'], [0.5, '#1a1d22'], [1, '#0a0b0d']], 1, 1)}${lg('r3ul', [[0, '#0d6b62'], [1, '#063a35']])}</defs>
+      ${sh(100, 180, 62, 9)}
+      <rect x="62" y="16" width="92" height="160" rx="12" fill="#07080a"/><rect x="50" y="22" width="94" height="156" rx="12" fill="url(#r3uk)"/><rect x="54" y="26" width="12" height="148" rx="6" fill="#fff" opacity=".08"/>
+      <rect x="62" y="38" width="70" height="38" rx="5" fill="url(#r3ul)"/><rect x="70" y="46" width="22" height="12" rx="2" fill="none" stroke="#5ff5d9" stroke-width="2"/><rect x="92" y="50" width="3" height="4" fill="#5ff5d9"/><rect x="72" y="48" width="14" height="8" fill="#5ff5d9"/>
+      <rect x="100" y="47" width="24" height="3.5" rx="1.7" fill="#5ff5d9" opacity=".8"/><rect x="100" y="55" width="18" height="3.5" rx="1.7" fill="#5ff5d9" opacity=".5"/><rect x="70" y="64" width="54" height="4" rx="2" fill="#5ff5d9" opacity=".35"/>
+      <circle cx="74" cy="94" r="8" fill="#15181d" stroke="#2ef08a" stroke-width="2.4"/><path d="M74 89v5M70.5 91a5 5 0 1 0 7 0" stroke="#2ef08a" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <circle cx="98" cy="94" r="5" fill="#2b3038"/><circle cx="118" cy="94" r="5" fill="#2b3038"/>
+      <path d="M100 108l-14 22h12l-6 20 22-28h-12l6-14z" fill="#f3b33a"/>
+      ${Array.from({ length: 4 }, (_, i) => `<rect x="64" y="${154 + i * 5}" width="66" height="2.4" rx="1.2" fill="#000" opacity=".5"/>`).join('')}`,
+
+    /* جهاز البصمة والحضور */
+    fingerprint: () => `<defs>${SH}${GL}${lg('r3fb', [[0, '#3b4049'], [0.5, '#1a1d22'], [1, '#0a0b0d']], 1, 1)}${lg('r3fs', [[0, '#1f6fe5'], [1, '#0a2d6e']], 1, 1)}${rg('r3fg', [[0, '#5ff5d9', 0.55], [1, '#5ff5d9', 0]], 0.5, 0.5, 0.5)}</defs>
+      ${sh(100, 180, 62, 9)}
+      <rect x="58" y="16" width="96" height="160" rx="18" fill="#07080a"/><rect x="48" y="20" width="96" height="156" rx="18" fill="url(#r3fb)"/><rect x="52" y="24" width="10" height="148" rx="5" fill="#fff" opacity=".07"/>
+      <rect x="58" y="32" width="76" height="54" rx="6" fill="url(#r3fs)"/><rect x="66" y="40" width="34" height="10" rx="2" fill="#fff" opacity=".92"/><rect x="66" y="56" width="44" height="3.4" rx="1.7" fill="#bcd6ff" opacity=".7"/><rect x="66" y="64" width="30" height="3.4" rx="1.7" fill="#bcd6ff" opacity=".5"/>
+      <circle cx="120" cy="70" r="8" fill="#23b866"/><path d="M116 70l3 3 5-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="58" y="32" width="76" height="54" rx="6" fill="url(#r3gl)"/>
+      <circle cx="96" cy="132" r="34" fill="url(#r3fg)"/><rect x="72" y="106" width="48" height="52" rx="14" fill="#0e1a22"/>
+      <g fill="none" stroke="#5ff5d9" stroke-width="2.2" stroke-linecap="round"><path d="M84 146c-4-6-4-16 0-22a14 14 0 0 1 24 4"/><path d="M90 150c-3-6-4-14-1-20a8 8 0 0 1 14 4c1 6 0 12-2 16"/><path d="M96 152c-2-6-2-12-1-18"/><path d="M108 140c1 4 0 8-1 12"/></g>`,
+
+    /* اجتماع مرئي: شاشة بالمشاركين وكاميرا فوقها */
+    vconf: () => {
+      const tile = (x, y, bg, sk, sh2) => `<rect x="${x}" y="${y}" width="73" height="44" rx="3" fill="${bg}"/><circle cx="${x + 36.5}" cy="${y + 18}" r="8" fill="${sk}"/><path d="M${x + 22} ${y + 44}c0-11 6-16 14.5-16s14.5 5 14.5 16z" fill="${sh2}"/>`;
+      return `<defs>${SH}${GL}${lg('r3fr', [[0, '#454b54'], [0.45, '#1d2026'], [1, '#0b0c0f']])}${AL}</defs>
+      ${sh(100, 180, 84, 9)}
+      <path d="M90 140h20l4 30H86z" fill="url(#r3al)"/><ellipse cx="100" cy="171" rx="30" ry="5.5" fill="url(#r3al)"/>
+      <rect x="14" y="36" width="172" height="108" rx="7" fill="url(#r3fr)"/>
+      <rect x="20" y="42" width="160" height="96" rx="3" fill="#0b0f17"/>
+      ${tile(22, 44, '#2a3f66', '#f2c6a0', '#3b7deb')}${tile(105, 44, '#3d2a5c', '#d9a57b', '#e4499b')}${tile(22, 90, '#1f4d48', '#c68b62', '#19b9a6')}${tile(105, 90, '#5c3b22', '#f0c9a6', '#f3b33a')}
+      <rect x="80" y="122" width="40" height="11" rx="5.5" fill="#000" opacity=".55"/><circle cx="90" cy="127.5" r="3" fill="#fff"/><circle cx="100" cy="127.5" r="3" fill="#fff"/><circle cx="110" cy="127.5" r="3.4" fill="#e5484d"/>
+      <rect x="20" y="42" width="160" height="96" rx="3" fill="url(#r3gl)"/>
+      <rect x="78" y="20" width="44" height="18" rx="9" fill="#15181d"/><circle cx="100" cy="29" r="6.5" fill="#2b3038"/><circle cx="100" cy="29" r="4" fill="#1c3f7a"/><circle cx="98.6" cy="27.6" r="1.3" fill="#9cc8ff"/><circle cx="114" cy="29" r="1.8" fill="#2ef08a"/>`;
+    },
+
+    /* حقيبة حاسب محمول بحزامها */
+    laptopbag: () => `<defs>${SH}${lg('r3bg', [[0, '#3a4252'], [0.5, '#232936'], [1, '#141821']], 1, 1)}${lg('r3bp', [[0, '#465064'], [1, '#262c39']])}${AL}</defs>
+      ${sh(100, 178, 88, 10)}
+      <path d="M30 84C30 26 170 26 170 84" fill="none" stroke="#1c2029" stroke-width="7"/><path d="M30 84C30 30 170 30 170 84" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>
+      <path d="M74 66V52a10 10 0 0 1 10-10h32a10 10 0 0 1 10 10v14" fill="none" stroke="#151820" stroke-width="10" stroke-linecap="round"/>
+      <rect x="18" y="62" width="164" height="108" rx="16" fill="url(#r3bg)"/><rect x="18" y="62" width="164" height="14" rx="7" fill="#fff" opacity=".07"/>
+      <path d="M26 74h148" stroke="#9aa3ad" stroke-width="2.2" stroke-dasharray="2 2.4"/><rect x="138" y="70" width="14" height="9" rx="2.5" fill="url(#r3al)"/>
+      <rect x="36" y="98" width="128" height="62" rx="11" fill="url(#r3bp)"/><path d="M42 106h116" stroke="#9aa3ad" stroke-width="1.8" stroke-dasharray="2 2.4"/><rect x="60" y="102" width="12" height="8" rx="2" fill="url(#r3al)"/>
+      <rect x="86" y="124" width="28" height="16" rx="3" fill="#1a1e27"/><rect x="90" y="128" width="20" height="3" rx="1.5" fill="#9aa3ad"/>
+      <circle cx="24" cy="82" r="6" fill="none" stroke="url(#r3al)" stroke-width="3"/><circle cx="176" cy="82" r="6" fill="none" stroke="url(#r3al)" stroke-width="3"/>`,
+
+    /* سلك HDMI ملفوف بطرفيه */
+    hdmi: () => {
+      const plug = (x, y, rot) => `<g transform="rotate(${rot} ${x} ${y})"><rect x="${x - 13}" y="${y}" width="26" height="34" rx="6" fill="#1d2026"/><rect x="${x - 13}" y="${y}" width="26" height="6" rx="3" fill="#fff" opacity=".12"/><path d="M${x - 11} ${y}h22l-2 -16h-18z" fill="url(#r3al)"/><rect x="${x - 7}" y="${y - 12}" width="14" height="5" rx="1" fill="#2b3038"/></g>`;
+      return `<defs>${SH}${AL}</defs>
+      ${sh(100, 172, 84, 10)}
+      <g fill="none" stroke-linecap="round"><ellipse cx="100" cy="116" rx="62" ry="36" stroke="#15181d" stroke-width="9"/><ellipse cx="96" cy="110" rx="56" ry="32" stroke="#1d2026" stroke-width="9"/><ellipse cx="104" cy="122" rx="58" ry="32" stroke="#262b32" stroke-width="9"/>
+      <ellipse cx="96" cy="108" rx="56" ry="32" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+      <path d="M44 100C30 70 40 46 58 40" stroke="#1d2026" stroke-width="9"/><path d="M158 112c18-24 14-54-4-64" stroke="#1d2026" stroke-width="9"/></g>
+      ${plug(62, 40, -64)}${plug(150, 48, 22)}`;
+    },
+
+    /* مايكروفون اجتماعات على قاعدة */
+    mic: () => `<defs>${SH}${AL}${lg('r3mb', [[0, '#3b4049'], [1, '#0d0f12']])}${lg('r3mh', [[0, '#5b6370'], [0.5, '#2b3038'], [1, '#121418']], 1, 0)}</defs>
+      ${sh(100, 178, 64, 9)}
+      <path d="M100 160C100 120 86 96 112 64" fill="none" stroke="#1d2026" stroke-width="7" stroke-linecap="round"/><path d="M100 160C100 120 86 96 112 64" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="7" stroke-dasharray="1.5 3"/>
+      <rect x="46" y="152" width="108" height="22" rx="11" fill="url(#r3mb)"/><rect x="52" y="154" width="96" height="6" rx="3" fill="#fff" opacity=".12"/>
+      <rect x="64" y="162" width="26" height="6" rx="3" fill="#e5484d"/><circle cx="130" cy="165" r="4" fill="#2ef08a"/>
+      <g transform="rotate(28 118 52)"><rect x="104" y="18" width="28" height="58" rx="14" fill="url(#r3mh)"/>${Array.from({ length: 7 }, (_, i) => `<path d="M108 ${28 + i * 6}h20" stroke="#000" stroke-opacity=".45" stroke-width="2"/>`).join('')}<rect x="102" y="70" width="32" height="8" rx="4" fill="url(#r3al)"/><rect x="108" y="22" width="6" height="44" rx="3" fill="#fff" opacity=".18"/></g>`,
+
+    /* درع الحماية وعلامة الأمان */
+    shield: () => `<defs>${SH}${lg('r3sd', [[0, '#5db1f5'], [0.5, '#2a70b8'], [1, '#173f75']], 1, 1)}${lg('r3sg', [[0, '#ffffff', 0.5], [1, '#ffffff', 0]], 1, 1)}</defs>
+      ${sh(100, 182, 58, 9)}
+      <path d="M104 22l62 22v54q0 56-62 84-62-28-62-84V44z" fill="#0f2d57"/>
+      <path d="M100 16l62 22v54q0 56-62 84-62-28-62-84V38z" fill="url(#r3sd)"/>
+      <path d="M100 28l50 18v46q0 44-50 70-50-26-50-70V46z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.4"/>
+      <path d="M100 16v160q-62-28-62-84V38z" fill="url(#r3sg)"/>
+      <path d="M74 96l18 18 36-40" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`,
+
+    /* حساب مستخدم: بطاقة بصورة شخصية ومفتاح */
+    account: () => `<defs>${SH}${lg('r3ac', [[0, '#ffffff'], [1, '#e6ebf2']])}${lg('r3ah', [[0, '#5db1f5'], [1, '#2a70b8']], 1, 0)}${lg('r3ky', [[0, '#ffe49a'], [0.5, '#f3b33a'], [1, '#b5760c']], 1, 1)}</defs>
+      ${sh(100, 178, 84, 10)}
+      <rect x="28" y="40" width="152" height="112" rx="14" fill="#aeb7c2"/><rect x="22" y="34" width="152" height="112" rx="14" fill="url(#r3ac)"/>
+      <path d="M22 48a14 14 0 0 1 14-14h124a14 14 0 0 1 14 14v6H22z" fill="url(#r3ah)"/>
+      <circle cx="66" cy="96" r="26" fill="#dbe8fb"/><circle cx="66" cy="88" r="10" fill="#2a70b8"/><path d="M48 116c2-12 9-18 18-18s16 6 18 18" fill="#2a70b8"/>
+      <rect x="102" y="74" width="56" height="7" rx="3.5" fill="#2a70b8"/><rect x="102" y="88" width="44" height="5" rx="2.5" fill="#c3cddb"/><rect x="102" y="100" width="50" height="5" rx="2.5" fill="#c3cddb"/><rect x="102" y="112" width="30" height="5" rx="2.5" fill="#c3cddb"/>
+      <g transform="rotate(-30 150 150)"><circle cx="128" cy="150" r="16" fill="url(#r3ky)"/><circle cx="128" cy="150" r="6" fill="#fff"/><rect x="142" y="145" width="48" height="10" rx="3" fill="url(#r3ky)"/><rect x="172" y="153" width="7" height="10" rx="1.5" fill="#d9951d"/><rect x="182" y="153" width="7" height="8" rx="1.5" fill="#d9951d"/></g>`,
+
+    /* تثبيت برنامج: علبة البرنامج وسهم التنزيل */
+    install: () => `<defs>${SH}${lg('r3bf', [[0, '#9d83ff'], [1, '#5b3fd9']], 1, 1)}${lg('r3bt', [[0, '#c9bcff'], [1, '#9d83ff']])}${lg('r3bs', [[0, '#4a2db3'], [1, '#2e1a7a']])}${lg('r3dn', [[0, '#3ee08f'], [1, '#13994f']], 1, 1)}</defs>
+      ${sh(96, 176, 80, 10)}
+      <path d="M30 76l66-20 66 20-66 20z" fill="url(#r3bt)"/><path d="M30 76l66 20v76l-66-20z" fill="url(#r3bf)"/><path d="M162 76l-66 20v76l66-20z" fill="url(#r3bs)"/>
+      <path d="M44 106l38 11v22l-38-11z" fill="#fff" opacity=".9"/><path d="M48 112l26 7.5" stroke="#5b3fd9" stroke-width="3"/><path d="M48 120l20 6" stroke="#c9bcff" stroke-width="2.4"/>
+      <circle cx="64" cy="64" r="4" fill="#fff" opacity=".5"/>
+      <circle cx="146" cy="52" r="30" fill="#0a7a3c"/><circle cx="144" cy="48" r="30" fill="url(#r3dn)"/><path d="M144 30v30M131 48l13 14 13-14" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M128 66h32" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
+
+    /* رزمة ورق طباعة */
+    paper: () => `<defs>${SH}${lg('r3pf', [[0, '#ffffff'], [1, '#e1e6ec']])}${lg('r3pt', [[0, '#f8fafc'], [1, '#dfe5ec']])}${lg('r3ps', [[0, '#c9d0d8'], [1, '#9aa3ad']])}${lg('r3pb', [[0, '#3b8beb'], [1, '#1c56b0']], 1, 0)}</defs>
+      ${sh(100, 172, 90, 10)}
+      <path d="M18 98l92-22 74 18-92 24z" fill="url(#r3pt)"/><path d="M18 98l74 20v52l-74-20z" fill="url(#r3pf)"/><path d="M184 94l-92 24v52l92-24z" fill="url(#r3ps)"/>
+      ${Array.from({ length: 8 }, (_, i) => `<path d="M94 ${124 + i * 5.6}l88-23" stroke="#fff" stroke-opacity=".55" stroke-width="1.1"/>`).join('')}
+      <path d="M18 122l74 20v14l-74-20z" fill="url(#r3pb)"/><path d="M30 130l20 5.4" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <g transform="rotate(-7 100 86)"><path d="M34 84l78-19 62 15-78 20z" fill="#fff"/><path d="M34 84l78-19 62 15-78 20z" fill="none" stroke="#d6dce4" stroke-width="1.2"/>
+      <path d="M58 84l46-11M64 89l58-14M70 94l40-9.6" stroke="#c9d3e1" stroke-width="2.6" stroke-linecap="round"/><path d="M52 80l30-7.2" stroke="#3b8beb" stroke-width="3" stroke-linecap="round"/></g>`,
+
+    /* طابعة بطاقات تُخرج بطاقة */
+    cardprinter: () => `<defs>${SH}${WHITE}${lg('r3cp', [[0, '#5b6370'], [1, '#2b3038']])}${lg('r3cc', [[0, '#ffffff'], [1, '#eef2f7']])}${lg('r3ch', [[0, '#3b8beb'], [1, '#1c56b0']], 1, 0)}</defs>
+      ${sh(100, 178, 84, 10)}
+      <g transform="rotate(-8 100 60)"><rect x="62" y="26" width="78" height="52" rx="6" fill="url(#r3cc)"/><path d="M62 32a6 6 0 0 1 6-6h66a6 6 0 0 1 6 6v8H62z" fill="url(#r3ch)"/><circle cx="80" cy="56" r="9" fill="#cfe0f7"/><circle cx="80" cy="53" r="4" fill="#2a70b8"/><path d="M73 64c1-5 4-7 7-7s6 2 7 7" fill="#2a70b8"/><rect x="94" y="49" width="36" height="4" rx="2" fill="#2a70b8"/><rect x="94" y="58" width="28" height="3" rx="1.5" fill="#c3cddb"/><rect x="94" y="65" width="32" height="3" rx="1.5" fill="#c3cddb"/></g>
+      <rect x="34" y="80" width="140" height="82" rx="14" fill="#a3acb7"/><rect x="28" y="74" width="140" height="82" rx="14" fill="url(#r3wh)"/>
+      <rect x="54" y="76" width="92" height="9" rx="4.5" fill="#2a2f37"/>
+      <rect x="40" y="96" width="116" height="20" rx="10" fill="url(#r3cp)"/><rect x="48" y="104" width="66" height="4" rx="2" fill="#1a1d22"/><circle cx="138" cy="106" r="4" fill="#2ef08a"/>
+      <rect x="52" y="132" width="92" height="8" rx="4" fill="#d3d9e0"/><rect x="60" y="134" width="76" height="3" rx="1.5" fill="#2a2f37"/>`,
+
+    /* قارئ باركود بشعاعه وملصق */
+    barcode: () => `<defs>${SH}${lg('r3bb', [[0, '#5b6370'], [0.5, '#2b3038'], [1, '#121418']], 1, 1)}${lg('r3bl', [[0, '#ff4d4f', 0.55], [1, '#ff4d4f', 0]], 1, 0)}</defs>
+      ${sh(108, 178, 84, 10)}
+      <rect x="10" y="126" width="74" height="44" rx="5" fill="#fff"/><rect x="10" y="126" width="74" height="44" rx="5" fill="none" stroke="#d6dce4"/>
+      ${[0, 4, 7, 12, 15, 17, 22, 26, 28, 33, 37, 40, 44, 48, 51, 55, 58].map((x, i) => `<rect x="${18 + x * 1.1}" y="132" width="${i % 3 ? 1.8 : 3}" height="26" fill="#1a1d22"/>`).join('')}<rect x="18" y="161" width="58" height="3" rx="1" fill="#9aa3ad"/>
+      <path d="M58 66L16 138h60z" fill="url(#r3bl)"/><path d="M18 146h62" stroke="#ff4d4f" stroke-width="2" stroke-linecap="round"/>
+      <g transform="rotate(16 126 110)"><rect x="112" y="78" width="34" height="92" rx="14" fill="url(#r3bb)"/><rect x="118" y="86" width="8" height="74" rx="4" fill="#fff" opacity=".1"/></g>
+      <path d="M68 44h88a20 20 0 0 1 20 20v8a16 16 0 0 1-16 16H72a14 14 0 0 1-14-14V54a10 10 0 0 1 10-10z" fill="url(#r3bb)"/><path d="M72 48h84a16 16 0 0 1 16 16" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="3"/>
+      <rect x="54" y="52" width="10" height="28" rx="4" fill="#c62828"/><rect x="56" y="54" width="4" height="24" rx="2" fill="#ff8a80" opacity=".7"/>
+      <rect x="120" y="58" width="36" height="12" rx="6" fill="#f3b33a"/><path d="M110 88l-6 18h12z" fill="#1d2026"/>`,
+
+    /* نقطة وصول لاسلكية وموجاتها */
+    wifi: () => `<defs>${SH}${WHITE}${lg('r3ws', [[0, '#c9d0d8'], [1, '#8d969f']])}</defs>
+      ${sh(100, 170, 72, 9)}
+      <g fill="none" stroke-linecap="round"><path d="M70 90a42 42 0 0 1 60 0" stroke="#2d7ff0" stroke-width="9"/><path d="M48 68a74 74 0 0 1 104 0" stroke="#2d7ff0" stroke-width="9" opacity=".7"/><path d="M26 46a106 106 0 0 1 148 0" stroke="#2d7ff0" stroke-width="9" opacity=".4"/></g>
+      <path d="M32 132v12q0 18 68 18t68-18v-12z" fill="url(#r3ws)"/>
+      <ellipse cx="100" cy="132" rx="68" ry="20" fill="url(#r3wh)"/><ellipse cx="100" cy="128" rx="50" ry="11" fill="#fff" opacity=".7"/>
+      <ellipse cx="100" cy="132" rx="12" ry="4" fill="#2d7ff0"/><ellipse cx="100" cy="132" rx="22" ry="7" fill="none" stroke="#2d7ff0" stroke-opacity=".35" stroke-width="2"/>`,
+
+    /* كاميرا تصوير احترافية */
+    camera: () => `<defs>${SH}${lg('r3cm', [[0, '#3b4049'], [0.5, '#1a1d22'], [1, '#0a0b0d']], 1, 1)}${rg('r3cl', [[0, '#7fb4ff'], [0.35, '#1c3f7a'], [1, '#05080f']], 0.4, 0.35, 0.7)}${AL}</defs>
+      ${sh(100, 174, 88, 10)}
+      <path d="M72 46h56l10 18H62z" fill="#262b32"/><rect x="86" y="50" width="28" height="8" rx="2" fill="#4a525e"/>
+      <rect x="40" y="48" width="22" height="9" rx="3" fill="#2b3038"/><circle cx="148" cy="52" r="7" fill="url(#r3al)"/>
+      <rect x="18" y="60" width="164" height="100" rx="16" fill="url(#r3cm)"/><rect x="18" y="60" width="164" height="16" rx="8" fill="#fff" opacity=".08"/>
+      <rect x="150" y="70" width="28" height="84" rx="12" fill="#121418"/>${Array.from({ length: 6 }, (_, i) => `<path d="M154 ${82 + i * 11}h20" stroke="#2b3038" stroke-width="3"/>`).join('')}
+      <circle cx="96" cy="110" r="44" fill="url(#r3al)"/><circle cx="96" cy="110" r="38" fill="#15181d"/><circle cx="96" cy="110" r="30" fill="#2b3038"/><circle cx="96" cy="110" r="24" fill="url(#r3cl)"/>
+      <path d="M82 98a18 18 0 0 1 16-8" stroke="#fff" stroke-opacity=".7" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="104" cy="118" r="3" fill="#9cc8ff" opacity=".6"/>
+      <circle cx="36" cy="76" r="5" fill="#e5484d"/>`,
+
+    /* موزّع منافذ (Hub) وسلكه */
+    hub: () => `<defs>${SH}${lg('r3hb', [[0, '#d9dee4'], [0.5, '#a9b2bd'], [1, '#7b848f']])}${lg('r3ht', [[0, '#f1f4f7'], [1, '#c9d0d8']])}${AL}</defs>
+      ${sh(100, 166, 92, 10)}
+      <path d="M24 110c-14-8-14-30 4-38s26-30 12-44" fill="none" stroke="#2b3038" stroke-width="6" stroke-linecap="round"/><rect x="32" y="14" width="16" height="22" rx="5" fill="#2b3038"/><rect x="35" y="6" width="10" height="10" rx="3" fill="url(#r3al)"/>
+      <path d="M26 96l20-12h146l-14 12z" fill="url(#r3ht)"/>
+      <rect x="20" y="96" width="160" height="52" rx="12" fill="url(#r3hb)"/><rect x="24" y="100" width="152" height="10" rx="5" fill="#fff" opacity=".35"/>
+      ${[38, 64, 90].map((x) => `<rect x="${x}" y="118" width="20" height="10" rx="1.5" fill="#1d2026"/><rect x="${x + 3}" y="121" width="14" height="4" fill="#2d7ff0"/>`).join('')}
+      <rect x="118" y="119" width="16" height="8" rx="4" fill="#1d2026"/><path d="M142 118h22l-3 10h-16z" fill="#1d2026"/><circle cx="170" cy="138" r="2.4" fill="#2ef08a"/>`
+  };
+  /* كلمات بحث مخفية: لا تظهر أسماء تحت الأيقونات، لكن البحث يجدها */
+  const KW = {
+    ipadcase: 'قلاب قلابات غلاف أغلفة جراب حافظة ايباد آيباد تابلت جهاز لوحي ipad case cover',
+    tablet: 'ايباد آيباد تابلت جهاز لوحي قلم ipad tablet pencil',
+    smartphone: 'جوال هاتف ذكي موبايل آيفون phone mobile iphone',
+    charger: 'شاحن شواحن محول أسلاك charger adapter',
+    kbmouse: 'لوحة مفاتيح كيبورد ماوس فأرة ملحقات keyboard mouse',
+    projector: 'بروجكتر داتا شو جهاز عرض projector',
+    smartboard: 'سبورة ذكية شاشة تفاعلية شاشة عرض smart board display tv',
+    usb: 'فلاش ذاكرة يو اس بي usb flash',
+    extdrive: 'قرص صلب خارجي هارد ديسك تخزين hard disk drive',
+    ups: 'يو بي اس طاقة احتياطية بطارية كهرباء ups power',
+    fingerprint: 'بصمة جهاز البصمة حضور وانصراف دوام fingerprint attendance',
+    vconf: 'اجتماع مرئي اتصال مرئي زوم تيمز كاميرا ويب video conference zoom teams webcam',
+    laptopbag: 'حقيبة شنطة لابتوب حاسب محمول bag',
+    hdmi: 'سلك كابل اتش دي ام اي hdmi cable',
+    mic: 'مايكروفون مايك صوتيات قاعة mic microphone',
+    shield: 'حماية أمن معلومات فيروسات مكافح antivirus security',
+    account: 'حساب مستخدم صلاحيات دخول هوية account user',
+    install: 'تثبيت برنامج برامج تنزيل تحديث install software',
+    paper: 'ورق طباعة رزمة أوراق paper',
+    cardprinter: 'طابعة بطاقات بطاقة هوية card printer',
+    barcode: 'باركود قارئ ماسح barcode scanner',
+    wifi: 'واي فاي لاسلكي نقطة وصول انترنت wifi access point',
+    camera: 'كاميرا تصوير تغطية إعلام camera',
+    hub: 'منافذ موزع يو اس بي توصيل hub dock'
+  };
+  const GLOW = { ipadcase: '45,99,180', tablet: '45,127,240', smartphone: '200,80,192', charger: '148,163,184', kbmouse: '100,116,139', projector: '234,179,8', smartboard: '125,92,242', usb: '42,112,184', extdrive: '35,179,231', ups: '243,179,58', fingerprint: '20,184,166', vconf: '59,125,235', laptopbag: '71,85,105', hdmi: '71,85,105', mic: '220,38,38', shield: '42,112,184', account: '59,130,246', install: '125,92,242', paper: '59,139,235', cardprinter: '28,86,176', barcode: '255,77,79', wifi: '45,127,240', camera: '100,116,139', hub: '148,163,184' };
+  return { D, KW, GLOW };
+})();
+R3X.kw = (ref) => { const s = String(ref || ''); return s.startsWith('r3d:') ? R3X.KW[s.slice(4)] || '' : ''; };
+{
+  const g0 = R3D.get, cache = new Map(); let seq = 0;
+  R3D.get = (name, cls = '', label = '') => {
+    if (!R3X.D[name]) return g0(name, cls, label);
+    if (!cache.has(name)) { const r = R3X.D[name](), m = r.indexOf('class="r3-sh"'), e = m < 0 ? -1 : r.indexOf('/>', m) + 2; cache.set(name, e > 1 ? `${r.slice(0, e)}<g class="r3-obj">${r.slice(e)}</g>` : r); }
+    const u = `x${(seq = (seq + 1) % 1e9).toString(36)}`;
+    return `<svg class="iso img3d r3d ${cls}" viewBox="0 0 200 200" role="img" aria-label="${esc(label || '')}" focusable="false">${cache.get(name).replace(/(id="|url\(#|href="#)r3/g, `$1r3${u}_`)}</svg>`;
+  };
+  Object.keys(R3X.D).forEach((n) => { if (!R3D.names.includes(n)) R3D.names.push(n); });
+  Object.assign(R3D.GLOW, R3X.GLOW);
+}
+/* منتقي الصور: الأيقونة وحدها بلا اسم ولا وسم، والبحث بالاسم الداخلي والكلمات المخفية */
+UI.imgPickItems = (name, value, mode = '') => {
+  const all = [...ImgLib.custom.map((c) => [`lib:${c.id}`, c.name, c.photo ? 2 : 1]), ...ImgLib.builtins(mode)];
+  return html`${all.map(([ref, label, up]) => html`<label class="ipk${up === 2 ? ' is-photo' : up === 1 ? ' is-up' : ''}" data-q="${label} ${ref} ${R3X.kw(ref)}"><input type="radio" name="${name}" value="${ref}"${value === ref ? raw(' checked') : ''}><span>${raw(ImgLib.html(ref, '', ''))}</span></label>`)}`;
+};
 
 boot();
 })();
