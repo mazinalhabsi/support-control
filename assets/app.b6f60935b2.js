@@ -11140,6 +11140,7 @@ Pages.monitor = async (ctx) => {
       <section class="tv2-queue"><div class="tv2-qhead"><h2>${h3d('inbox', 'amber')} قائمة الوصول</h2><div class="tv2-cats" data-cats></div><span class="tv2-qinfo"><span class="tv2-faint" data-qinfo></span><span class="tv2-dots" data-dots></span></span></div><div class="tv2-prog" data-prog hidden><i></i></div><div class="tv2-rows" data-rows></div></section>
       <aside class="tv2-side">
         <section class="tv2-card"><h3>${h3d('pulse', 'teal')} حالة الخدمات<small class="tv2-hsum" data-svcsum></small></h3><div class="tv2-svcs" data-svcs></div></section>
+        <section class="tv2-card tv2-loanc" data-loanc hidden><h3>${h3d('key', 'orange')} العهد المعارة<small class="tv2-hsum" data-loansum></small></h3><div class="tv2-loans" data-loans></div></section>
         <section class="tv2-card tv2-newsc" data-newsc><h3>${h3d('media', 'amber')} التعاميم والتوضيحات<small class="tv2-hsum" data-newssum></small></h3><div class="tv2-news" data-news></div></section>
         <section class="tv2-card tv2-teamc" data-teamc><h3>${h3d('team', 'violet')} <span data-teamh>الفريق المتواجد</span></h3><div class="tv2-team" data-team></div></section>
       </aside>
@@ -11216,6 +11217,7 @@ Pages.monitor = async (ctx) => {
     nc.classList.toggle('empty', !st.news);
   };
   const load = async () => {
+    await TVL.refresh().catch(() => {});
     const [allT, allC, svcs, anns] = await Promise.all([DB.getAll('tickets'), DB.getAll('chats'), Data.svc.list().then(SVCU), DB.getAll('announcements')]);
     const tickets = allT.filter(MonScope.ticket), chats = allC.filter(MonScope.chat);
     if (!ctx.alive()) return;
@@ -11288,6 +11290,7 @@ Pages.monitor = async (ctx) => {
     tickets.filter((x) => (x.resolvedAt || 0) >= tn - H2).forEach((x) => ev.push([x.resolvedAt, 'check', 'teal', `تم حل: ${x.title}${x.assigneeId ? ` — ${Data.userName(x.assigneeId)}` : ''}`, cart(x)]));
     open.filter((x) => x.dueAt && x.dueAt < tn).slice(0, 5).forEach((x) => ev.push([x.dueAt, 'clock', 'red', `تجاوز الموعد: ${x.number} ${x.title}`, cart(x)]));
     live.forEach((a) => ev.push([a.createdAt, 'bell', 'brass', a.title, UI.icon(`o3d:${TV_K3D[a.kind] || 'media'}:${a.level === 'critical' ? 'red' : 'amber'}`)]));
+    TVL.ticker(ev, tn);
     const items = ev.sort((a, b) => b[0] - a[0]).slice(0, 14), key = items.map((x) => x[3]).join('|') || '-';
     const track = $v('[data-ticker]');
     if (track && track.dataset.key !== key) {
@@ -11301,6 +11304,7 @@ Pages.monitor = async (ctx) => {
     if (st.fresh.length) TvAlert.show(st.fresh);
     TvSound.tick(st, { open, tickets, svcs, live });
     if (st.fnotes.length) { TvAlert.note(st.fnotes); TvSound.note(st, st.fnotes); }
+    try { TVL.after(st, $v); } catch (e) { console.warn('tv loans', e); }
   };
   UI.on(ctx.view, 'click', '[data-act="exit"]', (e, el) => { if (!isMonitor) { Router.go('/dashboard'); return; } if (el.classList.contains('busy')) return; el.classList.add('busy'); Shell.logout(); });
   UI.on(ctx.view, 'click', '[data-act="full"]', () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (_) { /* تجاهل */ } });
@@ -11325,7 +11329,7 @@ Pages.monitor = async (ctx) => {
   window.addEventListener('resize', onResize);
   ctx.onCleanup(() => { clearInterval(iClock); clearInterval(iDate); clearInterval(iPage); clearInterval(iLoad); clearInterval(iTheme); clearInterval(iSide); clearInterval(iShift); clearTimeout(idle); document.removeEventListener('mousemove', hideCursor); window.removeEventListener('resize', onResize); document.body.classList.remove('tv-cursor'); });
   const again = debounce(() => { if (ctx.alive()) load(); }, 1500);
-  ['tickets', 'chat', 'status', 'sync', 'users'].forEach((ev) => ctx.onCleanup(Bus.on(ev, again)));
+  ['tickets', 'chat', 'status', 'sync', 'users', 'inventory'].forEach((ev) => ctx.onCleanup(Bus.on(ev, again)));
   await load();
 };
 
@@ -32221,6 +32225,76 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 90: العهد المعارة في شاشة العرض، وتنبيه عند انقضاء المدة ══════════
+   ١) بطاقة «العهد المعارة» بجانب حالة الخدمات: عددها وما انتهت مدته، وأشدها إلحاحاً بالجهاز ورقمه، والمستعير وإدارته، والمتأخر أو المتبقي.
+   ٢) في شريط المستجدات: ما انتهت مدته وما ينتهي اليوم.
+   ٣) تنبيه كبير يُرى من بعيد، بصوت ونطق (إن كان مفعّلاً)، لكل عهدة يوم انتهاء مدتها وعند تجاوزها، مرة في اليوم لكل عهدة:
+      فتنبّه الشاشة صباح كل يوم بما زال متأخراً. يُوقف من «الأصوات والتنبيهات» (حدث «عهدة معارة انتهت مدتها»).
+   ٤) الشاشة المحددة بإدارات لا تعرض إلا عهد تلك الإدارات. */
+SND_TV_DEF.loan = 1;
+TV_EVENTS.push(['loan', 'عهدة معارة انتهت مدتها', 'warn']);
+const TVL = {
+  rows: [],
+  async refresh() {
+    const deps = MonScope.cfg().departments || [];
+    TVL.rows = (await LNB.list()).filter((r) => r.kind === 'loan' && (!deps.length || deps.includes(r.dep)));
+    return TVL.rows;
+  },
+  state(r) { const d = BW.daysLeft(r); return d == null ? 'open' : d < 0 ? 'late' : d === 0 ? 'today' : d <= 2 ? 'soon' : 'ok'; },
+  label(r) { const d = BW.daysLeft(r); return d == null ? 'بلا موعد إرجاع' : d < 0 ? `انتهت مدتها · متأخرة ${arCount(-d, AR.day)}` : d === 0 ? 'تنتهي مدتها اليوم' : d === 1 ? 'تنتهي غداً' : `متبقٍ ${arCount(d, AR.day)}`; },
+  tone: (k) => ({ late: 'red', today: 'amber', soon: 'amber', ok: 'teal', open: 'sky' }[k]),
+  what: (r) => `${r.name}${r.sns.length ? ` (${r.sns.slice(0, 2).join('، ')}${r.sns.length > 2 ? '…' : ''})` : ''}`,
+  /* أخبار الشريط: أحدث من أخبار البلاغات فتظهر دائماً */
+  ticker(ev, tn) {
+    const late = TVL.rows.filter((r) => TVL.state(r) === 'late'), today = TVL.rows.filter((r) => TVL.state(r) === 'today'), art = (r) => UI.illu(itemIllu(r.item), 'mini');
+    late.slice(0, 3).forEach((r, i) => ev.push([tn - 1000 * (i + 1), 'clock', 'red', `انتهت مدة إعارة: ${TVL.what(r)} — لدى ${r.who}${r.dep ? ` (${Data.nameOf('departments', r.dep, '')})` : ''}، متأخرة ${arCount(-BW.daysLeft(r), AR.day)}`, art(r)]));
+    if (late.length > 3) ev.push([tn - 4000, 'clock', 'red', `و${arCount(late.length - 3, ['عهدة أخرى', 'عهدتان أخريان', 'عهد أخرى', 'عهدة أخرى'])} انتهت مدتها`, '']);
+    today.slice(0, 2).forEach((r, i) => ev.push([tn - 5000 - 1000 * i, 'flag', 'amber', `تنتهي اليوم مدة إعارة: ${TVL.what(r)} — لدى ${r.who}`, art(r)]));
+  },
+  card(r) {
+    const k = TVL.state(r);
+    const d = BW.daysLeft(r), short = d == null ? 'بلا موعد' : d < 0 ? `متأخرة ${arCount(-d, AR.day)}` : d === 0 ? 'تنتهي اليوم' : d === 1 ? 'تنتهي غداً' : `متبقٍ ${arCount(d, AR.day)}`;
+    return html`<article class="tv2-ann tv2-loan tone-${TVL.tone(k)}" title="${TVL.label(r)}"><span class="tv2-lart">${UI.illu(itemIllu(r.item), 'mini')}</span><div class="grow" style="min-width:0"><b>${r.name}${r.sns.length ? html` <code class="ltr">${r.sns[0]}</code>` : ''}</b><p>${r.who}${r.dep ? ` · ${Data.nameOf('departments', r.dep, '')}` : ''}</p></div><em class="tv2-lst">${UI.icon(k === 'late' ? 'alert' : 'clock')} ${short}</em></article>`;
+  },
+  /* بعد كل تحديث للشاشة: البطاقة، ثم التنبيه */
+  after(st, $v) {
+    const box = $v('[data-loans]'), sec = $v('[data-loanc]'), sum = $v('[data-loansum]');
+    const rows = TVL.rows, late = rows.filter((r) => TVL.state(r) === 'late'), urgent = rows.filter((r) => ['late', 'today', 'soon'].includes(TVL.state(r)));
+    if (sec) sec.hidden = !rows.length;
+    if (sum) { sum.textContent = rows.length ? `${fmtNum(rows.length)} معارة${late.length ? ` · ${fmtNum(late.length)} انتهت مدتها` : ''}` : ''; sum.classList.toggle('tv2-lsum-late', !!late.length); }
+    if (box) { const n = innerHeight >= 1200 ? 4 : innerHeight >= 1000 ? 3 : innerHeight >= 900 ? 2 : 1, show = (urgent.length ? urgent : rows).slice(0, n); box.innerHTML = String(html`${show.map(TVL.card)}${rows.length > show.length ? html`<p class="tv2-lmore">و${fmtNum(rows.length - show.length)} غيرها${urgent.length > show.length ? ` (${fmtNum(urgent.length - show.length)} منها تنتهي قريباً أو انتهت)` : ''}</p>` : ''}`); }
+    TVL.alert(st);
+  },
+  /* مرة في اليوم لكل عهدة يوم انتهاء مدتها أو بعد انقضائها */
+  memoKey: () => `sq_tv_loans_${dateInput(now())}`,
+  alert(st) {
+    const c = TvSound.cfg(); if (c.loan === 0 || !document.body.classList.contains('tv-mode')) return;
+    if (document.getElementById('tvAlert') || document.getElementById('tvLoanAlert')) return; /* لا تزاحم بطاقة البلاغ الجديد: تنتظر التحديث التالي */
+    const memo = new Set(lsGet(TVL.memoKey(), [])), due = TVL.rows.filter((r) => ['late', 'today'].includes(TVL.state(r)) && !memo.has(`${r.id}:${TVL.state(r)}`));
+    if (!due.length) return;
+    due.forEach((r) => memo.add(`${r.id}:${TVL.state(r)}`)); lsSet(TVL.memoKey(), [...memo]);
+    const late = due.filter((r) => TVL.state(r) === 'late'), top = late[0] || due[0], rest = due.filter((r) => r !== top), isLate = TVL.state(top) === 'late';
+    if (TvAlert.enabled()) {
+      const ms = 25000, el = document.createElement('div');
+      el.id = 'tvLoanAlert'; el.className = 'tv-alert tv-loan-alert'; el.setAttribute('role', 'alert'); el.style.setProperty('--t', `var(--${isLate ? 'red' : 'amber'})`);
+      el.innerHTML = String(html`<div class="tv-alert-card"><div class="tv-alert-ic has-cat">${UI.illu(itemIllu(top.item), 'tva-cat')}<i class="tva-badge">${UI.icon(isLate ? 'alert' : 'clock')}</i></div><div class="grow" style="min-width:0">
+        <span class="tv-alert-kicker">${isLate ? 'انتهت مدة إعارة' : 'تنتهي اليوم مدة إعارة'}${rest.length ? ` · ومعها ${fmtNum(rest.length)} غيرها` : ''}</span><h2>${TVL.what(top)}</h2>
+        <p>لدى ${top.who}${top.dep ? ` · ${Data.nameOf('departments', top.dep, '')}` : ''}</p>
+        <div class="tv-alert-meta">${top.ref ? html`<span class="ltr">${top.ref}</span>` : ''}<span>${UI.icon('calendar')} منذ ${fmtDate(top.since)}</span><span>${UI.icon('flag')} ${TVL.label(top)}</span>${top.byId ? html`<span>${UI.icon('swap')} سلّمها ${Data.userName(top.byId)}</span>` : ''}</div>
+        ${rest.length ? html`<ul class="tv-alert-more">${rest.slice(0, 3).map((r) => html`<li><b>${TVL.what(r)}</b><small>${r.who} · ${TVL.label(r)}</small></li>`)}</ul>` : ''}
+        </div></div><i class="tv-alert-bar" style="animation-duration:${ms}ms"></i><small class="tv-alert-hint">المس الشاشة للإغلاق</small>`);
+      const close = () => { clearTimeout(el._t); el.remove(); };
+      el.addEventListener('click', close); el._t = setTimeout(close, ms);
+      document.body.appendChild(el);
+    }
+    if (st.sound) {
+      Snd.play(isLate ? 'urgent' : 'warn', { ...TvSound.opts(), repeat: 1 });
+      if (c.speak) TvSound.say(`${isLate ? 'انتهت مدة إعارة' : 'تنتهي اليوم مدة إعارة'} ${top.name} لدى ${top.who}${rest.length ? `، ومعها ${arCount(rest.length, ['عهدة أخرى', 'عهدتان أخريان', 'عهد أخرى', 'عهدة أخرى'])}` : ''}`, 1400);
+    }
+  }
+};
+{ const tvl0 = TvAlert.hide.bind(TvAlert); TvAlert.hide = () => { tvl0(); const el = document.getElementById('tvLoanAlert'); if (el) el.remove(); }; }
 
 /* ══════════ الجولة 89: العهد المعارة في لوحة القيادة، وإشعار انتهاء المدة لكل المعنيين ══════════
    ١) لوحة «العهد المعارة» للفنيين ومدير الدعم والمشرف (ومن يملك العهد): كل ما أُعير من المخزن أو سُلّم استخداماً مؤقتاً،

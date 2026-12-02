@@ -8821,3 +8821,17 @@ html[data-lite="1"] .ct3-card{transform:none!important}
 .lnb-sns small{font-size:11px;opacity:.7}
 .lnb-acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
 .lnb-more{margin-top:8px}
+/* الجولة 90: العهد المعارة في شاشة العرض */
+.tv2-loanc{flex:none}
+.tv2-loans{display:flex;flex-direction:column;gap:8px}
+.tv2-loan{align-items:center}
+.tv2-loan .tv2-lart{flex:none;width:42px;height:42px;display:grid;place-items:center}
+.tv2-loan .tv2-lart>*{max-width:42px;max-height:42px}
+.tv2-loan b code{font-size:12px;font-weight:600;opacity:.8;margin-inline-start:6px}
+.tv2-loan p{-webkit-line-clamp:1}
+.tv2-lmore{margin:4px 2px 0;font-size:12.5px;color:var(--tv-ink2,#C6D2E3)}
+.tv2-hsum.tv2-lsum-late{color:rgb(var(--red))}
+.tv2-loan{padding:9px 12px;gap:10px}
+.tv2-loan b{font-size:15px;-webkit-line-clamp:1}
+.tv2-loan p{margin-top:2px;font-size:12.5px}
+.tv2-loan em.tv2-lst{flex:none;margin:0;font-size:12.5px;font-weight:700;white-space:nowrap;align-self:center}
