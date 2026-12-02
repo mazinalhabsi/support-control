@@ -7095,7 +7095,7 @@ Pages.scanLookup = async () => {
   const asset = await Data.assets.bySerialOrTag(code);
   if (asset) {
     UI.toast(`${asset.serial}${asset.tag ? ` — أصل ${asset.tag}` : ''}: ${ASSET_STATUS[asset.status].label}`);
-    await Pages.deviceModal(asset.itemId, asset.status === 'issued' ? { departmentId: asset.departmentId } : {});
+    await Pages.assetDetail(asset.id);
     return asset;
   }
   const items = (await DB.getAll('items')).filter((i) => normalizeAr(`${i.sku} ${i.name} ${i.model || ''}`).includes(normalizeAr(code)));
@@ -10717,7 +10717,8 @@ Pages.healthPanel = async () => {
 /* أجهزتي: عهدة الموظف مع الإبلاغ المباشر */
 Pages.myDevicesPanel = async () => {
   const u = Auth.user; if (!u) return '';
-  const assets = (await DB.getAll('assets')).filter((a) => ['issued', 'loaned'].includes(a.status) && (a.holderId === u.id || (!a.holderId && u.departmentId && a.departmentId === u.departmentId && u.role === 'department')));
+  const actLoans = new Set((await DB.getAll('loans', 'status', KR('active')).catch(() => [])).map((l) => l.id));
+  const assets = (await DB.getAll('assets')).filter((a) => (a.status !== 'loaned' || !a.loanId || actLoans.has(a.loanId)) && ['issued', 'loaned'].includes(a.status) && (a.holderId === u.id || (!a.holderId && u.departmentId && a.departmentId === u.departmentId && u.role === 'department')));
   if (!assets.length) return '';
   const items = new Map((await DB.getAll('items')).map((i) => [i.id, i]));
   return UI.panel({ title: 'أجهزتي', icon: 'display', sub: 'الأجهزة المسجلة بعهدتك أو في إدارتك', body: html`<div class="list">${assets.slice(0, 8).map((a) => { const it = items.get(a.itemId) || {}; return html`<div class="list-row">${UI.illu(itemIllu(it), 'mini')}<div class="grow ellipsis"><b>${it.name || 'جهاز'}</b><div class="t-sub ltr" style="text-align:start">${a.serial}${a.tag ? ` · ${a.tag}` : ''}</div></div><button class="btn btn-sm btn-soft" data-report="${a.id}">${UI.icon('alert')} بلّغ عن عطل</button></div>`; })}</div>` });
@@ -10897,7 +10898,7 @@ Pages.quickScan = async () => {
   /* الصرف والإعارة السريعة عبر السلة: يُضاف الجهاز الممسوح، ويمكن إضافة الشاشة والملحقات معه بسند واحد */
   if (res === 'issue' || res === 'loan') { Cart.load(); await Cart.addUnit(a); await Pages.cartModal(res); }
   else if (res === 'maint') await Pages.maintSendModal(a.itemId, { departmentId: a.departmentId });
-  else if (res === 'device') await Pages.deviceModal(a.itemId, a.departmentId ? { departmentId: a.departmentId } : {});
+  else if (res === 'device') await (['issued', 'loaned'].includes(a.status) ? Pages.deviceModal(a.itemId, { ...(a.departmentId ? { departmentId: a.departmentId } : {}), only: new Set([a.id]), serial: a.serial || '', host: a.host || '' }) : Pages.assetDetail(a.id));
 };
 document.addEventListener('click', (e) => { if (e.target.closest('[data-quickscan]')) { e.preventDefault(); Pages.quickScan(); } });
 
@@ -30457,14 +30458,15 @@ const OPV = {
     const sns = (await Promise.all((l.assetIds || []).map((a) => DB.get('assets', a)))).filter(Boolean).map((a) => a.serial).filter(Boolean);
     const v = v0 || { id: '', number: l.number, type: 'loan', at: l.issuedAt, userId: l.userId, holder: l.borrower, holderId: l.borrowerId || '', departmentId: l.departmentId, dueAt: l.dueAt, note: l.note || '', warehouseLabel: Data.nameOf('warehouses', l.warehouseId, ''), lines: [{ itemId: l.itemId, name: l.itemName || (it && it.name) || '', brand: (it && it.brand) || '', model: (it && it.model) || '', sku: (it && it.sku) || '', unit: (it && it.unit) || 'قطعة', qty: l.qty, serials: sns }], loanIds: [l.id], units: l.qty };
     const rets = mvs.filter((m) => m.type === 'loan_return' && m.ref === l.number).sort((a, b) => a.at - b.at);
+    const units = (await Promise.all((l.assetIds || []).map((x) => DB.get('assets', x)))).filter(Boolean), hist = await LHX.loanHistory(l, units);
     const t = now(), late = l.status === 'active' && l.dueAt && l.dueAt < t, left = l.dueAt ? Math.ceil((l.dueAt - t) / DAY) : null, rq = Number(l.returnedQty) || 0, q = Number(l.qty) || 1;
     const [tone, ic, lbl] = l.status === 'returned' ? ['teal', 'check', 'أُرجعت بالكامل'] : late ? ['red', 'alert', `متأخرة ${arCount(-left, AR.day)}`] : !l.dueAt ? ['violet', 'clipboard', 'عهدة دائمة'] : left <= 0 ? ['amber', 'clock', 'موعد إرجاعها اليوم'] : ['sky', 'clock', `نشطة · متبقٍ ${arCount(left, AR.day)}`];
     const top = html`<div class="opv-st tone-${tone}"><div class="opv-sh">${UI.icon(ic)}<b>${lbl}</b><span class="grow"></span><span class="ltr faint">${l.number}</span></div>
       <div class="opv-pr"><span>أُرجع ${fmtNum(rq)} من ${fmtNum(q)}</span><div class="progress tone-${rq >= q ? 'teal' : 'sky'}"><i style="width:${Math.round((rq / q) * 100)}%"></i></div></div>
       <dl class="opv-dl"><div><dt>سُلّمت</dt><dd>${fmtDateTime(l.issuedAt)}</dd></div><div><dt>موعد الإرجاع</dt><dd>${l.dueAt ? fmtDate(l.dueAt) : 'دائمة'}</dd></div>${l.returnedAt ? html`<div><dt>أُرجعت</dt><dd>${fmtDateTime(l.returnedAt)}</dd></div>` : ''}${l.userId ? html`<div><dt>سلّمها</dt><dd>${Data.userName(l.userId)}</dd></div>` : ''}</dl>
       ${rets.length ? html`<h5 class="opv-h5">${UI.icon('undo')} الإرجاع</h5><ul class="opv-rets">${rets.map((m) => html`<li><b>${fmtNum(m.qty)}</b><span>${fmtDateTime(m.at)}</span><small>${[m.note, m.userId ? Data.userName(m.userId) : ''].filter(Boolean).join(' · ')}</small></li>`)}</ul>` : ''}
-      ${v0 && (v0.loanIds || []).length > 1 ? html`<p class="opv-in">${UI.icon('file')} ضمن السند <b class="ltr">${v0.number}</b> مع ${fmtNum(v0.loanIds.length - 1)} عهدة أخرى</p>` : ''}</div>`;
-    const acts = [{ label: 'فتح الصنف', kind: 'ghost', icon: 'box', handler: () => { Router.go(`/inventory/items/${l.itemId}`); return true; } }];
+      ${v0 && (v0.loanIds || []).length > 1 ? html`<p class="opv-in">${UI.icon('file')} ضمن السند <b class="ltr">${v0.number}</b> مع ${fmtNum(v0.loanIds.length - 1)} عهدة أخرى</p>` : ''}${hist}</div>`;
+    const acts = [...(units.length === 1 ? [{ label: 'ملف الجهاز', kind: 'soft', icon: 'tag', handler: () => { setTimeout(() => Pages.assetDetail(units[0].id), 60); return true; } }] : []), { label: units.length ? 'كل أجهزة الصنف' : 'فتح الصنف', kind: 'ghost', icon: 'box', handler: () => { Router.go(`/inventory/items/${l.itemId}`); return true; } }];
     if (Auth.can('loans.manage') && l.status === 'active') acts.unshift({ label: 'إرجاع', kind: 'soft', icon: 'undo', handler: async () => { const fresh = await DB.get('loans', l.id); if (fresh && (await Pages.returnModal(fresh))) { Bus.emit('inventory', {}); return true; } return false; } });
     return VPV.open(v, { top, acts, print: v0 ? null : () => Pages.loanReceipt(l), edit: v0 ? null : () => VED.loan(l) });
   },
@@ -30472,7 +30474,7 @@ const OPV = {
     const m = await DB.get('movements', id); if (!m) { UI.toast('الحركة غير موجودة', 'warn'); return null; }
     if (['loan_out', 'loan_return'].includes(m.type) && m.ref) { const l = (await DB.getAll('loans')).find((x) => x.number === m.ref); if (l) return OPV.loan(l); }
     const v = await OPV.voucherOf('movementIds', m.id);
-    if (v) return VPV.open(v, { top: OPV.mvBlock(m), acts: [{ label: 'فتح الصنف', kind: 'ghost', icon: 'box', handler: () => { Router.go(`/inventory/items/${m.itemId}`); return true; } }] });
+    if (v) { const one = await LHX.unitOf(v, m.itemId); return VPV.open(v, { top: OPV.mvBlock(m), acts: [...(one ? [{ label: 'ملف الجهاز', kind: 'soft', icon: 'tag', handler: () => { setTimeout(() => Pages.assetDetail(one.id), 60); return true; } }] : []), { label: one ? 'كل أجهزة الصنف' : 'فتح الصنف', kind: 'ghost', icon: 'box', handler: () => { Router.go(`/inventory/items/${m.itemId}`); return true; } }] }); }
     return OPV.mvModal(m);
   },
   mvSign(m) { const d = m.type === 'dept_opening' ? Number(m.qty) : m.type === 'dept_adjust' ? Number(m.ddelta) || 0 : Number(m.delta) || 0; return `${d > 0 ? '+' : ''}${fmtNum(d)}`; },
@@ -32218,6 +32220,155 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 88: الإعارة — الجهاز المُرجَع يخرج من حساب المستعير، وسجل من استعاره، وملف الجهاز لعهدته وحدها ══════════
+   ١) كان إرجاع الإعارة يعيد الرصيد إلى المخزن ويترك الجهاز نفسه «معاراً» باسم المستعير، فيبقى في «أجهزتي» عنده،
+      ولا يظهر بين وحدات المخزن المتاحة للإعارة التالية. الآن يعود الجهاز إلى مخزنه بلا حائز عند إرجاعه فقط.
+   ٢) يُضاف المستعير إلى سجل الجهاز مع كل إرجاع، فتظهر ملاحظة «سبق أن استعاره» بأسمائهم وتواريخهم،
+      في ملف الجهاز وتفاصيل الإعارة وعند اختيار الوحدات للإعارة أو الصرف. الإعارات القديمة تُستنتج من سجل الإعارات.
+   ٣) الإرجاع الجزئي يُختار فيه الجهاز المرتجع برقمه.
+   ٤) ملف الجهاز (من المسح، أو الإعارة، أو الصرف، أو السند) يعرض عهدة هذا الجهاز وحده: حاله الآن، ومن استعاره، وسنداته.
+   ٥) الأجهزة التي بقيت «معارة» بعد إرجاع إعارتها كاملة تُصحَّح تلقائياً عند دخول من يملك صرف المخزن. */
+const LHX = {
+  entry: (l, at) => ({ loanId: l.id, number: l.number || '', who: l.borrower || '', whoId: l.borrowerId || '', dep: l.departmentId || '', from: l.issuedAt || 0, to: at || l.returnedAt || 0 }),
+  name: (b) => (b.whoId && Data.c.users.get(b.whoId) ? Data.userName(b.whoId) : b.who || '—'),
+  /* سجل من استعار الوحدة: المحفوظ عليها، وما يُستنتج من إعارات مُرجعة قبل هذا التحديث */
+  log(a, loans = []) {
+    const saved = Array.isArray(a && a.borrows) ? a.borrows : [], seen = new Set(saved.map((b) => b.loanId));
+    const old = loans.filter((l) => (l.assetIds || []).includes(a.id) && !seen.has(l.id) && (l.status === 'returned' || (l.returnedAssetIds || []).includes(a.id))).map((l) => LHX.entry(l));
+    return [...saved, ...old].sort((x, y) => (y.from || 0) - (x.from || 0));
+  },
+  /* الملاحظة كاملة: كل من استعاره، الأحدث أولاً */
+  noteHTML(list, title = 'سبق أن استعاره') {
+    if (!list.length) return '';
+    return html`<div class="lhx-note">${UI.icon('clipboard')}<div class="grow"><b>${title} <small>(${arCount(list.length, ['مرة واحدة', 'مرتين', 'مرات', 'مرة'])})</small></b><ol>${list.map((b) => html`<li><span>${LHX.name(b)}</span>${b.dep ? html`<small>${Data.nameOf('departments', b.dep, '')}</small>` : ''}<em>${b.from ? fmtDate(b.from) : '—'} ← ${b.to ? fmtDate(b.to) : 'لم يُرجع بعد'}</em>${b.number ? html`<code class="ltr">${b.number}</code>` : ''}</li>`)}</ol></div></div>`;
+  },
+  /* سطر مختصر تحت رقم الوحدة عند اختيارها */
+  short(a) { const L = Array.isArray(a && a.borrows) ? a.borrows.slice().sort((x, y) => (y.from || 0) - (x.from || 0)) : []; if (!L.length) return ''; return `سبق أن استعاره: ${L.slice(0, 2).map(LHX.name).join('، ')}${L.length > 2 ? ` و${fmtNum(L.length - 2)} غيرهما` : ''}`; },
+  /* الوحدات التي ما زالت عند المستعير من هذه الإعارة */
+  async outUnits(l) { const xs = await Promise.all((l.assetIds || []).filter((x) => !(l.returnedAssetIds || []).includes(x)).map((x) => DB.get('assets', x))); return xs.filter((a) => a && a.status === 'loaned' && (!a.loanId || a.loanId === l.id)); },
+  /* إعادة الوحدات إلى مخزن الإعارة بلا حائز، وتسجيل المستعير في سجلها */
+  async release(l, ids, at = now()) {
+    const out = [];
+    for (const id of ids) {
+      const a = await DB.get('assets', id); if (!a || a.status !== 'loaned' || (a.loanId && a.loanId !== l.id)) continue;
+      const borrows = (Array.isArray(a.borrows) ? a.borrows : []).filter((b) => b.loanId !== l.id).concat(LHX.entry(l, at)).slice(-60);
+      out.push({ ...a, status: 'in_store', warehouseId: l.warehouseId || a.warehouseId || '', departmentId: '', unitId: '', holder: '', holderId: '', loanId: '', wsId: '', borrows, updatedAt: at });
+    }
+    if (out.length) await DB.bulkPut('assets', out);
+    return out;
+  },
+  /* تفاصيل الإعارة: من استعار هذا الجهاز قبل هذه المرة */
+  async loanHistory(l, units) {
+    if (!units || !units.length) return '';
+    const loans = await DB.getAll('loans').catch(() => []);
+    if (units.length === 1) return LHX.noteHTML(LHX.log(units[0], loans).filter((b) => b.loanId !== l.id), 'استعاره قبل ذلك');
+    const rows = units.map((a) => [a, LHX.log(a, loans).filter((b) => b.loanId !== l.id)]).filter(([, L]) => L.length);
+    return rows.length ? html`<div class="lhx-note">${UI.icon('clipboard')}<div class="grow"><b>استعارها قبل ذلك</b><ol>${rows.map(([a, L]) => html`<li><code class="ltr">${a.serial}</code><span>${L.slice(0, 3).map(LHX.name).join('، ')}${L.length > 3 ? ` و${fmtNum(L.length - 3)} غيرهم` : ''}</span></li>`)}</ol></div></div>` : '';
+  },
+  /* وحدة السند الوحيدة من صنف بعينه (لفتح ملفها من تفاصيل الصرف) */
+  async unitOf(v, itemId) {
+    const sns = [...(v.lines || [])].filter((x) => !itemId || x.itemId === itemId).flatMap((x) => x.serials || []);
+    if (sns.length !== 1) return null;
+    return (await Data.assets.bySerial(sns[0]).catch(() => null)) || null;
+  },
+  /* تصحيح ما سبق هذا التحديث: جهاز «معار» وإعارته مُرجعة كاملة، أو رُجعت وحدته في إرجاع جزئي */
+  _done: 0,
+  async repair() {
+    if (LHX._done || !Auth.user || !['inventory.move', 'loans.manage'].some((k) => canUser(Auth.user, k))) return 0;
+    if (Sync.on && !Sync.lastAt) return 0;
+    LHX._done = 1;
+    try {
+      const [assets, loans] = await Promise.all([DB.getAll('assets'), DB.getAll('loans')]), byId = new Map(loans.map((l) => [l.id, l])), fixed = [];
+      for (const a of assets) {
+        if (a.status !== 'loaned' || !a.loanId) continue;
+        const l = byId.get(a.loanId); if (!l || !(l.status === 'returned' || (l.returnedAssetIds || []).includes(a.id))) continue;
+        fixed.push(...(await LHX.release(l, [a.id], l.returnedAt || now())));
+      }
+      if (fixed.length) { await Data.log('update', 'inventory', '', `إعادة ${arCount(fixed.length, AR_DEVICE)} إلى المخزن: أُرجعت إعاراتها وبقيت مسجلة «معارة» باسم المستعير`); Bus.emit('inventory', {}); }
+      return fixed.length;
+    } catch (e) { LHX._done = 0; console.warn('loan repair', e); return 0; }
+  }
+};
+/* الإرجاع: بعد تسجيل الرصيد، تعود الأجهزة المرتجعة إلى المخزن وتخرج من حساب المستعير */
+{
+  const rl0 = Data.inv.returnLoan.bind(Data.inv);
+  Data.inv.returnLoan = async (id, qty, note = '', picks = null) => {
+    const before = await DB.get('loans', id), out = before ? await LHX.outUnits(before) : [];
+    const n = before ? Math.floor(Number(qty || before.qty - before.returnedQty)) : 0;
+    if (Array.isArray(picks) && picks.length && picks.length !== n) throw new AppError(`اخترت ${arCount(picks.length, AR_DEVICE)} والكمية ${fmtNum(n)}`);
+    const res = await rl0(id, qty, note);
+    try {
+      const ids = Array.isArray(picks) && picks.length ? picks.filter((x) => out.some((a) => a.id === x)) : res.status === 'returned' || out.length === n ? out.map((a) => a.id) : [];
+      if (ids.length) {
+        await LHX.release(res, ids);
+        const fresh = await DB.get('loans', id); if (fresh) { fresh.returnedAssetIds = [...new Set([...(fresh.returnedAssetIds || []), ...ids])]; await DB.put('loans', fresh); }
+      }
+    } catch (e) { console.warn('loan units', e); }
+    Bus.emit('inventory', {});
+    return res;
+  };
+}
+/* نافذة الإرجاع: اختيار الأجهزة المرتجعة بأرقامها */
+Pages.returnModal = async (loan) => {
+  const out = await LHX.outUnits(loan), left = loan.qty - loan.returnedQty, byNum = out.length === left && left > 0;
+  return UI.modal({
+    title: `إرجاع العهدة ${loan.number}`, icon: 'undo', size: out.length ? 'md' : 'sm',
+    body: html`<p class="muted" style="margin-bottom:12px">${loan.itemName} — لدى ${loan.borrower}. المتبقي: <b>${fmtNum(left)}</b></p>
+      ${out.length ? html`<div class="field"><label>الأجهزة المرتجعة</label><div class="chip-pick serial-pick">${out.map((a) => html`<label><input type="checkbox" data-retpick="${a.id}" checked><span>${UI.icon('tag')}${a.serial}${a.tag ? ` (${a.tag})` : ''}</span></label>`)}</div><small class="hint">يعود كل جهاز مختار إلى المخزن ويختفي من حساب ${loan.borrower}، ويُضاف اسمه إلى سجل من استعار الجهاز.</small></div>` : ''}
+      ${UI.fields([{ name: 'qty', label: 'الكمية المرتجعة', type: 'number', min: 1, max: left, value: left, wide: true }, { name: 'note', label: 'حالة الصنف عند الإرجاع', type: 'textarea', rows: 2, wide: true }])}`,
+    onMount: (form) => { if (!byNum) return; const q = form.querySelector('[name="qty"]'); q.readOnly = true; q.title = 'تتبع عدد الأجهزة المختارة'; form.addEventListener('change', (e) => { if (e.target.matches('[data-retpick]')) q.value = form.querySelectorAll('[data-retpick]:checked').length; }); },
+    actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تأكيد الإرجاع', kind: 'ok', icon: 'check', submit: true, handler: async (form) => {
+      const v = UI.formValues(form), picks = [...form.querySelectorAll('[data-retpick]:checked')].map((x) => x.dataset.retpick);
+      if (out.length && byNum && !picks.length) throw new AppError('اختر الأجهزة المرتجعة');
+      const l = await Data.inv.returnLoan(loan.id, byNum ? picks.length : v.qty, v.note, picks.length ? picks : null);
+      UI.toast(l.status === 'returned' ? 'أُغلقت العهدة بالكامل' : 'تم تسجيل الإرجاع الجزئي'); UI.sound('success'); return l;
+    } }]
+  });
+};
+/* عند اختيار الوحدات (إعارة أو صرف): من استعار كل جهاز قبل ذلك */
+{
+  const sp0 = UI.serialPick;
+  UI.serialPick = (assets, need) => {
+    const h = String(sp0(assets, need)), notes = new Map(assets.map((a) => [a.id, LHX.short(a)]).filter(([, t]) => t));
+    if (!notes.size) return raw(h);
+    return raw(h.replace(/<input type="checkbox" data-pick="([^"]+)"><span>([\s\S]*?)<\/span><\/label>/g, (m, id, inner) => (notes.has(id) ? `<input type="checkbox" data-pick="${id}"><span title="${esc(notes.get(id))}">${inner}<small class="lhx-sp">${esc(notes.get(id))}</small></span></label>` : m)));
+  };
+}
+/* ملف الجهاز: عهدة هذا الجهاز وحده */
+LHX.unitHTML = async (a) => {
+  const loans = await DB.getAll('loans').catch(() => []), loan = a.loanId ? loans.find((l) => l.id === a.loanId) : null, live = a.status === 'loaned' && loan && loan.status === 'active' && !(loan.returnedAssetIds || []).includes(a.id);
+  const vs = (await DB.getAll('vouchers').catch(() => [])).filter((v) => (v.lines || []).some((x) => (x.serials || []).some((s) => Data.assets.norm(s) === Data.assets.norm(a.serial)))).sort((x, y) => y.at - x.at);
+  const lastIssue = vs.find((v) => ['issue', 'custody', 'replace', 'transfer'].includes(v.type));
+  const t = now(), late = live && loan.dueAt && loan.dueAt < t;
+  let cur;
+  if (live) cur = html`<div class="lhx-cur tone-${late ? 'red' : 'amber'}">${UI.icon('clipboard')}<div class="grow"><small>مُعار الآن</small><b>${loan.borrowerId ? Data.userName(loan.borrowerId) : loan.borrower}</b><span>${[Data.nameOf('departments', loan.departmentId, ''), `منذ ${fmtDate(loan.issuedAt)}`, loan.dueAt ? (late ? `متأخر منذ ${fmtDate(loan.dueAt)}` : `الإرجاع ${fmtDate(loan.dueAt)}`) : 'بلا موعد إرجاع'].filter(Boolean).join(' · ')}</span></div><button type="button" class="btn btn-soft btn-sm" data-loanopen="${loan.id}">${UI.icon('eye')} الإعارة ${loan.number}</button></div>`;
+  else if (a.status === 'loaned') cur = html`<div class="lhx-cur tone-slate">${UI.icon('undo')}<div class="grow"><small>أُرجعت إعارته</small><b>يُعاد إلى المخزن تلقائياً</b><span>بقي مسجلاً «معاراً» من قبل هذا التحديث</span></div></div>`;
+  else if (a.status === 'issued') cur = html`<div class="lhx-cur tone-violet">${UI.icon('upload')}<div class="grow"><small>مصروف الآن</small><b>${a.holderId ? Data.userName(a.holderId) : a.holder || Data.nameOf('departments', a.departmentId, '—')}</b><span>${[a.holderId || a.holder ? Data.nameOf('departments', a.departmentId, '') : '', a.unitId ? Data.nameOf('deptUnits', a.unitId, '') : '', lastIssue ? `${(VOUCHER_KIND[lastIssue.type] || {}).label || 'سند'} ${fmtDate(lastIssue.at)}` : ''].filter(Boolean).join(' · ') || 'عهدة الإدارة'}</span></div>${lastIssue ? html`<button type="button" class="btn btn-soft btn-sm" data-lhxv="${lastIssue.id}">${UI.icon('file')} ${lastIssue.number}</button>` : ''}</div>`;
+  else if (a.status === 'in_store') cur = html`<div class="lhx-cur tone-teal">${UI.icon('warehouse')}<div class="grow"><small>في المخزن</small><b>${Data.nameOf('warehouses', a.warehouseId, 'المخزن')}</b><span>متاح للصرف أو الإعارة</span></div></div>`;
+  else cur = '';
+  const hist = LHX.log(a, loans).filter((b) => !live || b.loanId !== loan.id);
+  return html`<div class="u-sec mt lhx-sec"><h3>${UI.icon('clipboard')} عهدة هذا الجهاز <small class="faint">— لهذا الرقم وحده، لا لبقية أجهزة الصنف</small></h3>${cur}${LHX.noteHTML(hist)}${!hist.length && !live ? html`<p class="faint small" style="margin:8px 0 0">لم يُعَر هذا الجهاز لأحد بعد.</p>` : ''}</div>`;
+};
+{
+  const ad1 = Pages.assetDetail;
+  Pages.assetDetail = async (assetId) => {
+    const p = ad1(assetId);
+    setTimeout(async () => {
+      const dlg = [...document.querySelectorAll('dialog[open]')].pop(); if (!dlg || dlg._lhx) return; dlg._lhx = 1;
+      const a = await DB.get('assets', assetId); if (!a) return;
+      const secs = [...dlg.querySelectorAll('.u-sec')], at = secs.find((x) => /بيانات الوحدة/.test((x.querySelector('h3') || {}).textContent || '')) || secs[0];
+      const h = String(await LHX.unitHTML(a)); if (!dlg.isConnected) return;
+      if (at) at.insertAdjacentHTML('afterend', h); else { const b = dlg.querySelector('.modal-body'); if (b) b.insertAdjacentHTML('afterbegin', h); }
+      /* الموقع الحالي في بيانات الوحدة لا يقول «معار» لجهاز أُرجع */
+      if (a.status === 'loaned') { const L = a.loanId ? await DB.get('loans', a.loanId) : null; if (L && L.status !== 'active') dlg.querySelectorAll('.kv dt').forEach((dt) => { if (/الموقع الحالي/.test(dt.textContent) && dt.nextElementSibling) dt.nextElementSibling.textContent = 'أُرجعت إعارته — يُعاد إلى المخزن'; }); }
+    }, 80);
+    return p;
+  };
+  document.addEventListener('click', async (e) => { const b = e.target.closest && e.target.closest('[data-lhxv]'); if (!b) return; e.preventDefault(); const v = await DB.get('vouchers', b.dataset.lhxv); if (v) VPV.open(v); });
+}
+/* تصحيح الأجهزة العالقة بعد وصول البيانات */
+Bus.on('session', () => { LHX._done = 0; [9000, 40000, 120000].forEach((ms) => setTimeout(() => { LHX.repair().catch(() => {}); }, ms)); });
 
 /* ══════════ الجولة 87: استيراد العهدة — لا يضيع جهاز ولا شاشة ══════════
    ١) «لا يوجد» و«-» و«N/A» و«×» في الرقم التسلسلي أو التاج ليست أرقاماً: كانت تُعدّ رقماً مكرراً فيسقط الجهاز الثاني،

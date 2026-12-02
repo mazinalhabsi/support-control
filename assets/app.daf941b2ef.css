@@ -8792,3 +8792,19 @@ html[data-lite="1"] .ct3-card{transform:none!important}
 .vl-doc .vl-rpt .inv-pt tfoot td{background:var(--rh,#f6f2e8);border-top:.5mm solid var(--ra,#8a6a22)}
 .vl-doc .vl-rpt .inv-pt .inv-g td{background:var(--rh,#efe9da);border-top:.5mm solid var(--ra,#8a6a22)}
 .cimp-why{display:block;margin-top:3px;font-size:11px;line-height:1.4;max-width:240px}
+/* الجولة 88: سجل من استعار الجهاز، وعهدة هذا الجهاز في ملفه */
+.lhx-note{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(var(--amber-ink),.08);border:1px solid rgba(var(--amber-ink),.28);font-size:13px}
+.lhx-note>svg{flex:none;margin-top:2px;color:rgb(var(--amber-ink))}
+.lhx-note b small{font-weight:600;color:var(--faint,#888);margin-inline-start:4px}
+.lhx-note ol{margin:6px 0 0;padding-inline-start:18px;display:grid;gap:4px}
+.lhx-note li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.lhx-note li span{font-weight:700}
+.lhx-note li small,.lhx-note li em{color:var(--muted,#666);font-style:normal;font-size:12px}
+.lhx-note li code{font-size:11px;opacity:.75}
+.lhx-cur{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#ddd);background:var(--card,#fff)}
+.lhx-cur>svg{flex:none}
+.lhx-cur .grow{display:flex;flex-direction:column;gap:1px;min-width:0}
+.lhx-cur small{color:var(--muted,#666);font-size:11.5px}
+.lhx-cur span{color:var(--muted,#666);font-size:12px}
+.lhx-cur.tone-red{border-color:rgba(var(--red-ink),.4)}
+.lhx-sp{display:block;font-size:10.5px;color:rgb(var(--amber-ink));font-weight:600;margin-top:2px;white-space:normal}
