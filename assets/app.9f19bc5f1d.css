@@ -8808,3 +8808,16 @@ html[data-lite="1"] .ct3-card{transform:none!important}
 .lhx-cur span{color:var(--muted,#666);font-size:12px}
 .lhx-cur.tone-red{border-color:rgba(var(--red-ink),.4)}
 .lhx-sp{display:block;font-size:10.5px;color:rgb(var(--amber-ink));font-weight:600;margin-top:2px;white-space:normal}
+/* الجولة 89: لوحة العهد المعارة */
+.lnb-sum{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.lnb-f{cursor:pointer;font:inherit;font-size:12px}
+.lnb-f b{margin-inline-start:4px}
+.lnb-f.on{box-shadow:0 0 0 2px currentColor inset}
+.lnb-f[disabled]{opacity:.45;cursor:default}
+.lnb-list[data-f="late"]>.lnb-card:not([data-k="late"]),.lnb-list[data-f="soon"]>.lnb-card:not([data-k="soon"]){display:none}
+.lnb-list.lnb-cut>.lnb-card:nth-child(n+7){display:none}
+.lnb-sns{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 2px}
+.lnb-sns code{font-size:11px;padding:1px 6px;border-radius:6px;background:rgba(127,127,127,.14)}
+.lnb-sns small{font-size:11px;opacity:.7}
+.lnb-acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+.lnb-more{margin-top:8px}

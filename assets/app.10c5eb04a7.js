@@ -21543,7 +21543,7 @@ const BW = {
       const d = new Date(), day = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
       for (const r of await BW.mine()) {
         const s = BW.state(r), dl = BW.daysLeft(r), near = r.kind === 'lend' && dl != null && dl >= 1 && dl <= 2;
-        if (!(near || s.k === 'today' || (s.k === 'late' && r.kind === 'lend'))) continue;
+        if (!(near || (s.k === 'today' && r.kind === 'lend') || (s.k === 'late' && r.kind === 'lend'))) continue; /* الإعارة من المخزن: إشعار اليوم والتأخر يصل من LoanAlerts لكل المعنيين */
         const id = `nt:bw:${r.key}:${near ? 'near' : s.k === 'today' ? day : 'late'}:${u.id}`;
         if (await DB.get('notifications', id).catch(() => null)) continue;
         await DB.put('notifications', { id, userId: u.id, at: now(), read: 0, title: near ? `يقترب موعد تسليم: ${r.name}` : s.k === 'today' ? `اليوم موعد تسليم: ${r.name}` : `تأخر تسليم: ${r.name}`, body: near ? `${s.label}. ${r.from}.` : `${r.from}. ${r.back}.`, link: '/dashboard', kind: s.k === 'late' ? 'urgent' : 'warn', tone: s.k === 'late' ? 'red' : 'amber' });
@@ -30114,7 +30114,7 @@ const LW = {
       const d = new Date(), day = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`, mgr = canUser(u, 'loans.manage');
       for (const r of await LW.mine()) {
         const dl = BW.daysLeft(r); if (dl == null || dl > 2) continue;
-        if (dl < 0 && r.kind === 'loan' && mgr) continue; /* يصله إشعار التأخر العام للعهد */
+        if (r.kind === 'loan' && dl <= 0) continue; /* يوم الموعد والتأخر يصلانه من الإشعار العام للعهد المعارة */
         const st = dl < 0 ? 'late' : dl === 0 ? `today${day}` : 'near', id = `nt:lw:${r.key}:${st}:${u.id}`;
         if (await DB.get('notifications', id).catch(() => null)) continue;
         const s = BW.state(r);
@@ -32221,6 +32221,113 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 89: العهد المعارة في لوحة القيادة، وإشعار انتهاء المدة لكل المعنيين ══════════
+   ١) لوحة «العهد المعارة» للفنيين ومدير الدعم والمشرف (ومن يملك العهد): كل ما أُعير من المخزن أو سُلّم استخداماً مؤقتاً،
+      بالجهاز وأرقامه التسلسلية، والمستعير وإدارته، ومن سلّمه، ومنذ متى، وموعد الإرجاع، والمتبقي أو التأخر بشريط تقدّم،
+      وتصفية «انتهت مدتها / تنتهي قريباً»، وأزرار التفاصيل والتذكير والإرجاع. تحل محل «ما أعرته» عندهم (وتشمله).
+   ٢) يوم انتهاء المدة وعند تجاوزها يصل إشعار إلى: كل الفنيين، ومدير الدعم، والمشرف، ومن سلّم العهدة، والمستعير نفسه.
+      يُرسل مرة واحدة لكل مرحلة ولو فتح النظام أكثر من جهاز (معرّف ثابت للإشعار)، ويصل المرسلَ نفسه كذلك.
+   ٣) «عهدي المستعارة» عند المستعير تعرض أرقام أجهزتها التسلسلية. */
+const LNB = {
+  ROLES: ['technician', 'support_manager', 'supervisor'],
+  can: () => !!Auth.user && Auth.user.role !== 'monitor' && (LNB.ROLES.includes(Auth.user.role) || ['loans.manage', 'inventory.read', 'inventory.move'].some((k) => canUser(Auth.user, k))),
+  /* المعنيون بالعهد المعارة: الفنيون ومدير الدعم والمشرف، ومن يملك إدارة العهد */
+  staff: () => Data.list('users').filter((x) => x.active !== 0 && x.active !== false && x.role !== 'monitor' && (LNB.ROLES.includes(x.role) || canUser(x, 'loans.manage'))).map((x) => x.id),
+  sns(l, aById) { const back = new Set(l.returnedAssetIds || []); return (l.assetIds || []).filter((x) => !back.has(x)).map((x) => (aById.get(x) || {}).serial).filter(Boolean); },
+  async list() {
+    const [loans, lends, assets] = await Promise.all([DB.getAll('loans', 'status', KR('active')).catch(() => []), DB.getAll('deptLends').catch(() => []), DB.getAll('assets').catch(() => [])]);
+    const aById = new Map(assets.map((a) => [a.id, a])), L = loans.filter((l) => l.qty - (l.returnedQty || 0) > 0), D = lends.filter((l) => !l.returnedAt);
+    const items = new Map((await Promise.all([...new Set([...L, ...D].map((l) => l.itemId))].map((id) => DB.get('items', id).catch(() => null)))).filter(Boolean).map((i) => [i.id, i]));
+    const out = [];
+    L.forEach((l) => out.push({ key: `ln:${l.id}`, kind: 'loan', id: l.id, itemId: l.itemId, item: items.get(l.itemId), name: l.itemName || (items.get(l.itemId) || {}).name || 'صنف', ref: l.number || '', qty: l.qty - (l.returnedQty || 0), since: l.issuedAt || 0, dueAt: l.dueAt || 0, whoId: l.borrowerId || '', who: l.borrowerId ? Data.userName(l.borrowerId) : l.borrower || '—', dep: l.departmentId || '', byId: l.userId || '', sns: LNB.sns(l, aById), how: 'إعارة من المخزن' }));
+    D.forEach((l) => out.push({ key: `dl:${l.id}`, kind: 'lend', id: l.id, itemId: l.itemId, item: items.get(l.itemId), name: (items.get(l.itemId) || {}).name || 'جهاز', ref: '', qty: l.qty || 1, since: l.at || 0, dueAt: l.dueAt || 0, whoId: l.holderId || '', who: l.holderId ? Data.userName(l.holderId) : l.unitId ? Data.nameOf('deptUnits', l.unitId, 'فرع في الإدارة') : 'الإدارة', dep: l.departmentId || '', byId: l.by || '', sns: [], how: `استخدام مؤقت من عهدة ${Data.nameOf('departments', l.departmentId, 'الإدارة')}` }));
+    return out.sort((a, b) => BW.rank(a) - BW.rank(b) || (a.dueAt || Infinity) - (b.dueAt || Infinity) || a.since - b.since);
+  },
+  bucket(r) { const d = BW.daysLeft(r); return d == null ? 'open' : d < 0 ? 'late' : d <= 2 ? 'soon' : 'ok'; },
+  card(r) {
+    const s = BW.state(r), it = r.item || { name: r.name, categoryId: '' }, dl = BW.daysLeft(r), days = r.dueAt && r.since ? Math.max(1, Math.round((startOfDay(r.dueAt) - startOfDay(r.since)) / DAY)) : 0;
+    return html`<div class="bw-card lw-card lnb-card tone-${s.tone}" data-k="${LNB.bucket(r)}"><span class="bw-ic">${UI.illu(cmIllu(it), 'mini')}</span><div class="grow"><b>${r.name}${r.qty > 1 ? html` <small>×${fmtNum(r.qty)}</small>` : ''}</b>
+      ${r.sns.length ? html`<div class="lnb-sns">${r.sns.slice(0, 4).map((x) => html`<code class="ltr">${x}</code>`)}${r.sns.length > 4 ? html`<small>+${fmtNum(r.sns.length - 4)}</small>` : ''}</div>` : ''}
+      <small class="lw-who">${UI.icon('user')} لدى <b>${r.who}</b>${r.dep ? ` · ${Data.nameOf('departments', r.dep, '')}` : ''}${r.ref ? html` · <bdi class="nowrap" dir="ltr">${r.ref}</bdi>` : ''}</small>
+      <div class="bw-dates"><span>${UI.icon('calendar')} منذ ${fmtDate(r.since)}</span>${r.dueAt ? html`<span>${UI.icon('flag')} الإرجاع ${fmtDate(r.dueAt)}${days ? ` (مدة ${arCount(days, AR.day)})` : ''}</span>` : html`<span>بلا موعد إرجاع</span>`}${r.byId ? html`<span>${UI.icon('swap')} سلّمها ${Data.userName(r.byId)}</span>` : ''}<span class="faint">${r.how}</span></div>
+      ${r.dueAt ? html`<div class="bw-bar"><i style="width:${BW.pct(r).toFixed(0)}%"></i></div>` : ''}</div>
+      <div class="lw-side"><span class="bw-st">${UI.icon(s.icon)} ${s.k === 'today' ? 'تنتهي مدتها اليوم' : s.k === 'soon' ? 'تنتهي غداً' : s.k === 'late' ? `انتهت مدتها · ${s.label}` : s.label}</span>
+        <div class="lnb-acts">${r.kind === 'loan' ? html`<button type="button" class="btn btn-xs btn-ghost" data-loanopen="${r.id}">${UI.icon('eye')} التفاصيل</button>` : ''}${r.whoId && r.whoId !== (Auth.user || {}).id && dl != null && dl <= 2 ? html`<button type="button" class="btn btn-xs btn-soft" data-lnbping="${r.key}" title="إشعار ${r.who} بموعد الإرجاع">${UI.icon('bell')} تذكير</button>` : ''}${r.kind === 'loan' && Auth.can('loans.manage') ? html`<button type="button" class="btn btn-xs btn-ok" data-lnbret="${r.id}">${UI.icon('undo')} إرجاع</button>` : ''}</div></div></div>`;
+  },
+  async panel() {
+    const all = await LNB.list(); if (!all.length) return '';
+    const n = (k) => all.filter((r) => LNB.bucket(r) === k).length, late = n('late'), soon = n('soon'), today = all.filter((r) => BW.daysLeft(r) === 0).length;
+    const f = (k, l, tone, c) => html`<button type="button" class="chip tone-${tone} lnb-f${k === 'all' ? ' on' : ''}" data-lnbf="${k}"${c || k === 'all' ? '' : raw(' disabled')}>${l} <b>${fmtNum(c)}</b></button>`;
+    return UI.panel({ title: 'العهد المعارة', icon: 'clipboard', sub: 'كل ما أُعير: عند من، ومنذ متى، وموعد إرجاعه، والمدة المتبقية', tools: Auth.can('inventory.read') ? html`<a class="btn btn-ghost btn-sm" href="#/inventory/loans">العهد ${UI.icon('chevron-left')}</a>` : '',
+      body: html`<div class="lnb-sum">${f('all', 'الكل', 'sky', all.length)}${f('late', 'انتهت مدتها', 'red', late)}${f('soon', 'تنتهي خلال يومين', 'amber', soon)}${today ? html`<span class="faint small">${UI.icon('alert')} ${arCount(today, ['عهدة واحدة تنتهي', 'عهدتان تنتهيان', 'عهد تنتهي', 'عهدة تنتهي'])} اليوم</span>` : ''}</div>
+        <div class="bw-list lnb-list${all.length > 6 ? ' lnb-cut' : ''}" data-f="all">${all.map(LNB.card)}</div>${all.length > 6 ? html`<button type="button" class="btn btn-ghost btn-sm btn-block lnb-more" data-lnbmore>${UI.icon('chevron-down')} عرض الكل (${fmtNum(all.length)})</button>` : ''}` });
+  }
+};
+/* في لوحة القيادة: للفنيين ومدير الدعم والمشرف لوحة كل العهد المعارة بدل «ما أعرته» (وهي تشمله) */
+{ const lp0 = LW.panel; LW.panel = async () => (LNB.can() ? LNB.panel() : lp0()); }
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest && e.target.closest('[data-lnbf], [data-lnbmore], [data-lnbping], [data-lnbret]'); if (!t) return;
+  e.preventDefault();
+  const panel = t.closest('.panel'), list = panel && panel.querySelector('.lnb-list');
+  if (t.dataset.lnbf) { if (list) { list.dataset.f = t.dataset.lnbf; list.classList.remove('lnb-cut'); } panel.querySelectorAll('[data-lnbf]').forEach((b) => b.classList.toggle('on', b === t)); const m = panel.querySelector('[data-lnbmore]'); if (m) m.hidden = true; return; }
+  if (t.hasAttribute('data-lnbmore')) { if (list) list.classList.remove('lnb-cut'); t.hidden = true; return; }
+  if (t.dataset.lnbret) { const l = await DB.get('loans', t.dataset.lnbret); if (l && (await Pages.returnModal(l))) Bus.emit('inventory', {}); return; }
+  const r = (await LNB.list()).find((x) => x.key === t.dataset.lnbping); if (!r || !r.whoId) return;
+  const d = BW.daysLeft(r), day = dateInput(now());
+  try {
+    await Data.notify([r.whoId], { title: d != null && d < 0 ? `تذكير: انتهت مدة ${r.name}` : `تذكير بموعد إرجاع: ${r.name}`, body: `${r.ref ? `${r.ref} — ` : ''}${d == null ? 'بلا موعد' : d < 0 ? `كان موعد الإرجاع ${fmtDate(r.dueAt)}` : d === 0 ? 'موعد الإرجاع اليوم' : `الإرجاع ${fmtDate(r.dueAt)}`}. سلّمه إلى المخزن.`, link: '/dashboard', kind: 'inventory', tone: d != null && d < 0 ? 'red' : 'amber', key: `lnping:${r.key}:${day}` });
+    UI.toast(`أُرسل تذكير إلى ${r.who}`); t.disabled = true;
+  } catch (ex) { UI.error(ex); }
+});
+/* «عهدي المستعارة»: أرقام الأجهزة التسلسلية */
+{
+  const bm0 = BW.mine.bind(BW);
+  BW.mine = async () => {
+    const out = await bm0();
+    if (out.some((r) => r.kind === 'loan')) {
+      const aById = new Map((await DB.getAll('assets').catch(() => [])).map((a) => [a.id, a]));
+      for (const r of out) { if (r.kind !== 'loan') continue; const l = await DB.get('loans', r.id).catch(() => null); r.sns = l ? LNB.sns(l, aById) : []; }
+    }
+    return out;
+  };
+  const bc0 = BW.card;
+  BW.card = (r) => (r.sns && r.sns.length ? raw(String(bc0(r)).replace('<div class="bw-dates">', `<div class="lnb-sns">${r.sns.slice(0, 4).map((x) => `<code class="ltr">${esc(x)}</code>`).join('')}</div><div class="bw-dates">`)) : bc0(r));
+}
+/* إشعار انتهاء المدة لكل المعنيين: يوم الموعد، وعند تجاوزه. وقرب الموعد (يومان) للمستعير كما كان */
+LoanAlerts.run = async () => {
+  try {
+    const u = Auth.user; if (!u || ['department', 'monitor'].includes(u.role)) return;
+    if (!(await Jobs.claim('loanalert:at', 30 * MIN))) return;
+    const rows = await DB.getAll('loans', 'status', KR('active')), staff = LNB.staff(), me = u.id, aById = new Map((await DB.getAll('assets').catch(() => [])).map((a) => [a.id, a]));
+    const sent = new Set(lsGet('sq_lnb_sent', [])), mark = (k) => { sent.add(k); lsSet('sq_lnb_sent', [...sent].slice(-800)); };
+    /* المرسل نفسه يستثنيه Data.notify، فيُكتب إشعاره على جهازه بالمعرّف الثابت نفسه */
+    const send = async (key, ids, n) => {
+      const all = [...new Set(ids.filter(Boolean))]; if (!all.length || sent.has(key)) return;
+      await Data.notify(all, { ...n, key });
+      if (all.includes(me)) { const id = `nt:${key}:${me}`; if (!(await DB.get('notifications', id).catch(() => null))) { await DB.put('notifications', { id, userId: me, at: now(), read: 0, title: n.title, body: n.body || '', link: n.link || '', kind: n.kind || 'inventory', tone: n.tone || '' }); Bus.emit('notifications'); } }
+      mark(key);
+    };
+    for (const l of rows) {
+      if (!l.dueAt || l.qty - (l.returnedQty || 0) <= 0) continue;
+      const d = Math.round((startOfDay(l.dueAt) - startOfDay(now())) / DAY), sn = LNB.sns(l, aById), what = `${l.itemName || 'صنف'}${sn.length ? ` (${sn.slice(0, 2).join('، ')}${sn.length > 2 ? '…' : ''})` : ''}`;
+      const who = l.borrowerId ? Data.userName(l.borrowerId) : l.borrower || '—', dep = Data.nameOf('departments', l.departmentId, ''), team = [...staff, l.userId].filter((x) => x && x !== l.borrowerId);
+      if (d < 0) {
+        /* أُشعر بتأخرها من قبل (هذا الإصدار أو ما قبله): تبقى ظاهرة في اللوحة دون إشعار جديد، فلا يُغرق أول تشغيل الفنيين بالقديم */
+        if (l.lateNotifiedAt) continue;
+        await send(`ln:${l.id}:late`, team, { title: `انتهت مدة إعارة: ${what}`, body: `لدى ${who}${dep ? ` — ${dep}` : ''} · ${l.number} · متأخرة ${arCount(-d, AR.day)} (كان الموعد ${fmtDate(l.dueAt)})`, link: '/dashboard', kind: 'inventory', tone: 'red' });
+        if (l.borrowerId) await send(`ln:${l.id}:late:b`, [l.borrowerId], { title: `انتهت مدة الإعارة: ${what}`, body: `${l.number} — كان موعد الإرجاع ${fmtDate(l.dueAt)}. سلّمه إلى المخزن.`, link: '/dashboard', kind: 'inventory', tone: 'red' });
+        if (!l.lateNotifiedAt) { const rec = await DB.get('loans', l.id); if (rec) { rec.lateNotifiedAt = now(); await DB.put('loans', rec); } }
+      } else if (d === 0) {
+        await send(`ln:${l.id}:today`, team, { title: `اليوم تنتهي مدة إعارة: ${what}`, body: `لدى ${who}${dep ? ` — ${dep}` : ''} · ${l.number} · منذ ${fmtDate(l.issuedAt)}`, link: '/dashboard', kind: 'inventory', tone: 'amber' });
+        if (l.borrowerId) await send(`ln:${l.id}:today:b`, [l.borrowerId], { title: `اليوم موعد إرجاع: ${what}`, body: `${l.number} — سلّمه إلى المخزن اليوم.`, link: '/dashboard', kind: 'inventory', tone: 'amber' });
+      } else if (d <= 2 && !l.dueNotifiedAt && l.borrowerId) {
+        const rec = await DB.get('loans', l.id); if (rec) { rec.dueNotifiedAt = now(); await DB.put('loans', rec); }
+        await send(`ln:${l.id}:near:b`, [l.borrowerId], { title: `يقترب موعد إرجاع: ${what}`, body: `${l.number} — الإرجاع ${fmtDate(l.dueAt)} (متبقٍ ${arCount(d, AR.day)})`, link: '/dashboard', kind: 'inventory', tone: 'amber' });
+      }
+    }
+  } catch (e) { console.warn('loan alerts', e); }
+};
 
 /* ══════════ الجولة 88: الإعارة — الجهاز المُرجَع يخرج من حساب المستعير، وسجل من استعاره، وملف الجهاز لعهدته وحدها ══════════
    ١) كان إرجاع الإعارة يعيد الرصيد إلى المخزن ويترك الجهاز نفسه «معاراً» باسم المستعير، فيبقى في «أجهزتي» عنده،
