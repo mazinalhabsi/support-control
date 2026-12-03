@@ -4935,7 +4935,7 @@ UI.cartBtn = (itemId, cls = 'btn btn-sm btn-soft') => html`<button class="${cls}
 Pages.cartModal = (mode = 'issue') => {
   Cart.load();
   const state = { mode: mode === 'loan' ? 'loan' : 'issue' };
-  const render = async (form) => { await render0(form); try { await DevNote.cart(form); } catch (_) { /* التنبيه إضافة */ } };
+  const render = async (form) => { await render0(form); try { await DevNote.cart(form); } catch (_) { /* التنبيه إضافة */ } CARTM.dress(form, state.mode); };
   const render0 = async (form) => {
     const box = $('[data-cart-body]', form); if (!box) return;
     /* الجولة 47: سطر أُضيف قبل أن ينتقل الرصيد إلى مخزن آخر يبقى على مخزنه القديم فيظهر «المتاح 0»؛ الآن يُنقل تلقائياً
@@ -4945,8 +4945,8 @@ Pages.cartModal = (mode = 'issue') => {
     if (moved) Cart.save();
     const stocks = await Promise.all(Cart.lines.map((l) => DB.get('stock', [l.warehouseId, l.itemId])));
     const people = Data.list('users').filter((u) => u.active && u.role !== 'monitor');
-    box.innerHTML = String(html`${Cart.lines.length ? html`
-      <div class="cart-lines">${Cart.lines.map((l, i) => { const avail = (stocks[i] || {}).qty || 0, over = Number(l.qty) > avail; return html`<div class="cart-line${over ? ' over' : ''}">${UI.illu(itemIllu({ categoryId: l.categoryId }), 'mini')}
+    box.innerHTML = String(html`${Cart.lines.length ? html`${CARTM.modes(state.mode, Cart.lines.length)}
+      <div class="cart-lines m-${state.mode}">${Cart.lines.map((l, i) => { const avail = (stocks[i] || {}).qty || 0, over = Number(l.qty) > avail; return html`<div class="cart-line m-${state.mode}${over ? ' over' : ''}"><span class="cl-ic">${UI.illu(CARTM.ill(l), 'mini')}${CARTM.badge(state.mode)}</span>
         <div class="cl-main"><b>${l.name}</b><div class="t-sub">${[l.brand, l.model].filter(Boolean).join(' ')} ${l.serialized ? '' : ''}</div>
           <div class="row" style="gap:6px;margin-top:6px"><select data-wh="${i}" class="input" style="height:32px;max-width:190px">${UI.opts('warehouses').map((o) => html`<option value="${o.value}"${o.value === l.warehouseId ? raw(' selected') : ''}>${o.label}</option>`)}</select><span class="chip tone-${over ? 'red' : 'teal'}"><i class="dot"></i>المتاح ${fmtNum(avail)}</span>${l.serialized ? html`<button type="button" class="btn btn-ghost btn-sm" data-cart-sn="${i}">${UI.icon('tag')} الأرقام (${fmtNum((l.serials || []).length)})</button>` : ''}</div>
           ${l.serials && l.serials.length ? html`<div class="row" style="gap:4px;margin-top:6px">${l.serials.map((s) => UI.chip('sky', s.serial, 'tag'))}</div>` : ''}
@@ -4954,7 +4954,6 @@ Pages.cartModal = (mode = 'issue') => {
         <div class="qty-box"><button type="button" class="qty-btn" data-cart-minus="${i}">−</button><input class="qty-in" data-cart-qty="${i}" type="number" min="1" value="${l.qty}"><button type="button" class="qty-btn" data-cart-plus="${i}">+</button></div>
         <button type="button" class="icon-btn" data-cart-del="${i}" aria-label="حذف">${UI.icon('trash')}</button></div>`; })}</div>
       <div class="cart-check">
-        <div class="field"><label>نوع العملية</label><div class="seg">${[['issue', 'صرف نهائي (عهدة إدارة)', 'upload'], ['loan', 'إعارة مؤقتة', 'clipboard']].map(([k, l, ic]) => html`<label><input type="radio" name="mode" value="${k}"${state.mode === k ? raw(' checked') : ''}><span>${UI.icon(ic)}${l}</span></label>`)}</div></div>
         <div class="form-grid mt">
           ${UI.field({ name: 'holderId', label: 'المستلم', type: 'select', options: people.map((u) => ({ value: u.id, label: `${u.name} — ${Data.nameOf('departments', u.departmentId, 'بدون إدارة')}` })), hint: 'تُملأ إدارته تلقائياً' })}
           ${UI.field({ name: 'holder', label: 'أو اسم المستلم يدوياً' })}
@@ -36065,6 +36064,70 @@ const R3Y = (() => {
   return { D, KW, GLOW };
 })();
 Object.assign(R3X.D, R3Y.D); Object.assign(R3X.KW, R3Y.KW); Object.assign(R3X.GLOW, R3Y.GLOW);
+/* الجولة 98: أيقونات الصرف والإعارة في السلة، والمنبه والحساب الخامل في «صحة النظام» */
+const R3Z = (() => {
+  const SH = '<radialGradient id="r3sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0b1220" stop-opacity=".5"/><stop offset=".55" stop-color="#0b1220" stop-opacity=".18"/><stop offset="1" stop-color="#0b1220" stop-opacity="0"/></radialGradient>';
+  const AL = '<linearGradient id="r3al" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d969f"/><stop offset=".3" stop-color="#eef1f4"/><stop offset=".55" stop-color="#c8ced5"/><stop offset=".8" stop-color="#e3e7eb"/><stop offset="1" stop-color="#848d97"/></linearGradient>';
+  const GL = '<linearGradient id="r3gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".38" stop-color="#fff" stop-opacity=".08"/><stop offset=".39" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+  const lg = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`;
+  const rg = (id, stops, cx = 0.35, cy = 0.3, r = 0.8) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</radialGradient>`;
+  const sh = (cx, cy, rx, ry) => `<ellipse class="r3-sh" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#r3sh)"/>`;
+  const D = {
+    /* صرف نهائي: صندوق العهدة يخرج إلى مبنى الإدارة بسهم أخضر */
+    issueout: () => `<defs>${SH}${lg('r3bdg', [[0, '#4d82c4'], [1, '#1c3f6e']], 1, 1)}${lg('r3bxt', [[0, '#f7ddb0'], [1, '#e2b877']])}${lg('r3bxf', [[0, '#d9a55b'], [1, '#a8742e']])}${lg('r3bxs', [[0, '#b98140'], [1, '#7f5421']])}${lg('r3go', [[0, '#3ee08f'], [1, '#13994f']], 1, 1)}</defs>
+      ${sh(100, 178, 88, 10)}
+      <rect x="118" y="36" width="66" height="138" rx="6" fill="#0f2d57"/><rect x="112" y="40" width="66" height="134" rx="6" fill="url(#r3bdg)"/>
+      ${Array.from({ length: 5 }, (_, r) => [0, 1, 2].map((c) => `<rect x="${121 + c * 18}" y="${52 + r * 20}" width="11" height="12" rx="2" fill="#cfe3fb" opacity="${(r + c) % 3 ? 0.85 : 0.45}"/>`).join('')).join('')}
+      <rect x="134" y="150" width="22" height="24" rx="3" fill="#0f2d57"/><rect x="112" y="40" width="66" height="8" rx="4" fill="#fff" opacity=".18"/>
+      <path d="M18 104l46-18 46 18-46 18z" fill="url(#r3bxt)"/><path d="M18 104l46 18v54l-46-18z" fill="url(#r3bxf)"/><path d="M110 104l-46 18v54l46-18z" fill="url(#r3bxs)"/>
+      <path d="M41 95l46 18v12l-46-18z" fill="#fff" opacity=".35"/><path d="M30 132l22 8.6M30 140l16 6.2" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="62" cy="56" r="30" fill="#0a7a3c"/><circle cx="60" cy="52" r="30" fill="url(#r3go)"/><path d="M46 66l26-26M52 38h22v22" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="52" cy="38" rx="14" ry="7" fill="#fff" opacity=".25"/>`,
+
+    /* إعارة مؤقتة: حاسب محمول وشارة ساعة بسهم عودة */
+    loanback: () => `<defs>${SH}${GL}${AL}${lg('r3ld', [[0, '#1d2b45'], [1, '#0b1322']], 1, 1)}${lg('r3lsc', [[0, '#3b8beb'], [1, '#6a5cff']], 1, 1)}${lg('r3lb', [[0, '#e6eaef'], [1, '#a9b2bd']])}${rg('r3am', [[0, '#ffd27a'], [0.6, '#f3a51e'], [1, '#c26f05']], 0.35, 0.3, 0.8)}</defs>
+      ${sh(96, 176, 88, 10)}
+      <rect x="20" y="58" width="128" height="86" rx="7" fill="url(#r3ld)"/><rect x="26" y="64" width="116" height="74" rx="3" fill="url(#r3lsc)"/>
+      <rect x="34" y="74" width="44" height="26" rx="4" fill="#fff" opacity=".9"/><rect x="38" y="80" width="24" height="4" rx="2" fill="#3b8beb"/><rect x="38" y="88" width="32" height="3" rx="1.5" fill="#c9d3e1"/><rect x="34" y="108" width="62" height="4" rx="2" fill="#fff" opacity=".5"/><rect x="34" y="118" width="46" height="4" rx="2" fill="#fff" opacity=".35"/>
+      <rect x="26" y="64" width="116" height="74" rx="3" fill="url(#r3gl)"/>
+      <path d="M6 146h156l-10 20q-2 4-6 4H22q-4 0-6-4z" fill="url(#r3lb)"/><path d="M6 146h156v3H6z" fill="url(#r3al)"/><rect x="66" y="152" width="36" height="6" rx="3" fill="#8d969f"/>
+      <circle cx="150" cy="62" r="40" fill="#a65c03"/><circle cx="148" cy="58" r="40" fill="url(#r3am)"/>
+      <circle cx="148" cy="58" r="23" fill="#fff"/><circle cx="148" cy="58" r="23" fill="none" stroke="#fde3ad" stroke-width="2"/>
+      <path d="M148 44v15l9 7" fill="none" stroke="#2b3038" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="148" cy="59" r="3" fill="#e5484d"/>
+      <path d="M118 46a33 33 0 0 1 54-12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M162 24l11 9-13 4z" fill="#fff"/>
+      <ellipse cx="134" cy="34" rx="14" ry="6" fill="#fff" opacity=".3"/>`,
+
+    /* منبّه أحمر: البلاغات المتأخرة */
+    alarm: () => `<defs>${SH}${rg('r3ar', [[0, '#ff8a80'], [0.55, '#e53935'], [1, '#9e1c1c']], 0.35, 0.3, 0.85)}${rg('r3af', [[0, '#ffffff'], [1, '#e9edf2']], 0.4, 0.35, 0.8)}${AL}</defs>
+      ${sh(100, 182, 62, 9)}
+      <path d="M62 152l-14 22M138 152l14 22" stroke="#7a1414" stroke-width="9" stroke-linecap="round"/>
+      <path d="M40 66a26 26 0 0 1 38-30z" fill="url(#r3ar)"/><path d="M160 66a26 26 0 0 0-38-30z" fill="url(#r3ar)"/>
+      <rect x="92" y="22" width="16" height="16" rx="4" fill="url(#r3al)"/><path d="M78 34h44" stroke="url(#r3al)" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="100" cy="106" r="62" fill="#7a1414"/><circle cx="100" cy="102" r="62" fill="url(#r3ar)"/>
+      <circle cx="100" cy="102" r="47" fill="url(#r3af)"/>
+      ${Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6, r1 = i % 3 ? 40 : 36; return `<path d="M${(100 + Math.sin(a) * r1).toFixed(1)} ${(102 - Math.cos(a) * r1).toFixed(1)}L${(100 + Math.sin(a) * 43).toFixed(1)} ${(102 - Math.cos(a) * 43).toFixed(1)}" stroke="#5b6370" stroke-width="${i % 3 ? 2 : 3.5}" stroke-linecap="round"/>`; }).join('')}
+      <path d="M100 102L78 88M100 102l14-28" stroke="#1d2026" stroke-width="5.5" stroke-linecap="round"/><path d="M100 102l20 18" stroke="#e53935" stroke-width="2.6" stroke-linecap="round"/><circle cx="100" cy="102" r="5" fill="#1d2026"/>
+      <path d="M58 64a54 54 0 0 1 30-18" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
+      <path d="M22 96q-8 12 0 26M178 96q8 12 0 26M10 90q-12 18 0 38M190 90q12 18 0 38" fill="none" stroke="#e53935" stroke-width="4" stroke-linecap="round" opacity=".7"/>`,
+
+    /* حساب خامل: صورة شخصية باهتة وهلال ونوم */
+    idle: () => `<defs>${SH}${lg('r3ic', [[0, '#ffffff'], [1, '#e3e8ee']])}${lg('r3ip', [[0, '#9fb0c4'], [1, '#64748b']])}${rg('r3im', [[0, '#c9bcff'], [0.6, '#8a6cf0'], [1, '#5a3bc9']], 0.35, 0.3, 0.85)}</defs>
+      ${sh(96, 178, 74, 10)}
+      <rect x="30" y="44" width="124" height="126" rx="18" fill="#aab3bd"/><rect x="24" y="38" width="124" height="126" rx="18" fill="url(#r3ic)"/>
+      <circle cx="86" cy="88" r="24" fill="url(#r3ip)"/><path d="M44 152c4-28 22-40 42-40s38 12 42 40z" fill="url(#r3ip)"/>
+      <rect x="24" y="38" width="124" height="126" rx="18" fill="#fff" opacity=".25"/>
+      <circle cx="152" cy="54" r="30" fill="url(#r3im)"/><path d="M162 36a20 20 0 1 0 6 32 24 24 0 0 1-6-32z" fill="#fff3b0"/>
+      <text x="118" y="34" font-family="Arial,sans-serif" font-weight="900" font-size="22" fill="#7d5cf2">z</text><text x="100" y="20" font-family="Arial,sans-serif" font-weight="900" font-size="15" fill="#a48bf7">z</text>`
+  };
+  const KW = {
+    issueout: 'صرف صرف نهائي عهدة إدارة تسليم إخراج من المخزن issue',
+    loanback: 'إعارة استعارة مؤقتة إرجاع موعد عودة loan return',
+    alarm: 'منبه متأخر تأخير موعد ساعة إنذار alarm overdue',
+    idle: 'خامل حساب غير نشط نوم غياب idle inactive'
+  };
+  const GLOW = { issueout: '35,184,102', loanback: '243,165,30', alarm: '229,57,53', idle: '125,92,242' };
+  return { D, KW, GLOW };
+})();
+Object.assign(R3X.D, R3Z.D); Object.assign(R3X.KW, R3Z.KW); Object.assign(R3X.GLOW, R3Z.GLOW);
 R3X.kw = (ref) => { const s = String(ref || ''); return s.startsWith('r3d:') ? R3X.KW[s.slice(4)] || '' : ''; };
 {
   const g0 = R3D.get, cache = new Map(); let seq = 0;
@@ -36179,6 +36242,60 @@ document.addEventListener('click', (e) => {
 /* التحديد من خارج القائمة (قيم محفوظة عند فتح النافذة، أو المسح بالكاميرا) يُحسب أيضاً */
 document.addEventListener('focusin', (e) => { const w = e.target.closest && e.target.closest('[data-sp2]'); if (w) SP2.sync(w); });
 document.addEventListener('pointerover', (e) => { const w = e.target.closest && e.target.closest('[data-sp2]:not([data-sp2s])'); if (w) { w.dataset.sp2s = '1'; SP2.sync(w); } });
+
+/* ══════════ الجولة 98: السلة تميّز الصرف من الإعارة، و«صحة النظام» بأيقونات واقعية ══════════
+   ١) السلة: نوع العملية بطاقتان كبيرتان أعلى السلة بأيقونتين واقعيتين (صندوق يخرج إلى مبنى الإدارة بسهم أخضر للصرف،
+      وحاسب بشارة ساعة وسهم عودة عنبرية للإعارة)، وعلى أيقونة كل صنف شارة «صرف» أو «إعارة» بلونها، وإطار الأسطر بلون العملية،
+      وزر التنفيذ «صرف وإصدار السند» أو «إعارة وإصدار السند» بلونه.
+   ٢) لوحة القيادة ← «صحة النظام»: كل مؤشر بطاقة بأيقونة واقعية من مكتبة صور الفئات، وتوهج بلون حالته، وشارة «سليم» أو «انتباه» أو «خطر»،
+      وأعلاها شريط الحالة العامة. */
+const CARTM = {
+  M: {
+    issue: { t: 'صرف نهائي', s: 'عهدة دائمة للإدارة: تُخصم من المخزن وتُسجَّل في عهدتها', ic: 'issueout', b: 'صرف', bi: 'upload', btn: 'صرف وإصدار السند' },
+    loan: { t: 'إعارة مؤقتة', s: 'تعود إلى المخزن في موعد تحدده، ويُنبَّه المستعير والفنيون عند انتهاء المدة', ic: 'loanback', b: 'إعارة', bi: 'clock', btn: 'إعارة وإصدار السند' }
+  },
+  modes: (cur, n) => html`<div class="cartm" role="radiogroup" aria-label="نوع العملية">${['issue', 'loan'].map((k) => { const m = CARTM.M[k]; return html`<label class="cartm-o m-${k}"><input type="radio" name="mode" value="${k}"${cur === k ? raw(' checked') : ''}><span class="cartm-c">${raw(R3D.get(m.ic, 'cartm-ic', m.t))}<span class="cartm-tx"><b>${m.t}</b><small>${m.s}</small>${cur === k ? html`<em>${UI.icon(m.bi)} ${arCount(n, ['صنف واحد', 'صنفان', 'أصناف', 'صنفاً', 'صنف'])} ${k === 'loan' ? 'تُعار' : 'تُصرف'}</em>` : ''}</span><i class="cartm-ck">${UI.icon('check')}</i></span></label>`; })}</div>`,
+  /* أيقونة السطر: أيقونة فئته، وفي فئة الحواسيب وحدها يُميَّز المحمول من المكتبي باسمه (فلا يصير «كابل طاقة للحاسب» حاسباً) */
+  ill(l) {
+    const base = itemIllu({ categoryId: l.categoryId });
+    if (!['laptop', 'computer', 'tower', 'i3d:laptop', 'i3d:computer', 'i3d:tower', 'iso:laptop', 'iso:tower', 'iso:computer'].includes(String(base))) return base;
+    try { return itemIllu({ id: l.itemId, categoryId: l.categoryId, name: l.name, brand: l.brand, model: l.model }); } catch (_) { return base; }
+  },
+  badge: (mode) => { const m = CARTM.M[mode] || CARTM.M.issue; return html`<i class="cl-badge m-${mode}" title="${m.t}">${UI.icon(m.bi)}<em>${m.b}</em></i>`; },
+  dress(form, mode) {
+    const dlg = form.closest('dialog') || form, m = CARTM.M[mode] || CARTM.M.issue; dlg.dataset.cartmode = mode;
+    const bt = [...dlg.querySelectorAll('button')].find((b) => b.dataset.cartgo || /تنفيذ وإصدار السند|وإصدار السند$/.test(b.textContent.trim()));
+    if (bt) { bt.dataset.cartgo = '1'; bt.innerHTML = String(html`${UI.icon(mode === 'loan' ? 'clock' : 'upload')} ${m.btn}`); bt.classList.toggle('cartm-loan', mode === 'loan'); bt.classList.toggle('cartm-issue', mode !== 'loan'); }
+  }
+};
+
+/* صحة النظام: المؤشرات نفسها بأيقونات واقعية */
+Pages.healthPanel = async () => {
+  if (!canUser(Auth.user, 'users.manage')) return '';
+  const [tickets, items, maint, hist, st] = await Promise.all([DB.getAll('tickets'), DB.getAll('items'), DB.getAll('maintenance'), DB.getAll('backups'), Data.backup.storage()]);
+  const lastBk = hist.filter((h) => h.kind !== 'restore').sort((a, b) => b.at - a.at)[0];
+  const bkAge = lastBk ? Math.floor((now() - lastBk.at) / DAY) : null;
+  const overdue = tickets.filter((t) => OPEN.includes(t.status) && t.dueAt && t.dueAt < now()).length;
+  const low = items.filter((i) => i.minQty > 0 && i.onHand <= i.minQty).length;
+  const inMaint = maint.filter((m) => m.status === 'open').length;
+  const pendAv = Data.list('users').filter((u) => u.avatarPending).length;
+  const idle = Data.list('users').filter((u) => u.active && u.lastLoginAt && now() - u.lastLoginAt > 90 * DAY).length;
+  const checks = [
+    [bkAge === null ? 'red' : bkAge > 7 ? 'amber' : 'teal', 'database', 'النسخ الاحتياطي', bkAge === null ? 'لم تؤخذ أي نسخة بعد' : bkAge === 0 ? 'آخر نسخة اليوم' : `آخر نسخة قبل ${arCount(bkAge, AR.day)}`, '/backup'],
+    [st.persisted ? 'teal' : 'amber', 'extdrive', 'التخزين الدائم', st.persisted ? 'مفعّل' : 'غير مفعّل — قد يحذف المتصفح البيانات', '/backup'],
+    [overdue ? 'red' : 'teal', 'alarm', 'البلاغات المتأخرة', overdue ? `${fmtNum(overdue)} بلاغ تجاوز موعده` : 'لا توجد متأخرات', '/tickets?scope=overdue'],
+    [low ? 'amber' : 'teal', 'box', 'نواقص المخزون', low ? `${fmtNum(low)} صنف تحت حد التنبيه` : 'الأرصدة مطمئنة', '/inventory'],
+    [inMaint > 5 ? 'amber' : 'teal', 'tools', 'تحت الصيانة', `${fmtNum(inMaint)} جهاز`, '/maintenance'],
+    [pendAv ? 'amber' : 'teal', 'account', 'طلبات الصور', pendAv ? `${fmtNum(pendAv)} بانتظار الاعتماد` : 'لا توجد طلبات', '/users'],
+    [idle ? 'amber' : 'teal', 'idle', 'حسابات خاملة', idle ? `${fmtNum(idle)} لم تدخل منذ 90 يوماً` : 'كل الحسابات نشطة', '/users']
+  ];
+  const red = checks.filter((c) => c[0] === 'red').length, bad = checks.filter((c) => c[0] !== 'teal').length, ok = checks.length - bad;
+  const TAG = { teal: ['سليم', 'check'], amber: ['انتباه', 'alert'], red: ['خطر', 'alert'] };
+  const overall = red ? 'red' : bad ? 'amber' : 'teal';
+  return UI.panel({ title: 'صحة النظام', icon: 'shield', cls: 'hl2-panel', sub: bad ? `${fmtNum(bad)} يحتاج انتباهك` : 'كل المؤشرات سليمة', body: html`
+    <div class="hl2-sum tone-${overall}">${raw(R3D.get('shield', 'hl2-sumic', 'صحة النظام'))}<div class="grow"><b>${red ? 'مؤشرات تحتاج تدخلاً الآن' : bad ? 'النظام يعمل، وبعض المؤشرات تحتاج انتباهك' : 'النظام بحالة ممتازة'}</b><div class="hl2-bar" role="img" aria-label="${fmtNum(ok)} من ${fmtNum(checks.length)} سليمة">${checks.map(([tone]) => html`<i class="tone-${tone}"></i>`)}</div></div><span class="hl2-score"><b>${fmtNum(ok)}</b><small>من ${fmtNum(checks.length)} سليمة</small></span></div>
+    <div class="hl2">${checks.map(([tone, ic, label, text, link]) => html`<a class="hl2-card tone-${tone}" href="#${link}" style="--g:${R3D.GLOW[ic] || R3X.GLOW[ic] || '45,127,240'}"><span class="hl2-ic">${raw(R3D.get(ic, '', label))}</span><div class="grow"><b>${label}</b><span>${text}</span></div><em class="hl2-tag">${UI.icon(TAG[tone][1])} ${TAG[tone][0]}</em></a>`)}</div>` });
+};
 
 boot();
 })();
