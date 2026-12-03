@@ -36297,5 +36297,241 @@ Pages.healthPanel = async () => {
     <div class="hl2">${checks.map(([tone, ic, label, text, link]) => html`<a class="hl2-card tone-${tone}" href="#${link}" style="--g:${R3D.GLOW[ic] || R3X.GLOW[ic] || '45,127,240'}"><span class="hl2-ic">${raw(R3D.get(ic, '', label))}</span><div class="grow"><b>${label}</b><span>${text}</span></div><em class="hl2-tag">${UI.icon(TAG[tone][1])} ${TAG[tone][0]}</em></a>`)}</div>` });
 };
 
+/* ══════════ الجولة 99: إرجاع جزء من عملية الإعارة مع تمديد الباقي، واستعادة الأجهزة المصروفة إلى المخزن ══════════
+   ١) «إرجاع وتمديد»: نافذة واحدة لكل عملية إعارة (السند كله وإن كان فيه أصناف عدة):
+      - كل جهاز لدى المستعير بطاقة تُحدَّد بالضغط أو بقارئ الباركود (يكتب الرقم ويُحدَّد مباشرة)، والأصناف بلا أرقام بعدّاد.
+      - «الباقي لدى المستعير»: يبقى بموعده، أو يُمدَّد أسبوعاً أو أسبوعين أو شهراً أو إلى تاريخ تختاره، ويصل المستعير إشعار.
+      - يُسجَّل الإرجاع على كل عهدة، وتعود الأجهزة المختارة إلى المخزن، ويصدر «سند إرجاع» بما رجع.
+      - يمكن التمديد وحده دون إرجاع.
+      وتفتحها كل أزرار «إرجاع» الحالية (العهد والإعارات، لوحة القيادة، تفاصيل العهدة)، وسند الإعارة، وملف الجهاز المعار.
+   ٢) «استعادة إلى المخزن» من سند الصرف أو من ملف الجهاز المصروف: تُختار الأجهزة (أو الكميات) التي ما زالت في عهدة الإدارة،
+      والمخزن المستلم وحالتها وسبب الإرجاع، فتنقص عهدة الإدارة ومكتبها ومحطة العمل، ويعود الرصيد إلى المخزن، ويصدر «سند إرجاع». */
+const RTX = {
+  late: (dueAt) => (dueAt ? Math.floor((startOfDay(now()) - startOfDay(dueAt)) / DAY) : null),
+  dueChip(dueAt) {
+    if (!dueAt) return html`<span class="chip tone-violet">${UI.icon('clipboard')} بلا موعد إرجاع</span>`;
+    const d = RTX.late(dueAt);
+    return d > 0 ? html`<span class="chip tone-red">${UI.icon('alert')} متأخرة ${arCount(d, AR.day)}</span>` : d === 0 ? html`<span class="chip tone-amber">${UI.icon('clock')} موعدها اليوم</span>` : html`<span class="chip tone-sky">${UI.icon('clock')} متبقٍ ${arCount(-d, AR.day)} · ${fmtDate(dueAt)}</span>`;
+  },
+  unit(a, attr) {
+    const sn = String(a.serial || a.tag || '—'), pre = SP2.pre(sn), tl = pre ? sn.slice(pre.length) : sn;
+    return html`<label class="sp2-u rtx-u" data-q="${SP2.norm(`${a.serial || ''} ${a.tag || ''}`)}"><input type="checkbox" ${raw(attr)}><span class="sp2-box"><i class="sp2-ck" aria-hidden="true">${UI.icon('check')}</i><span class="sp2-tx"><span class="sp2-sn" dir="ltr">${pre ? html`<span class="sp2-pre">${pre}</span>` : ''}<b>${tl}</b></span><span class="sp2-mt">${a.tag && a.tag !== a.serial ? html`<span class="sp2-tag" dir="ltr">${a.tag}</span>` : ''}${a.unitId ? html`<span>${UI.icon('building')} ${Data.nameOf('deptUnits', a.unitId, 'مكتب')}</span>` : ''}</span></span></span></label>`;
+  },
+  stepper: (attr, max, label) => html`<div class="rtx-qty"><span>${label}</span><button type="button" class="qty-btn" data-rtxs="-1">−</button><input class="qty-in" type="number" min="0" max="${max}" value="0" ${raw(attr)}><button type="button" class="qty-btn" data-rtxs="1">+</button><small>من ${fmtNum(max)}</small><button type="button" class="btn btn-ghost btn-sm" data-rtxall>${UI.icon('check')} الكل</button></div>`,
+  scan: (ph) => html`<div class="rtx-scan"><div class="search-box grow">${UI.icon('search')}<input type="search" data-rtxq placeholder="${ph}" autocomplete="off" dir="auto"></div><button type="button" class="btn btn-ghost btn-sm" data-rtxsel="all">${UI.icon('check')} تحديد الكل</button><button type="button" class="btn btn-ghost btn-sm" data-rtxsel="none">${UI.icon('x')} مسح</button><small class="rtx-last" data-rtxlast hidden></small></div>`,
+  /* البحث وقارئ الباركود داخل نافذة: Enter يحدد الوحدة المطابقة */
+  bind(form, recount) {
+    const q = form.querySelector('[data-rtxq]'), cards = () => [...form.querySelectorAll('.rtx-u')];
+    const filt = () => { const v = SP2.norm(q.value); let n = 0; cards().forEach((u) => { u.hidden = !!v && !u.dataset.q.includes(v); if (!u.hidden) n++; }); return n; };
+    if (q) {
+      q.addEventListener('input', filt);
+      q.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return; e.preventDefault(); const v = SP2.norm(q.value); if (!v) return;
+        const exact = cards().find((u) => u.dataset.q.split(' ').includes(v)), vis = cards().filter((u) => !u.hidden), one = exact || (vis.length === 1 ? vis[0] : null);
+        if (!one) { UI.toast(vis.length ? `${fmtNum(vis.length)} أجهزة تطابق، اكتب أرقاماً أكثر` : 'هذا الجهاز ليس ضمن هذه العملية', 'warn'); return; }
+        const cb = one.querySelector('input'); cb.checked = !cb.checked; recount();
+        const last = form.querySelector('[data-rtxlast]'), sn = one.querySelector('.sp2-sn').textContent;
+        if (last) { last.hidden = false; last.className = `rtx-last${cb.checked ? '' : ' off'}`; last.textContent = `${cb.checked ? '✓ حُدد' : '✕ أُلغي'} ${sn}`; }
+        if (cb.checked) { try { UI.sound('success'); } catch (_) { /* بلا صوت */ } }
+        q.value = ''; filt(); one.scrollIntoView({ block: 'nearest' }); q.focus();
+      });
+    }
+    form.addEventListener('click', (e) => {
+      const s = e.target.closest('[data-rtxsel]'); if (s) { e.preventDefault(); const on = s.dataset.rtxsel === 'all'; cards().filter((u) => !u.hidden).forEach((u) => { u.querySelector('input').checked = on; }); form.querySelectorAll('.rtx-qty input').forEach((i) => { i.value = on ? i.max : 0; }); recount(); return; }
+      const st = e.target.closest('[data-rtxs]'); if (st) { e.preventDefault(); const i = st.parentElement.querySelector('input'); i.value = clamp((Number(i.value) || 0) + Number(st.dataset.rtxs), 0, Number(i.max)); recount(); return; }
+      const al = e.target.closest('[data-rtxall]'); if (al) { e.preventDefault(); const i = al.parentElement.querySelector('input'); i.value = i.max; recount(); }
+    });
+    form.addEventListener('change', recount); form.addEventListener('input', (e) => { if (e.target.matches('.rtx-qty input')) recount(); });
+  }
+};
+
+/* ── ١) الإعارة: إرجاع جزء من العملية وتمديد الباقي ── */
+const LRX = {
+  can: () => !!Auth.user && ['loans.manage', 'inventory.move'].some((k) => canUser(Auth.user, k)),
+  async group(src) {
+    let v = null, loans = [];
+    if (src && src.loanIds) { v = src; loans = await Promise.all((v.loanIds || []).map((id) => DB.get('loans', id))); }
+    else if (src) { v = await OPV.voucherOf('loanIds', src.id).catch(() => null); loans = v ? await Promise.all((v.loanIds || []).map((id) => DB.get('loans', id))) : [src]; }
+    loans = loans.filter((l) => l && l.status === 'active' && (Number(l.qty) || 0) > (Number(l.returnedQty) || 0));
+    const rows = await Promise.all(loans.map(async (l) => { const out = await LHX.outUnits(l), left = (Number(l.qty) || 0) - (Number(l.returnedQty) || 0), it = (await DB.get('items', l.itemId)) || { categoryId: '' }; return { l, it, out, left, byNum: out.length === left && left > 0 }; }));
+    return { v, rows };
+  },
+  async open(src, { pre = [] } = {}) {
+    if (!LRX.can()) { UI.toast('الإرجاع لمن يدير العهد والإعارات', 'warn'); return null; }
+    const { v, rows } = await LRX.group(src);
+    if (!rows.length) { UI.toast('لا يوجد ما يُرجع: أُرجعت هذه العهدة بالكامل', 'info'); return null; }
+    const L0 = rows[0].l, who = L0.borrowerId ? Data.c.users.get(L0.borrowerId) : null, total = rows.reduce((t, r) => t + r.left, 0), due = Math.min(...rows.map((r) => r.l.dueAt || Infinity));
+    const ref = v ? v.number : rows.map((r) => r.l.number).join('، '), focus = new Set(pre), srcId = src && !src.loanIds ? src.id : '';
+    const opts = [['keep', due && due !== Infinity ? `تبقى بموعدها ${fmtDate(due)}` : 'تبقى بلا تغيير'], ['7', 'تمديد أسبوع'], ['14', 'تمديد أسبوعين'], ['30', 'تمديد شهر'], ['date', 'حتى تاريخ أختاره']];
+    const body = html`<div class="rtx">
+      <div class="rtx-head">${who ? UI.avatar(who, 'av-lg') : html`<span class="rtx-hic">${raw(R3D.get('loanback', '', 'إعارة'))}</span>`}<div class="grow"><b>${L0.borrower || '—'}</b><small>${[Data.nameOf('departments', L0.departmentId, ''), ref].filter(Boolean).join(' · ')}</small><div class="row" style="gap:6px;margin-top:4px">${RTX.dueChip(due === Infinity ? 0 : due)}<span class="chip tone-slate">${UI.icon('box')} لديه ${arCount(total, AR_DEVICE)}</span></div></div></div>
+      ${rows.some((r) => r.byNum) ? RTX.scan('امسح الجهاز المرتجع بالقارئ أو اكتب آخر أرقامه ثم Enter') : ''}
+      <div class="rtx-list">${rows.map((r) => html`<section class="rtx-g" data-loan="${r.l.id}"><header>${UI.illu(itemIllu(r.it), 'mini')}<b>${r.l.itemName}</b><code class="ltr">${r.l.number}</code><small>لديه ${fmtNum(r.left)}</small></header>
+        ${r.byNum ? html`<div class="rtx-units">${r.out.sort(SP2.cmp).map((a) => RTX.unit(a, `data-rtu="${a.id}" data-loan="${r.l.id}"${focus.has(a.id) ? ' checked' : ''}`))}</div>` : RTX.stepper(`data-rtq="${r.l.id}"`, r.left, 'المرتجع')}
+      </section>`)}</div>
+      <div class="rtx-sum"><span>يُرجع <b data-rtxret>0</b></span><span>يبقى لديه <b data-rtxleft>${fmtNum(total)}</b></span></div>
+      <div class="rtx-ext" data-rtxext><h4>${UI.icon('clock')} الأجهزة الباقية لدى المستعير</h4>
+        <div class="rtx-opts" role="radiogroup">${opts.map(([k, l], i) => html`<label><input type="radio" name="ext" value="${k}"${i ? '' : raw(' checked')}><span>${l}</span></label>`)}</div>
+        <div class="rtx-date" hidden><input type="date" name="extTo" dir="ltr" lang="en-GB" min="${dateInput(now() + DAY)}"></div>
+        <small class="hint" data-rtxnew></small></div>
+      ${UI.field({ name: 'note', label: 'حالة الأجهزة المرتجعة أو ملاحظات', type: 'textarea', rows: 2 })}
+    </div>`;
+    const calc = (form) => {
+      let ret = 0; form.querySelectorAll('[data-rtu]:checked').forEach(() => { ret++; }); form.querySelectorAll('[data-rtq]').forEach((i) => { ret += clamp(Math.floor(Number(i.value) || 0), 0, Number(i.max)); });
+      const left = total - ret, ext = (form.querySelector('[name="ext"]:checked') || {}).value || 'keep';
+      form.querySelector('[data-rtxret]').textContent = fmtNum(ret); form.querySelector('[data-rtxleft]').textContent = fmtNum(left);
+      form.querySelector('[data-rtxext]').hidden = left <= 0; form.querySelector('.rtx-date').hidden = ext !== 'date';
+      const nd = LRX.newDue(form, due === Infinity ? 0 : due); form.querySelector('[data-rtxnew]').textContent = left > 0 && nd ? `الموعد الجديد: ${fmtDate(nd)} — يصل ${L0.borrower || 'المستعير'} إشعار به` : '';
+      const dlg = form.closest('dialog'), bt = dlg && dlg.querySelector('[data-rtxgo]');
+      if (bt) bt.innerHTML = String(html`${UI.icon(ret ? 'undo' : 'clock')} ${ret && left > 0 && nd ? `إرجاع ${fmtNum(ret)} وتمديد ${fmtNum(left)}` : ret ? `إرجاع ${fmtNum(ret)}${left > 0 ? ` (يبقى ${fmtNum(left)})` : ' وإغلاق العهدة'}` : nd ? `تمديد ${fmtNum(left)} فقط` : 'اختر ما يُرجع'}`);
+      return { ret, left, nd };
+    };
+    return UI.modal({ title: `إرجاع وتمديد — ${ref}`, icon: 'undo', size: 'lg', body,
+      onMount: (form) => {
+        const dlg = form.closest('dialog'), bt = [...dlg.querySelectorAll('.modal-foot button')].pop(); if (bt) bt.dataset.rtxgo = '1';
+        RTX.bind(form, () => calc(form)); form.addEventListener('change', (e) => { if (e.target.name === 'ext' || e.target.name === 'extTo') calc(form); }); calc(form);
+        const q = form.querySelector('[data-rtxq]'); if (q) setTimeout(() => q.focus(), 80);
+      },
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تأكيد', kind: 'ok', icon: 'check', submit: true, handler: async (form) => {
+        const { ret, left, nd } = calc(form), note = String((form.querySelector('[name="note"]') || {}).value || '').trim();
+        if (!ret && !nd) throw new AppError('حدد الأجهزة المرتجعة، أو اختر تمديد الباقي');
+        if ((form.querySelector('[name="ext"]:checked') || {}).value === 'date' && left > 0 && !nd) throw new AppError('اختر تاريخ الإرجاع الجديد');
+        const lines = [];
+        for (const r of rows) {
+          const picks = [...form.querySelectorAll(`[data-rtu][data-loan="${r.l.id}"]:checked`)].map((x) => x.dataset.rtu), qi = form.querySelector(`[data-rtq="${r.l.id}"]`);
+          const n = r.byNum ? picks.length : clamp(Math.floor(Number(qi && qi.value) || 0), 0, r.left); if (!n) continue;
+          await Data.inv.returnLoan(r.l.id, n, note, r.byNum ? picks : null);
+          const it = (await DB.get('items', r.l.itemId)) || {};
+          lines.push({ itemId: r.l.itemId, name: r.l.itemName || it.name, sku: it.sku, brand: it.brand, model: it.model, unit: it.unit, qty: n, serials: r.byNum ? picks.map((id) => (r.out.find((a) => a.id === id) || {}).serial).filter(Boolean) : [] });
+        }
+        let ext = 0;
+        if (left > 0 && nd) for (const r of rows) { const l = await DB.get('loans', r.l.id); if (!l || l.status !== 'active') continue; const from = l.dueAt || 0; l.dueAt = nd; l.extensions = [...(l.extensions || []), { at: now(), by: Auth.user.id, from, to: nd }]; delete l.lateNotifiedAt; delete l.dueNotifiedAt; l.updatedAt = now(); await DB.put('loans', l); ext += (Number(l.qty) || 0) - (Number(l.returnedQty) || 0); }
+        if (ext) { await Data.log('update', 'loan', srcId || (v && v.id) || '', `تمديد إعارة ${arCount(ext, AR_DEVICE)} لـ${L0.borrower} حتى ${fmtDate(nd)} (${ref})`); if (L0.borrowerId) await Data.notify([L0.borrowerId], { title: `مُددت إعارتك حتى ${fmtDate(nd)}`, body: `${arCount(ext, AR_DEVICE)} — ${ref}`, link: '/my-devices', kind: 'inventory', tone: 'sky' }); }
+        let vr = null;
+        if (lines.length) vr = await Pages.saveVoucher({ type: 'return', holder: L0.borrower || '', holderId: L0.borrowerId || '', departmentId: L0.departmentId || '', reason: 'إرجاع إعارة', condition: '', ref, note, warehouseLabel: Data.nameOf('warehouses', L0.warehouseId, ''), lines });
+        Bus.emit('inventory', {}); UI.sound('success');
+        UI.toast([ret ? `أُرجع ${arCount(ret, AR_DEVICE)}${vr ? ` — السند ${vr.number}` : ''}` : '', ext ? `${ret ? 'ومُدد' : 'مُددت إعارة'} ${arCount(ext, AR_DEVICE)} حتى ${fmtDate(nd)}` : ''].filter(Boolean).join(' '));
+        if (vr) setTimeout(() => Pages.afterVoucher(vr), 350);
+        return vr || true;
+      } }] });
+  },
+  newDue(form, due) {
+    const k = (form.querySelector('[name="ext"]:checked') || {}).value || 'keep';
+    if (k === 'keep') return 0;
+    if (k === 'date') { const v = (form.querySelector('[name="extTo"]') || {}).value; const t = v ? fromDateInput(v, true) : 0; return t && t > now() ? t : 0; }
+    const base = Math.max(due || 0, startOfDay(now())); return base + Number(k) * DAY;
+  }
+};
+/* كل أزرار «إرجاع» الحالية تفتح النافذة الجديدة للعملية كلها */
+Pages.returnModal = (loan) => LRX.open(loan);
+
+/* ── ٢) الصرف: استعادة الأجهزة إلى المخزن ── */
+const IRX = {
+  can: () => !!Auth.user && canUser(Auth.user, 'inventory.move'),
+  CONDS: ['سليم يعمل', 'يحتاج صيانة', 'تالف'],
+  REASONS: ['انتهاء الحاجة إليه', 'استبدال بجهاز آخر', 'نقل الموظف أو المكتب', 'خطأ في الصرف', 'أخرى'],
+  /* ما زال في عهدة الإدارة من سطور السند (أو من صنف بعينه) */
+  async rows(departmentId, lines) {
+    const assets = await DB.getAll('assets'), out = [];
+    for (const l of lines) {
+      const ds = await DB.get('deptStock', [departmentId, l.itemId]), have = Number((ds || {}).qty) || 0; if (have <= 0) continue;
+      const sns = new Set((l.serials || []).map(SP2.norm)), units = assets.filter((a) => a.itemId === l.itemId && a.status === 'issued' && a.departmentId === departmentId && (!sns.size || sns.has(SP2.norm(a.serial)))).sort(SP2.cmp);
+      const it = (await DB.get('items', l.itemId)) || {}, max = l.qty ? Math.min(Number(l.qty), have) : have;
+      if (sns.size && !units.length) continue;
+      out.push({ l: { ...l, name: l.name || it.name, unit: l.unit || it.unit, sku: l.sku || it.sku, brand: l.brand || it.brand, model: l.model || it.model, warehouseId: l.warehouseId || '' }, it, units, max: units.length ? Math.min(units.length, have) : max, serial: units.length > 0 });
+    }
+    return out;
+  },
+  async open({ v = null, departmentId, lines, pre = [] }) {
+    if (!IRX.can()) { UI.toast('استعادة الأجهزة إلى المخزن لمن يملك حركات المخزون', 'warn'); return null; }
+    const rows = await IRX.rows(departmentId, lines);
+    if (!rows.length) { UI.toast(v ? 'لم يعد شيء من أصناف هذا السند في عهدة الإدارة' : 'لا يوجد في عهدة الإدارة ما يُستعاد', 'info'); return null; }
+    const focus = new Set(pre), whs = UI.opts('warehouses'), whDef = (rows.find((r) => r.l.warehouseId && Data.c.warehouses.get(r.l.warehouseId)) || {}).l, total = rows.reduce((t, r) => t + r.max, 0);
+    const body = html`<div class="rtx">
+      <div class="rtx-head"><span class="rtx-hic">${raw(R3D.get('issueout', 'rtx-flip', 'استعادة'))}</span><div class="grow"><b>${Data.nameOf('departments', departmentId, 'الإدارة')}</b><small>${[v && v.holder, v && v.number, v && fmtDate(v.at)].filter(Boolean).join(' · ') || 'من عهدة الإدارة'}</small><div class="row" style="gap:6px;margin-top:4px"><span class="chip tone-violet">${UI.icon('building')} في عهدتها ${arCount(total, AR_DEVICE)} من ${v ? 'هذا السند' : 'هذا الصنف'}</span></div></div></div>
+      ${rows.some((r) => r.serial) ? RTX.scan('امسح الجهاز العائد بالقارئ أو اكتب آخر أرقامه ثم Enter') : ''}
+      <div class="rtx-list">${rows.map((r, i) => html`<section class="rtx-g" data-row="${i}"><header>${UI.illu(itemIllu(r.it.id ? r.it : r.l), 'mini')}<b>${r.l.name}</b><small>في العهدة ${fmtNum(r.max)}</small></header>
+        ${r.serial ? html`<div class="rtx-units">${r.units.map((a) => RTX.unit(a, `data-rtu="${a.id}" data-row="${i}"${focus.has(a.id) ? ' checked' : ''}`))}</div>` : RTX.stepper(`data-rtq="${i}"`, r.max, 'المستعاد')}
+      </section>`)}</div>
+      <div class="rtx-sum"><span>يعود إلى المخزن <b data-rtxret>0</b></span><span>يبقى في عهدة الإدارة <b data-rtxleft>${fmtNum(total)}</b></span></div>
+      <div class="form-grid mt">
+        ${UI.field({ name: 'warehouseId', label: 'المخزن المستلم', type: 'select', options: whs, placeholder: false, value: whDef ? whDef.warehouseId : (whs[0] || {}).value })}
+        ${UI.field({ name: 'condition', label: 'حالة الأجهزة', type: 'select', placeholder: false, options: IRX.CONDS.map((x) => ({ value: x, label: x })) })}
+        ${UI.field({ name: 'reason', label: 'سبب الإرجاع', type: 'select', placeholder: false, options: IRX.REASONS.map((x) => ({ value: x, label: x })) })}
+        ${UI.field({ name: 'party', label: 'سلّمها', value: (v && v.holder) || '' })}
+        ${UI.field({ name: 'note', label: 'ملاحظات تُطبع في السند', type: 'textarea', rows: 2, wide: true })}
+      </div><small class="hint" data-irxst></small>
+    </div>`;
+    const calc = (form) => {
+      let ret = 0; form.querySelectorAll('[data-rtu]:checked').forEach(() => { ret++; }); form.querySelectorAll('[data-rtq]').forEach((i) => { ret += clamp(Math.floor(Number(i.value) || 0), 0, Number(i.max)); });
+      form.querySelector('[data-rtxret]').textContent = fmtNum(ret); form.querySelector('[data-rtxleft]').textContent = fmtNum(total - ret);
+      const c = (form.querySelector('[name="condition"]') || {}).value, h = form.querySelector('[data-irxst]'); if (h) h.textContent = c === 'يحتاج صيانة' ? 'تُسجَّل الأجهزة المسلسلة «في الصيانة» في المخزن المختار.' : c === 'تالف' ? 'تُسجَّل الأجهزة المسلسلة «مستبعدة» ولا تُصرف مرة أخرى.' : 'تعود الأجهزة جاهزة للصرف أو الإعارة من جديد.';
+      const dlg = form.closest('dialog'), bt = dlg && dlg.querySelector('[data-rtxgo]'); if (bt) bt.innerHTML = String(html`${UI.icon('undo')} ${ret ? `استعادة ${arCount(ret, AR_DEVICE)} وإصدار السند` : 'اختر ما يُستعاد'}`);
+      return ret;
+    };
+    return UI.modal({ title: `استعادة إلى المخزن${v ? ` — ${v.number}` : ''}`, icon: 'undo', size: 'lg', body,
+      onMount: (form) => { const dlg = form.closest('dialog'), bt = [...dlg.querySelectorAll('.modal-foot button')].pop(); if (bt) bt.dataset.rtxgo = '1'; RTX.bind(form, () => calc(form)); calc(form); const q = form.querySelector('[data-rtxq]'); if (q) setTimeout(() => q.focus(), 80); },
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'استعادة', kind: 'primary', icon: 'undo', submit: true, handler: async (form) => {
+        const fv = UI.formValues(form), ret = calc(form); if (!ret) throw new AppError('حدد الأجهزة أو الكميات العائدة إلى المخزن');
+        if (!Data.c.warehouses.get(fv.warehouseId)) throw new AppError('اختر المخزن المستلم');
+        const status = fv.condition === 'يحتاج صيانة' ? 'maintenance' : fv.condition === 'تالف' ? 'retired' : 'in_store', lines = [];
+        for (const [i, r] of rows.entries()) {
+          const picks = [...form.querySelectorAll(`[data-rtu][data-row="${i}"]:checked`)].map((x) => x.dataset.rtu), qi = form.querySelector(`[data-rtq="${i}"]`);
+          const n = r.serial ? picks.length : clamp(Math.floor(Number(qi && qi.value) || 0), 0, r.max); if (!n) continue;
+          await Data.dept.returnToStore({ departmentId, itemId: r.l.itemId, warehouseId: fv.warehouseId, qty: n, note: [fv.reason, fv.condition, fv.note].filter(Boolean).join(' — '), party: fv.party });
+          const sel = r.units.filter((a) => picks.includes(a.id));
+          await IRX.unlink(departmentId, r.l.itemId, n, sel, v && v.unitId);
+          if (sel.length) await Data.assets.assign(sel.map((a) => a.id), { status, departmentId: '', unitId: '', holder: '', holderId: '', loanId: '', wsId: '', warehouseId: fv.warehouseId });
+          lines.push({ itemId: r.l.itemId, name: r.l.name, sku: r.l.sku, brand: r.l.brand, model: r.l.model, unit: r.l.unit, qty: n, serials: sel.map((a) => a.serial).filter(Boolean) });
+        }
+        const vr = await Pages.saveVoucher({ type: 'return', holder: fv.party || '', holderId: '', departmentId, condition: fv.condition, reason: fv.reason, ref: v ? v.number : '', warehouseLabel: Data.nameOf('warehouses', fv.warehouseId), note: fv.note, lines });
+        Bus.emit('inventory', {}); UI.sound('success'); UI.toast(`عاد ${arCount(ret, AR_DEVICE)} إلى ${Data.nameOf('warehouses', fv.warehouseId)} — السند ${vr.number}`);
+        setTimeout(() => Pages.afterVoucher(vr), 350); return vr;
+      } }] });
+  },
+  /* تنقص عهدة المكاتب ومحطات العمل مع عهدة الإدارة: مكتب كل جهاز ومحطته، ثم مكتب السند، ثم ما زاد على رصيد الإدارة */
+  async unlink(departmentId, itemId, n, sel, unitId) {
+    let left = n;
+    for (const a of sel) {
+      if (a.unitId) { await Data.units.add(a.unitId, departmentId, itemId, -1); left--; }
+      if (a.wsId) { try { const w = await DB.get('workstations', a.wsId); if (w) { const sn = SP2.norm(a.serial); w.sets = (w.sets || []).map((x) => ({ ...x, members: (x.members || []).filter((m) => SP2.norm(m.sn) !== sn) })).filter((x) => x.members.length); const ln = (w.lines || []).find((x) => x.itemId === itemId); if (ln) ln.qty = Math.max(0, (Number(ln.qty) || 0) - 1); w.lines = (w.lines || []).filter((x) => (Number(x.qty) || 0) > 0); w.updatedAt = now(); await DB.put('workstations', w); } } catch (_) { /* المحطة إضافة */ } }
+    }
+    if (left > 0 && unitId) { const u = await DB.get('unitStock', [unitId, itemId]), k = Math.min(left, Number((u || {}).qty) || 0); if (k) { await Data.units.add(unitId, departmentId, itemId, -k); left -= k; } }
+    const ds = Number(((await DB.get('deptStock', [departmentId, itemId])) || {}).qty) || 0, us = (await DB.getAll('unitStock')).filter((r) => r.departmentId === departmentId && r.itemId === itemId && r.qty > 0).sort((a, b) => b.qty - a.qty);
+    let over = us.reduce((t, r) => t + r.qty, 0) - ds;
+    for (const r of us) { if (over <= 0) break; const k = Math.min(over, r.qty); await Data.units.add(r.unitId, departmentId, itemId, -k); over -= k; }
+  },
+  fromVoucher: (v) => IRX.open({ v, departmentId: v.departmentId, lines: (v.lines || []).map((l) => ({ itemId: l.itemId, qty: l.qty, serials: l.serials || [], name: l.name, unit: l.unit, sku: l.sku, brand: l.brand, model: l.model, warehouseId: l.warehouseId })) }),
+  fromAsset: (a) => IRX.open({ departmentId: a.departmentId, lines: [{ itemId: a.itemId }], pre: [a.id] })
+};
+
+/* معاينة السند: «إرجاع وتمديد» لسند الإعارة، و«استعادة إلى المخزن» لسند الصرف */
+{
+  const vo0 = VPV.open.bind(VPV);
+  VPV.open = async (v, o = {}) => {
+    if (typeof v === 'string') v = await DB.get('vouchers', v);
+    const acts = [...(o.acts || [])], has = (re) => acts.some((a) => re.test(a.label || ''));
+    try {
+      if (v && v.type === 'loan' && LRX.can() && !has(/^إرجاع/) && (v.loanIds || []).length) { const g = await LRX.group(v); if (g.rows.length) acts.unshift({ label: 'إرجاع وتمديد', kind: 'ok', icon: 'undo', handler: () => { setTimeout(() => LRX.open(v), 60); return true; } }); }
+      if (v && v.type === 'issue' && IRX.can() && v.departmentId) { const r = await IRX.rows(v.departmentId, v.lines || []); if (r.length) acts.unshift({ label: 'استعادة إلى المخزن', kind: 'soft', icon: 'undo', handler: () => { setTimeout(() => IRX.fromVoucher(v), 60); return true; } }); }
+    } catch (_) { /* الأزرار إضافة */ }
+    return vo0(v, { ...o, acts });
+  };
+}
+/* ملف الجهاز: «إرجاع» للمعار، و«استعادة إلى المخزن» للمصروف */
+{
+  const ad0 = Pages.assetDetail;
+  Pages.assetDetail = async (assetId) => {
+    const a = await DB.get('assets', assetId).catch(() => null), pr = ad0(assetId);
+    if (a && ((a.status === 'issued' && a.departmentId && IRX.can()) || (a.status === 'loaned' && a.loanId && LRX.can()))) setTimeout(() => {
+      const ds = [...document.querySelectorAll('dialog[open]')], d = ds[ds.length - 1], foot = d && d.querySelector('.modal-foot'); if (!foot || foot.querySelector('[data-rtxa]')) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-soft'; b.dataset.rtxa = a.id;
+      b.innerHTML = String(html`${UI.icon('undo')} ${a.status === 'loaned' ? 'إرجاع هذا الجهاز' : 'استعادة إلى المخزن'}`); foot.prepend(b);
+      b.addEventListener('click', async () => { const x = d.querySelector('[data-x]'); if (x) x.click(); if (a.status === 'loaned') { const l = await DB.get('loans', a.loanId); if (l) LRX.open(l, { pre: [a.id] }); } else IRX.fromAsset(a); });
+    }, 350);
+    return pr;
+  };
+}
+
 boot();
 })();

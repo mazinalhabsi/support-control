@@ -9170,3 +9170,40 @@ button.cartm-issue{background:linear-gradient(135deg,#3ee08f,#159c52)!important;
 .hl2-card.tone-red{border-color:rgba(var(--red),.4);background:radial-gradient(60% 120% at 100% 50%,rgba(var(--red),.12),transparent 70%),var(--surface-2)}
 .hl2-sum>.grow{flex:1;min-width:0}
 .hl2-score{min-width:78px}
+/* ═══ الجولة 99: الإرجاع والتمديد، والاستعادة إلى المخزن ═══ */
+.rtx{display:flex;flex-direction:column;gap:12px}
+.rtx-head{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:18px;background:linear-gradient(135deg,rgba(var(--amber),.12),rgba(var(--teal),.06)),var(--surface-2);border:1px solid var(--line)}
+.rtx-head b{font:800 15px var(--f-display);display:block}
+.rtx-head small{color:var(--ink-3);font-size:12px}
+.rtx-hic .iso{width:58px;height:58px}
+.rtx-flip{transform:scaleX(-1)}
+.rtx-scan{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rtx-scan .search-box{max-width:none;min-width:220px}
+.rtx-list{display:flex;flex-direction:column;gap:10px;max-height:min(44vh,420px);overflow:auto;padding:2px}
+.rtx-g{border:1px solid var(--line-2);border-radius:16px;padding:8px 10px 10px;background:var(--surface-solid)}
+.rtx-g header{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}
+.rtx-g header .iso{width:34px;height:32px}
+.rtx-g header code{font-size:11px;color:var(--ink-3)}
+.rtx-g header small{margin-inline-start:auto;padding:1px 9px;border-radius:99px;background:var(--surface-2);color:var(--ink-2);font-weight:700}
+.rtx-units{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.rtx-u[hidden]{display:none}
+.rtx-qty{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+.rtx-qty .qty-in{width:72px}
+.rtx-qty small{color:var(--ink-3)}
+.rtx-sum{display:flex;gap:10px;flex-wrap:wrap}
+.rtx-sum span{flex:1;min-width:140px;display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-radius:14px;background:var(--surface-2);font-size:13px}
+.rtx-sum span:first-child{background:rgba(var(--green),.1);color:rgb(var(--green))}
+.rtx-sum b{font:800 20px var(--f-display)}
+.rtx-ext{padding:12px 14px;border-radius:16px;border:1.5px dashed rgba(var(--amber),.6);background:rgba(var(--amber),.06)}
+.rtx-ext h4{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:13.5px}
+.rtx-ext h4 .ic{width:16px;height:16px;color:rgb(var(--amber-ink))}
+.rtx-opts{display:flex;gap:6px;flex-wrap:wrap}
+.rtx-opts label{cursor:pointer}.rtx-opts input{position:absolute;opacity:0}
+.rtx-opts span{display:inline-flex;padding:6px 13px;border-radius:99px;border:1px solid var(--line-2);background:var(--surface-solid);font-size:12.5px}
+.rtx-opts input:checked+span{border-color:rgb(var(--amber));background:rgb(var(--amber));color:#2b1a02;font-weight:700}
+.rtx-opts input:focus-visible+span{outline:2px solid rgb(var(--amber))}
+.rtx-date{margin-top:8px}.rtx-date input{max-width:200px}
+.rtx-ext .hint{display:block;margin-top:6px;font-weight:600;color:rgb(var(--amber-ink))}
+.rtx-last{flex-basis:100%;font-weight:700;color:rgb(var(--green));font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.rtx-last.off{color:var(--ink-3)}
+.rtx-scan .search-box input{height:38px}
