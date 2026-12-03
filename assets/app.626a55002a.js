@@ -36083,5 +36083,102 @@ UI.imgPickItems = (name, value, mode = '') => {
   return html`${all.map(([ref, label, up]) => html`<label class="ipk${up === 2 ? ' is-photo' : up === 1 ? ' is-up' : ''}" data-q="${label} ${ref} ${R3X.kw(ref)}"><input type="radio" name="${name}" value="${ref}"${value === ref ? raw(' checked') : ''}><span>${raw(ImgLib.html(ref, '', ''))}</span></label>`)}`;
 };
 
+/* ══════════ الجولة 97: اختيار الوحدات بأرقامها التسلسلية منظّماً (الصرف والإعارة والنقل والاستبدال) ══════════
+   كانت الوحدات أزراراً متفاوتة العرض تلتف كيفما اتفق، وتطول بعضها بملاحظة «سبق أن استعاره» فيصعب تتبعها. صارت:
+   - شبكة بطاقات بعرض واحد، مرتبة ترتيباً طبيعياً بالرقم، وآخر خمس خانات من الرقم بارزة (بها يُعرف الجهاز عادة) وما قبلها باهت.
+   - إن اختلفت بدايات الأرقام (دفعات مختلفة) تُجمع تحت عنوان كل بداية بعددها.
+   - بحث فوري بأي جزء من الرقم أو التاج، و«Enter» يحدد الوحدة إن بقيت واحدة، وقارئ الباركود يكتب الرقم ويحددها مباشرة.
+   - «اختيار N تلقائياً» بالترتيب الظاهر متجاوزاً ما عليه تنبيه، و«مسح التحديد»، وتصفية: الكل، لم يُعر، سبق إعارته، عليه ملاحظة أو تنبيه.
+   - العداد «محدد 1 من 1» أسفل القائمة، وحين يكتمل العدد تخفت الوحدات الباقية.
+   - من استعار الوحدة قبل ذلك شارة صغيرة «أُعير مرتين» وأسماؤهم عند المرور، والتنبيه والملاحظة أيقونة بلونها ونصها عند المرور. */
+const SP2 = {
+  tail: 5,
+  norm: (v) => String(v || '').replace(/\s+/g, '').toLowerCase(),
+  cmp: (a, b) => String(a.serial || '').localeCompare(String(b.serial || ''), 'en', { numeric: true, sensitivity: 'base' }),
+  pre: (sn) => { const t = String(sn || ''); return t.length > SP2.tail + 3 ? t.slice(0, -SP2.tail) : ''; },
+  info(a) {
+    let x = null, n = '', lent = [];
+    try { x = DAL.live(a); } catch (_) { x = null; }
+    n = String((a && a.note) || '').trim();
+    lent = Array.isArray(a && a.borrows) ? a.borrows.slice().sort((p, q) => (q.from || 0) - (p.from || 0)) : [];
+    return { x, n, lent };
+  },
+  card(a, I) {
+    const sn = String(a.serial || a.tag || '—'), pre = SP2.pre(sn), tl = pre ? sn.slice(pre.length) : sn, { x, n, lent } = I;
+    const tip = [x ? `${DAL.LV[x.lv][0]}: ${x.t}` : '', n ? `ملاحظة: ${n}` : '', lent.length ? `سبق أن استعاره: ${lent.slice(0, 4).map((b) => { try { return LHX.name(b); } catch (_) { return ''; } }).filter(Boolean).join('، ')}${lent.length > 4 ? ` و${fmtNum(lent.length - 4)} غيرهم` : ''}` : ''].filter(Boolean).join('\n');
+    return html`<label class="sp2-u${x ? ` al alv-${x.lv}` : ''}${n ? ' nt' : ''}${lent.length ? ' ln' : ''}" data-q="${SP2.norm(`${a.serial || ''} ${a.tag || ''}`)}" data-f="${[lent.length ? 'ln' : 'new', x || n ? 'nt' : ''].filter(Boolean).join(' ')}"${tip ? raw(` title="${esc(tip)}"`) : ''}>
+      <input type="checkbox" data-pick="${a.id}">
+      <span class="sp2-box"><i class="sp2-ck" aria-hidden="true">${UI.icon('check')}</i>
+        <span class="sp2-tx"><span class="sp2-sn" dir="ltr">${pre ? html`<span class="sp2-pre">${pre}</span>` : ''}<b>${tl}</b></span>
+          <span class="sp2-mt">${a.tag && a.tag !== a.serial ? html`<span class="sp2-tag" dir="ltr">${a.tag}</span>` : ''}${lent.length ? html`<span class="sp2-ln">${UI.icon('clock')} أُعير ${arCount(lent.length, ['مرة', 'مرتين', 'مرات', 'مرة', 'مرة'])}</span>` : ''}${x ? html`<span class="sp2-al tone-${DAL.LV[x.lv][1]}">${UI.icon('alert')} ${DAL.LV[x.lv][0]}</span>` : n ? html`<span class="sp2-nt">${UI.icon('info')} ملاحظة</span>` : ''}${!a.tag && !lent.length && !x && !n ? html`<span class="sp2-ok">لم يُعر من قبل</span>` : ''}</span></span></span>
+    </label>`;
+  },
+  render(assets, need) {
+    const L = assets.slice().sort(SP2.cmp), I = new Map(L.map((a) => [a.id, SP2.info(a)]));
+    const pres = new Map(); L.forEach((a) => { const k = SP2.pre(a.serial); pres.set(k, (pres.get(k) || 0) + 1); });
+    const grouped = L.length > 8 && pres.size >= 2 && pres.size <= 8 && !pres.has('');
+    const nLn = L.filter((a) => I.get(a.id).lent.length).length, nNt = L.filter((a) => I.get(a.id).x || I.get(a.id).n).length, nAl = L.filter((a) => I.get(a.id).x).length;
+    const filt = nLn || nNt ? [['', 'الكل', L.length], ['new', 'لم يُعر', L.length - nLn], ['ln', 'سبق إعارته', nLn], ['nt', 'عليه ملاحظة', nNt]].filter((f) => f[2] || !f[0]) : [];
+    let last = null; const body = [];
+    L.forEach((a) => { const k = SP2.pre(a.serial); if (grouped && k !== last) { body.push(html`<div class="sp2-g" data-g="${SP2.norm(k)}"><span dir="ltr">${k}<i>…</i></span><small>${fmtNum(pres.get(k))}</small></div>`); last = k; } body.push(SP2.card(a, I.get(a.id))); });
+    return html`<div class="field sp2" data-sp2 data-need="${need}">
+      <div class="sp2-head"><span class="sp2-title">اختر الوحدات <small>المطلوب <b data-sp2need>${fmtNum(need)}</b> من ${fmtNum(L.length)} متاحة</small></span>
+        <div class="sp2-tools"><div class="search-box sp2-q">${UI.icon('search')}<input type="search" data-sp2q placeholder="آخر أرقام التسلسلي أو التاج، أو امسحه بالقارئ" autocomplete="off" dir="auto"></div>
+          <button type="button" class="btn btn-ghost btn-sm" data-scanfor="pick" title="مسح ملصق الجهاز بالكاميرا">${UI.icon('search')} مسح رمز</button>
+          ${L.length > 1 ? html`<button type="button" class="btn btn-soft btn-sm" data-sp2auto title="بالترتيب الظاهر، ويتجاوز ما عليه تنبيه">${UI.icon('check')} اختيار <span data-sp2need>${fmtNum(Math.min(need, L.length))}</span> تلقائياً</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" data-sp2clr hidden>${UI.icon('x')} مسح التحديد</button></div>
+        ${filt.length ? html`<div class="sp2-f" role="radiogroup" aria-label="تصفية الوحدات">${filt.map(([k, l, c], i) => html`<label><input type="radio" name="sp2f_${need}_${L.length}" value="${k}"${i ? '' : raw(' checked')}><span>${l} <b>${fmtNum(c)}</b></span></label>`)}</div>` : ''}
+      </div>
+      <div class="sp2-list${grouped ? ' grp' : ''}" data-sp2list>${body}<p class="sp2-none" hidden>لا وحدة بهذا الرقم في القائمة.</p></div>
+      <div class="sp2-foot"><span class="sp2-cnt">محدد <b class="sp2-n"></b> من <span data-sp2need>${fmtNum(need)}</span></span><span class="sp2-done">${UI.icon('check')} اكتمل العدد</span>${nAl ? html`<small class="dn-hint">${UI.icon('alert')} ${arCount(nAl, ['وحدة', 'وحدتان', 'وحدات', 'وحدة', 'وحدة'])} عليها تنبيه — مرّر المؤشر لقراءته</small>` : html`<small class="faint">اختر الأجهزة بأرقامها ليُسجَّل خروجها.</small>`}</div>
+    </div>`;
+  },
+  /* العدد المطلوب من خانة الكمية في النافذة إن وُجدت (تتغير بعد رسم القائمة)، وإلا ما رُسمت به */
+  need(w) { const f = w.closest('form, dialog'), q = f && f.querySelector('[name="qty"]'), v = Math.floor(Number(q && q.value)); return Math.max(1, v > 0 ? v : Number(w.dataset.need) || 1); },
+  sync(w) {
+    if (!w) return; const need = SP2.need(w), n = w.querySelectorAll('[data-pick]:checked').length, tot = w.querySelectorAll('.sp2-u').length;
+    w.dataset.need = need; w.querySelectorAll('[data-sp2need]').forEach((x) => { x.textContent = fmtNum(x.closest('[data-sp2auto]') ? Math.min(need, tot) : need); });
+    w.classList.toggle('full', n >= need); w.classList.toggle('over', n > need); const c = w.querySelector('[data-sp2clr]'); if (c) c.hidden = !n;
+  },
+  apply(w) {
+    const q = SP2.norm((w.querySelector('[data-sp2q]') || {}).value), f = (w.querySelector('.sp2-f input:checked') || {}).value || '';
+    let vis = 0;
+    w.querySelectorAll('.sp2-u').forEach((u) => { const ok = (!q || u.dataset.q.includes(q)) && (!f || u.dataset.f.split(' ').includes(f)); u.hidden = !ok; if (ok) vis++; });
+    w.querySelectorAll('.sp2-g').forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains('sp2-g')) { if (n.classList.contains('sp2-u') && !n.hidden) { any = true; break; } n = n.nextElementSibling; } g.hidden = !any; });
+    const none = w.querySelector('.sp2-none'); if (none) none.hidden = !!vis;
+    return [...w.querySelectorAll('.sp2-u')].filter((u) => !u.hidden);
+  },
+  set(cb, on) { if (cb.checked === on) return; cb.checked = on; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+};
+UI.serialPick = (assets, need) => SP2.render(assets || [], Math.max(1, Number(need) || 1));
+document.addEventListener('input', (e) => {
+  const q = e.target.closest && e.target.closest('[data-sp2q]'); if (q) { SP2.apply(q.closest('[data-sp2]')); return; }
+  if (e.target.matches && e.target.matches('[name="qty"]')) { const f = e.target.closest('form, dialog'); if (f) f.querySelectorAll('[data-sp2]').forEach(SP2.sync); }
+});
+document.addEventListener('change', (e) => {
+  const w = e.target.closest && e.target.closest('[data-sp2]'); if (!w) return;
+  if (e.target.matches('.sp2-f input')) SP2.apply(w); else SP2.sync(w);
+});
+document.addEventListener('keydown', (e) => {
+  const q = e.target.closest && e.target.closest('[data-sp2q]'); if (!q || e.key !== 'Enter') return;
+  e.preventDefault(); const w = q.closest('[data-sp2]'), v = SP2.norm(q.value); if (!v) return;
+  const all = [...w.querySelectorAll('.sp2-u')], exact = all.find((u) => u.dataset.q.split(' ').includes(v)), vis = SP2.apply(w), one = exact || (vis.length === 1 ? vis[0] : null);
+  if (!one) { UI.toast(vis.length ? `${arCount(vis.length, ['وحدة', 'وحدتان', 'وحدات', 'وحدة', 'وحدة'])} تطابق، اكتب أرقاماً أكثر` : 'لا وحدة بهذا الرقم في القائمة', 'warn'); return; }
+  const cb = one.querySelector('[data-pick]'); SP2.set(cb, !cb.checked);
+  if (cb.checked) { UI.toast(`حُددت ${one.querySelector('.sp2-sn').textContent}`); try { UI.sound('success'); } catch (_) { /* بلا صوت */ } }
+  q.value = ''; SP2.apply(w); one.scrollIntoView({ block: 'nearest' }); q.focus();
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-sp2auto], [data-sp2clr]'); if (!b) return;
+  e.preventDefault(); const w = b.closest('[data-sp2]'), need = SP2.need(w);
+  if (b.matches('[data-sp2clr]')) { w.querySelectorAll('[data-pick]:checked').forEach((c) => SP2.set(c, false)); return; }
+  let have = w.querySelectorAll('[data-pick]:checked').length;
+  for (const u of SP2.apply(w)) { if (have >= need) break; const c = u.querySelector('[data-pick]'); if (c.checked || u.classList.contains('al')) continue; SP2.set(c, true); have++; }
+  if (have < need) UI.toast(`حُدد ${fmtNum(have)} من ${fmtNum(need)}: الباقي عليه تنبيه أو مخفي بالبحث، فاختره بنفسك`, 'warn');
+});
+/* التحديد من خارج القائمة (قيم محفوظة عند فتح النافذة، أو المسح بالكاميرا) يُحسب أيضاً */
+document.addEventListener('focusin', (e) => { const w = e.target.closest && e.target.closest('[data-sp2]'); if (w) SP2.sync(w); });
+document.addEventListener('pointerover', (e) => { const w = e.target.closest && e.target.closest('[data-sp2]:not([data-sp2s])'); if (w) { w.dataset.sp2s = '1'; SP2.sync(w); } });
+
 boot();
 })();
