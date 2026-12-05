@@ -3,7 +3,7 @@
 
 export const caps = { tts: null, dictation: null, sample: null, db: null, user: null };
 const listeners = new Set();
-export const onCaps = f => listeners.add(f);
+export const onCaps = f => { listeners.add(f); return () => listeners.delete(f); };
 
 export function initCaps() {
   const use = window.claude && window.claude.use;
@@ -18,7 +18,7 @@ export function initCaps() {
 
 // ---------------- speech output ----------------
 const VOICE = { a: "airy", b: "rounded", n: "buttery" };
-let speakingId = null;
+let speakingId = null, lineCb = null, lineHooked = false;
 const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
 
 export const canSpeak = () => !!(caps.tts || synth);
@@ -33,7 +33,7 @@ function browserVoices(accent) {
 /**
  * Speak English text or dialogue lines.
  * lines: string | Array<{text, who: "a"|"b"|"n"}>
- * opts: {rate, accent, id, onEnd}
+ * opts: {rate, accent, id, onEnd(ok), onLine(index)}
  */
 export function speak(lines, opts = {}) {
   const list = typeof lines === "string" ? [{ text: lines, who: "n" }] : lines;
@@ -44,10 +44,13 @@ export function speak(lines, opts = {}) {
   const done = ok => { if (speakingId === myId) speakingId = null; opts.onEnd && opts.onEnd(ok); };
 
   if (caps.tts) {
-    const payload = list.map(l => ({ text: l.text, voice: VOICE[l.who] || VOICE.n, language: "en", rate }));
-    Promise.resolve(caps.tts.speak(payload.length === 1 ? payload[0].text : payload,
-      payload.length === 1 ? { voice: payload[0].voice, language: "en", rate } : undefined))
-      .then(() => done(true), () => fallback());
+    const payload = list.map((l, i) => ({ text: l.text.slice(0, 2000), voice: VOICE[l.who] || VOICE.n, language: "en", rate, id: `${myId}:${i}` }));
+    lineCb = opts.onLine ? ({ id }) => { const m = String(id || "").split(":"); if (m[0] === myId) opts.onLine(+m[1]); } : null;
+    if (!lineHooked && typeof caps.tts.onLine === "function") { lineHooked = true; caps.tts.onLine(e => lineCb && lineCb(e)); }
+    Promise.resolve(caps.tts.speak(payload)).then(() => done(true), err => {
+      // only fall back to the browser voice when Claude voices are switched off for this viewer
+      if (err && err.code === "not_granted") { caps.tts = null; fallback(); } else done(false);
+    });
     return;
   }
   fallback();
@@ -59,7 +62,7 @@ export function speak(lines, opts = {}) {
     const a = voices[0] || null;
     const b = voices.find(v => v !== a && v.lang === (a && a.lang)) || voices.find(v => v !== a) || a;
     const parts = [];
-    for (const l of list) for (const s of l.text.match(/[^.!?]+[.!?]*/g) || [l.text]) parts.push({ who: l.who, text: s.trim() });
+    list.forEach((l, li) => { for (const s of l.text.match(/[^.!?]+[.!?]*/g) || [l.text]) parts.push({ who: l.who, text: s.trim(), line: li }); });
     parts.forEach((p, i) => {
       const u = new SpeechSynthesisUtterance(p.text);
       const v = p.who === "b" ? b : a;
@@ -67,6 +70,7 @@ export function speak(lines, opts = {}) {
       u.lang = (v && v.lang) || opts.accent || "en-GB";
       u.rate = rate;
       if (p.who === "b" && b === a) u.pitch = 0.82;
+      if (opts.onLine && (i === 0 || parts[i - 1].line !== p.line)) u.onstart = () => { if (speakingId === myId) opts.onLine(p.line); };
       if (i === parts.length - 1) { u.onend = () => done(true); u.onerror = () => done(false); }
       synth.speak(u);
     });
@@ -123,7 +127,7 @@ export const aiReady = () => !!caps.sample;
 
 export async function ask(prompt, { json = false, tier = "quick", onText, signal } = {}) {
   if (!caps.sample) throw { code: "unavailable" };
-  const opts = { modelTier: tier, signal };
+  const opts = { modelTier: tier, signal, cache: false };
   if (onText) opts.onText = onText;
   if (json && typeof caps.sample.json === "function") return caps.sample.json(prompt, opts);
   const res = await caps.sample(prompt, opts);

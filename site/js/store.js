@@ -136,7 +136,7 @@ export function recordAnswer(skill, ok, key, ref) {
   update(s => {
     const k = SKILLS.includes(skill) ? skill : "grammar";
     s.skills[k] = { c: s.skills[k].c + (ok ? 1 : 0), t: s.skills[k].t + 1 };
-    if (!key) return;
+    if (!key || !ref) return; // only lesson exercises are kept as "my mistakes"
     if (ok) {
       if (s.mistakes[key]) { s.mistakes[key].count -= 1; if (s.mistakes[key].count <= 0) delete s.mistakes[key]; }
     } else s.mistakes[key] = { count: (s.mistakes[key]?.count || 0) + 1, lastAt: Date.now(), ref };

@@ -2,7 +2,7 @@
 // explanations (and an optional AI explanation), re-queues mistakes once,
 // and reports first-try accuracy for mastery decisions.
 
-import { esc, icon, shuffle, matchText, norm, SKILL_AR } from "./util.js";
+import { esc, mix, icon, shuffle, matchText, norm, SKILL_AR } from "./util.js";
 import { speak, stopSpeaking, aiReady, ask } from "./caps.js";
 import { get, recordAnswer } from "./store.js";
 
@@ -29,6 +29,7 @@ export class Runner {
     this.show();
   }
   destroy() {
+    this.dead = true;
     document.removeEventListener("keydown", this.onKey);
     this.root.removeEventListener("click", this.onClick);
     this.root.removeEventListener("submit", this.onSubmit);
@@ -47,7 +48,7 @@ export class Runner {
     if (ex.type === "match") { this.st.left = shuffle(ex.pairs.map((p, k) => k), r); this.st.right = shuffle(ex.pairs.map((p, k) => k), r); }
     if (ex.type === "fix") this.st.tokens = ex.sentence.split(/\s+/);
     this.render();
-    if (ex.audio || ex.type === "listen") setTimeout(() => this.play(), 250);
+    if (ex.audio || ex.type === "listen") { const me = it; setTimeout(() => { if (this.cur === me) this.play(); }, 250); }
   }
 
   progress() {
@@ -67,10 +68,10 @@ export class Runner {
         const ar = /[؀-ۿ]/.test(ex.options.join(""));
         body = `${ex.audio ? audioBtn(ex.promptAr || "استمع واختر") : ""}
           ${ex.prompt ? `<div class="prompt en">${esc(ex.prompt)}</div>` : ""}
-          ${ex.promptAr && !ex.audio ? `<div class="muted">${esc(ex.promptAr)}</div>` : ""}
+          ${ex.promptAr && !ex.audio ? `<div class="prompt" style="font-size:19px">${mix(ex.promptAr)}</div>` : ""}
           <div class="opts">${st.order.map((k, n) => {
             const cls = fb ? (k === ex.answer ? "good" : k === st.sel ? "badc" : "") : "";
-            return `<button type="button" class="opt ${ar ? "ar" : ""} ${cls}" data-x="opt" data-k="${k}" ${fb ? "disabled" : ""}><kbd>${n + 1}</kbd><span>${esc(ex.options[k])}</span></button>`;
+            return `<button type="button" class="opt ${ar ? "ar" : ""} ${cls}" data-x="opt" data-k="${k}" ${fb ? "disabled" : ""}><kbd>${n + 1}</kbd><span>${ar ? mix(ex.options[k]) : esc(ex.options[k])}</span></button>`;
           }).join("")}</div>`;
         break;
       }
@@ -83,13 +84,13 @@ export class Runner {
         break;
       case "gap": {
         const parts = ex.sentence.split("___");
-        body = `<div class="muted small">أكمل الفراغ${ex.ar ? ` · ${esc(ex.ar)}` : ""}</div>
+        body = `<div class="muted small">أكمل الفراغ${ex.ar ? ` · ${mix(ex.ar)}` : ""}</div>
           <form class="gapline en" autocomplete="off">${esc(parts[0])}<input id="gapIn" aria-label="الإجابة" value="${esc(st.input)}" ${fb ? "disabled" : ""} autocapitalize="off" spellcheck="false">${esc(parts.slice(1).join("___"))}</form>
           ${ex.hint && !fb ? `<div class="faint small">تلميح: <span class="en">${esc(ex.hint)}</span></div>` : ""}`;
         break;
       }
       case "translate":
-        body = `<div class="muted small">ترجم إلى الإنجليزية</div><div class="prompt">${esc(ex.ar)}</div>
+        body = `<div class="muted small">ترجم إلى الإنجليزية</div><div class="prompt">${mix(ex.ar)}</div>
           <form><textarea class="field en" id="txIn" rows="2" placeholder="Type in English…" ${fb ? "disabled" : ""} autocapitalize="sentences" spellcheck="false">${esc(st.input)}</textarea></form>`;
         break;
       case "listen":
@@ -97,7 +98,7 @@ export class Runner {
           <form><textarea class="field en" id="txIn" rows="2" placeholder="Type what you hear…" ${fb ? "disabled" : ""} autocapitalize="sentences" spellcheck="false">${esc(st.input)}</textarea></form>`;
         break;
       case "order":
-        body = `<div class="muted small">رتّب الكلمات: ${esc(ex.ar)}</div>
+        body = `<div class="muted small">رتّب الكلمات: ${mix(ex.ar)}</div>
           <div class="build" aria-label="الجملة">${st.built.map((p, n) => `<button type="button" class="tok" data-x="unbuild" data-n="${n}" ${fb ? "disabled" : ""}>${esc(p.w)}</button>`).join("") || '<span class="faint small" style="direction:rtl">اضغط الكلمات بالترتيب</span>'}</div>
           <div class="tokens">${st.pool.map(p => `<button type="button" class="tok" data-x="build" data-k="${p.k}" ${st.built.includes(p) || fb ? "disabled" : ""}>${esc(p.w)}</button>`).join("")}</div>`;
         break;
@@ -113,7 +114,7 @@ export class Runner {
         const done = st.matched;
         body = `<div class="muted small">صِل كل كلمة بمعناها</div>
           <div class="match"><div class="col en">${st.left.map(k => `<button type="button" class="opt ${done[k] ? "good" : st.pickL === k ? "sel" : ""}" data-x="ml" data-k="${k}" ${done[k] || fb ? "disabled" : ""}><span>${esc(ex.pairs[k][0])}</span></button>`).join("")}</div>
-          <div class="col">${st.right.map(k => `<button type="button" class="opt ${ex.rightLtr ? "" : "ar"} ${done[k] ? "good" : st.wrongR === k ? "badc" : ""}" data-x="mr" data-k="${k}" ${done[k] || fb ? "disabled" : ""}><span>${esc(ex.pairs[k][1])}</span></button>`).join("")}</div></div>`;
+          <div class="col">${st.right.map(k => `<button type="button" class="opt ${ex.rightLtr ? "" : "ar"} ${done[k] ? "good" : st.wrongR === k ? "badc" : ""}" data-x="mr" data-k="${k}" ${done[k] || fb ? "disabled" : ""}><span>${ex.rightLtr ? esc(ex.pairs[k][1]) : mix(ex.pairs[k][1])}</span></button>`).join("")}</div></div>`;
         break;
       }
       default:
@@ -136,8 +137,8 @@ export class Runner {
   }
 
   isWrongToken(n) {
-    const wrong = norm(this.cur.ex.wrong).split(" ");
-    return wrong.includes(norm(this.st.tokens[n]));
+    const w = ` ${norm(this.cur.ex.wrong)} `, t = norm(this.st.tokens[n]);
+    return !!t && w.includes(` ${t} `); // also matches contractions: "isn't" → "is not"
   }
 
   correctText() {
@@ -159,7 +160,7 @@ export class Runner {
     const ok = st.ok;
     const ex2 = ex.explain;
     const grammar = this.cur.ref?.grammarTitle;
-    const why = ex2 ? `<div>${esc(ex2.ar || ex2.en)}</div>${ex2.en && ex2.ar ? `<div class="faint small en">${esc(ex2.en)}</div>` : ""}`
+    const why = ex2 ? `<div>${mix(ex2.ar || ex2.en)}</div>${ex2.en && ex2.ar ? `<div class="faint small en">${esc(ex2.en)}</div>` : ""}`
       : !ok && grammar ? `<div class="small">راجع قاعدة الدرس: <b>${esc(grammar)}</b></div>` : "";
     const showAnswer = !ok || st.close || ex.type === "listen" || ex.type === "translate";
     return `<div class="fb ${ok ? "ok" : "no"}" role="status">
@@ -195,7 +196,8 @@ export class Runner {
   }
 
   play(slow) {
-    const ex = this.cur.ex;
+    const ex = this.cur?.ex;
+    if (!ex || this.dead) return;
     const text = ex.audio || ex.text;
     if (!text) return;
     const btn = this.root.querySelector(".play");
@@ -269,7 +271,7 @@ Correct answer: ${JSON.stringify(this.correctText())}`;
   finish() {
     const vals = [...this.first.values()];
     const correct = vals.filter(Boolean).length;
-    const result = { total: this.total, correct, score: this.total ? correct / this.total : 1, wrong: this.queue.filter(q => q.retry).map(q => q.key) };
+    const result = { total: this.total, correct, score: this.total ? correct / this.total : 1, wrong: this.queue.filter(q => q.retry).map(q => q.key), firstTry: Object.fromEntries(this.first) };
     this.destroy();
     this.opts.onFinish && this.opts.onFinish(result);
   }

@@ -1,6 +1,18 @@
 // Shared helpers: escaping, Arabic number formatting, dates, randomness, answer matching, icons.
 
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/** Escape Arabic text that contains English or IPA, isolating each Latin run so slashes,
+ *  brackets and punctuation keep their order inside right-to-left text. */
+export function mix(s) {
+  const str = String(s ?? "");
+  const re = /["“‘(]?[A-Za-z\/ɪʊəʌɒθðʃʒŋɜɔæ][^\u0600-\u06FF«»،؛؟]*[A-Za-z0-9\/.!?)\]ːɪʊəʌɒθðʃʒŋɜɔæ'’"]|[A-Za-z]/g;
+  let out = "", last = 0, m;
+  while ((m = re.exec(str))) {
+    out += esc(str.slice(last, m.index)) + `<bdi dir="ltr">${esc(m[0])}</bdi>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(str.slice(last));
+}
 const nf = new Intl.NumberFormat("ar-EG");
 const pf = new Intl.NumberFormat("ar-EG", { style: "percent", maximumFractionDigits: 0 });
 export const num = n => nf.format(n);
@@ -139,4 +151,24 @@ export function toast(text) {
   t.textContent = text;
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 2600);
+}
+
+
+// --------------- dialog helper (no browser alert/confirm) ---------------
+export function dialog(title, bodyHtml, actions) {
+  const d = document.getElementById("dlg");
+  document.getElementById("dlgT").textContent = title;
+  document.getElementById("dlgB").innerHTML = bodyHtml;
+  const box = document.getElementById("dlgA");
+  box.innerHTML = "";
+  for (const a of actions) {
+    const b = document.createElement("button");
+    b.className = "btn " + (a.cls || "");
+    b.textContent = a.label;
+    b.onclick = () => { if (a.run && a.run() === false) return; d.hidden = true; };
+    box.appendChild(b);
+  }
+  d.hidden = false;
+  box.querySelector("button")?.focus();
+  d.onkeydown = e => { if (e.key === "Escape") d.hidden = true; };
 }
