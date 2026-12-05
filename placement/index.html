@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>طلاقة · تحديد المستوى</title>
+<meta name="description" content="Talaqa adaptive placement test (CEFR A1–C2) for Arabic speakers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=Readex+Pro:wght@300..700&display=swap">
+<style>
+/* VOICE everyday learning tool, calm and exact: an exam, not a game
+   IDEA the Talaqa level ladder: six gem-coloured rungs A1–C2 the learner climbs
+   PICTURE on the result, the posterior drawn as six level columns, the placed level lit
+   COLOUR Talaqa ground #f4f4f1, white sheets, ink #0c0c0e, the six level colours as accents
+   TYPE Instrument Sans for level codes and numbers, Readex Pro for Arabic and English text
+   LAYOUT one centred column up to 760px; result opens with level + chart, then skills, then lessons */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f4f1,#0b0b0e);--sheet:light-dark(#ffffff,#16161b);--sheet2:light-dark(#f7f7f5,#1d1d23);
+--ink:light-dark(#0c0c0e,#f4f4f6);--ink2:light-dark(#4b4b53,#b4b4bc);--ink3:light-dark(#76767e,#8a8a93);
+--line:light-dark(rgba(12,12,14,.09),rgba(255,255,255,.1));--line2:light-dark(rgba(12,12,14,.18),rgba(255,255,255,.2));
+--A1:#0e9f6e;--A2:#0d9488;--B1:#3159f0;--B2:#7048e8;--C1:#e0315b;--C2:#c08a1e;
+--ok:#0f9f63;--warn:#d97a06;--accent:var(--B1);--r:22px;--rs:14px;
+--ui:"Readex Pro",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;--disp:"Instrument Sans","Readex Pro",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--ui);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(18px,4vw,40px) max(16px,4vw) 48px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ink2);font-size:15px;margin-bottom:18px}
+.brand b{font-family:var(--disp);color:var(--ink);font-weight:650;letter-spacing:-.01em}
+.ladder{display:flex;gap:6px;align-items:flex-end;height:46px}
+.ladder i{flex:1;border-radius:7px 7px 3px 3px;background:var(--c);opacity:.9}
+h1{font:650 clamp(32px,5.4vw,46px)/1.08 var(--ui);letter-spacing:-.02em;margin:22px 0 10px;text-wrap:balance}
+h2{font:600 21px/1.3 var(--ui);margin:0 0 12px}
+p{margin:0 0 12px}
+.lead{font-size:17px;color:var(--ink2);max-width:62ch}
+.facts{display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 0 26px;color:var(--ink2);font-size:15px}
+.facts span{white-space:nowrap}
+.facts b{font-family:var(--disp);color:var(--ink);font-weight:650}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3.4vw,30px);box-shadow:0 1px 2px rgba(12,12,14,.04),0 16px 36px -24px rgba(12,12,14,.22)}
+.sheet+.sheet{margin-top:16px}
+.choices{display:grid;gap:10px}
+.choice{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;text-align:start;padding:14px 16px;min-height:60px;border-radius:var(--rs);border:1.5px solid var(--line2);background:var(--sheet);cursor:pointer;transition:border-color .15s,background .15s}
+.choice:hover{border-color:var(--ink3)}
+.choice[aria-pressed=true]{border-color:var(--accent);background:color-mix(in oklab,var(--accent) 8%,var(--sheet))}
+.choice .dot{grid-row:span 2;width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center}
+.choice[aria-pressed=true] .dot{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 4px var(--sheet)}
+.choice b{font-weight:600}
+.choice small{color:var(--ink3);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.spread{justify-content:space-between}
+.btn{min-height:48px;padding:0 22px;border-radius:999px;border:1.5px solid var(--line2);background:var(--sheet);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn:hover{border-color:var(--ink3)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.primary:disabled{opacity:.35;cursor:not-allowed}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--ink2)}
+.btn:focus-visible,.choice:focus-visible,.opt:focus-visible{outline:3px solid color-mix(in oklab,var(--accent) 55%,transparent);outline-offset:2px}
+.note{font-size:14px;color:var(--ink3)}
+.audio-check{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 6px;padding:12px 14px;border-radius:var(--rs);background:var(--sheet2)}
+.audio-check .st{font-size:14px;color:var(--ink2)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;margin-bottom:14px}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:9px;transition:width .4s}
+.meta{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink2);white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;background:var(--sheet);border:1px solid var(--line);font-size:13px;font-weight:600}
+.en{direction:ltr;text-align:left;font-family:var(--ui);unicode-bidi:isolate}
+.passage{white-space:pre-line;background:var(--sheet2);border-radius:var(--rs);padding:16px 18px;font-size:16.5px;line-height:1.65;margin-bottom:18px;max-height:46vh;overflow:auto;border:1px solid var(--line)}
+.passage h3{font:600 15px/1.3 var(--ui);margin:0 0 8px;color:var(--ink2)}
+.play{display:flex;align-items:center;gap:14px;padding:14px;border-radius:var(--rs);background:var(--sheet2);margin-bottom:18px}
+.play .btn{min-width:150px}
+.stem{font-size:clamp(19px,2.6vw,22px);line-height:1.45;font-weight:500;margin:4px 0 18px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;direction:ltr;min-height:54px;padding:12px 16px;border-radius:var(--rs);border:1.5px solid var(--line2);background:var(--sheet);cursor:pointer;font-size:17px}
+.opt:hover{border-color:var(--ink3)}
+.opt kbd{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--sheet2);font:600 13px var(--disp);color:var(--ink2)}
+.opt[aria-pressed=true]{border-color:var(--accent);background:color-mix(in oklab,var(--accent) 9%,var(--sheet))}
+.opt[aria-pressed=true] kbd{background:var(--accent);color:#fff}
+.opt.dk{direction:rtl;text-align:start;font-size:16px;color:var(--ink2);border-style:dashed}
+.actions{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:20px;flex-wrap:wrap}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 22px;align-items:center}
+.code{font:700 clamp(64px,13vw,104px)/.9 var(--disp);letter-spacing:-.04em;color:var(--lc)}
+.hero h1{margin:0}
+.hero .sub{color:var(--ink2);font-size:16px}
+.chart{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:200px;margin:26px 0 6px;padding-top:24px}
+.col{position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.col i{display:block;border-radius:10px 10px 4px 4px;background:var(--c);opacity:.22;min-height:4px;transition:height .7s cubic-bezier(.16,1,.3,1)}
+.col.on i{opacity:1}
+.col span{position:absolute;inset-inline:0;text-align:center;font:600 13px var(--disp);color:var(--ink2)}
+.col .pv{top:auto}
+.axis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;text-align:center;font:650 15px var(--disp)}
+.axis span{color:var(--c)}
+.cap{font-size:14px;color:var(--ink3);margin-top:8px}
+.skills{display:grid;gap:12px}
+.sk{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:12px;align-items:center}
+.track{position:relative;height:12px;border-radius:9px;background:linear-gradient(to left,var(--A1),var(--A2),var(--B1),var(--B2),var(--C1),var(--C2));opacity:.25}
+.trackw{position:relative}
+.trackw b{position:absolute;top:50%;width:18px;height:18px;margin:-9px -9px 0 0;border-radius:50%;background:var(--sheet);border:4px solid var(--c);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.sk .lv{font:650 15px var(--disp);color:var(--c);text-align:end;white-space:nowrap}
+.sk small{display:block;color:var(--ink3);font-size:13px}
+.ticks{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:12px;font:600 12px var(--disp);color:var(--ink3)}
+.ticks div{position:relative;height:16px}.ticks div span{position:absolute;top:0;width:0;display:flex;justify-content:center;white-space:nowrap}
+.list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:var(--rs);background:var(--sheet2)}
+.lvchip{font:650 13px var(--disp);color:#fff;background:var(--c);border-radius:8px;padding:3px 8px}
+.flag{padding:12px 14px;border-radius:var(--rs);background:color-mix(in oklab,var(--warn) 12%,var(--sheet));color:var(--ink);font-size:15px;margin-top:12px}
+.dialog{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,10,12,.45);padding:16px;z-index:9}
+.dialog[hidden]{display:none}
+.dialog .sheet{max-width:420px}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.sk,.ticks{grid-template-columns:5.6em minmax(0,1fr) 3em}.chart{height:160px}.btn{padding:0 16px}.actions .btn.primary{flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap" id="app">
+  <div class="brand"><b>Talaqa</b> طلاقة · اختبار تحديد المستوى</div>
+  <p class="note">جارٍ التحميل…</p>
+</main>
+<div class="dialog" id="quit" hidden role="dialog" aria-modal="true" aria-labelledby="quitT">
+  <div class="sheet">
+    <h2 id="quitT">إيقاف الاختبار؟</h2>
+    <p class="lead">لن تُحفظ إجاباتك، وستبدأ من جديد في المرة القادمة.</p>
+    <div class="row"><button class="btn primary" id="quitYes">نعم، أوقفه</button><button class="btn" id="quitNo">متابعة الاختبار</button></div>
+  </div>
+</div>
+<script src="curriculum.js"></script>
+<script src="bank.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
