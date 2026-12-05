@@ -1,4 +1,4 @@
-// Renders every icon in icons.js to src/assets/3d/<name>.webp.
+// Renders every icon to src/assets/3d/<name>.webp (512 px) and small/<name>.webp (160 px).
 // Usage: node scripts/render-3d/render.mjs [name ...] [--sheet out.png]
 // Needs Playwright with Chromium (WebGL2 runs on SwiftShader headless).
 import { createServer } from 'node:http';
@@ -43,13 +43,14 @@ page.on('console', (m) => m.type() === 'error' && console.error('page:', m.text(
 page.on('pageerror', (e) => console.error('page error:', e.message));
 await page.goto(`http://localhost:${port}/scripts/render-3d/index.html`);
 const names = await page.evaluate(() => window.studio.ready);
-await mkdir(outDir, { recursive: true });
+await mkdir(join(outDir, 'small'), { recursive: true });
 const done = [];
 for (const name of names) {
   if (only.length && !only.includes(name)) continue;
   const t = Date.now();
-  const url = await page.evaluate((n) => window.studio.render(n), name);
-  await writeFile(join(outDir, `${name}.webp`), Buffer.from(url.split(',')[1], 'base64'));
+  const { large, small } = await page.evaluate((n) => window.studio.render(n), name);
+  await writeFile(join(outDir, `${name}.webp`), Buffer.from(large.split(',')[1], 'base64'));
+  await writeFile(join(outDir, 'small', `${name}.webp`), Buffer.from(small.split(',')[1], 'base64'));
   done.push(name);
   console.log(`${name}  ${Date.now() - t}ms`);
 }

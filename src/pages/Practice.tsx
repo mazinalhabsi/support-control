@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Zap, AlertTriangle, Target } from 'lucide-react';
 import { LESSONS } from '../content';
 import { buildMixedSession, type PracticeItem } from '../lib/practice';
 import { useT } from '../i18n';
@@ -59,12 +58,14 @@ export function Practice() {
           <h2>{t('sessionComplete')}</h2>
           <div className="result-stats" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <div className="result-stat">
+              <Icon3D name="accuracy" size={48} />
               <div className="tiny faint">{t('accuracy')}</div>
               <div className="v" style={{ color: 'var(--success)' }}>
                 {pct(result.firstTryCorrect / Math.max(1, result.total))}
               </div>
             </div>
             <div className="result-stat">
+              <Icon3D name="xp" size={48} />
               <div className="tiny faint">{t('xpEarned')}</div>
               <div className="v" style={{ color: 'var(--accent-text)' }}>
                 +{num(result.xp)}
@@ -81,25 +82,29 @@ export function Practice() {
           </Link>
         </EmptyState>
       ) : (
-        <div className="card stack">
-          <div className="row">
-            <AlertTriangle color="var(--danger)" />
-            <span>
-              <b>{num(mistakeKeys.length)}</b> {t('mistakesToFix')}
-            </span>
-          </div>
-          {weak && (
-            <div className="row">
-              <Target color="var(--primary)" />
-              <span>
-                {t('weakestSkill')}: <b>{t(`skill_${weak}`)}</b>
-              </span>
+        <section className="brief">
+          <div className="brief-row">
+            <div className="brief-item">
+              <Icon3D name="ex-fix" size={72} />
+              <div>
+                <div className="big-number">{num(mistakeKeys.length)}</div>
+                <div className="small muted">{t('mistakesToFix')}</div>
+              </div>
             </div>
-          )}
-          <button className="btn btn-primary btn-lg" onClick={start}>
-            <Zap size={18} /> {result ? t('practiceAgain') : t('startSession')}
+            <div className="brief-item">
+              <Icon3D name="accuracy" size={72} />
+              <div>
+                <div className="bold" style={{ fontSize: '1.2rem' }}>
+                  {weak ? t(`skill_${weak}`) : '—'}
+                </div>
+                <div className="small muted">{t('weakestSkill')}</div>
+              </div>
+            </div>
+          </div>
+          <button className="btn btn-brass btn-lg btn-block" onClick={start}>
+            {result ? t('practiceAgain') : t('startSession')}
           </button>
-        </div>
+        </section>
       )}
     </div>
   );

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { Keyboard, Mic, Eye, RotateCcw } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useProgress } from '../../store/progress';
 import { useSpeak } from '../../hooks/useSpeech';
@@ -8,7 +7,9 @@ import { listenOnce, recognitionSupported, ttsSupported, type ListenHandle } fro
 import { speechSimilarity } from '../../lib/answer';
 import { sfx } from '../../lib/sfx';
 import { cx } from '../../lib/util';
-import { En, Segmented } from '../../components/ui';
+import { Cameo, En, Segmented } from '../../components/ui';
+import { Icon3D } from '../../components/Icon3D';
+import { Glyph } from '../../components/Glyph';
 import { sparkAt } from '../../components/fx/Celebrate';
 import { haptic } from '../../motion/core';
 import { scrollToElement } from '../../motion/MotionProvider';
@@ -79,9 +80,7 @@ function RolePick({
         <div className="row row-wrap">
           {speakers.map((s, i) => (
             <button key={s} className="btn btn-lg" style={{ paddingInline: 18 }} onClick={() => onPick(s)}>
-              <span className="avatar" style={{ width: 30, height: 30, fontSize: '0.8rem', background: i % 2 ? 'var(--lvl-B1)' : 'var(--lvl-A1)' }}>
-                {s[0]}
-              </span>
+              <Cameo index={i} letter={s[0]} size={34} />
               {t('playAs', { name: s })}
             </button>
           ))}
@@ -196,7 +195,7 @@ function Play({ source, me, hint, onExit }: { source: DialogueSource; me: string
     return (
       <ResultPanel icon="roleplay" score={finished.score} suffix="%" xp={finished.xp}>
         <button className="btn btn-primary" onClick={onExit}>
-          <RotateCcw size={16} /> {t('restart')}
+          <Icon3D name="retry" size={24} /> {t('restart')}
         </button>
       </ResultPanel>
     );
@@ -227,9 +226,7 @@ function Play({ source, me, hint, onExit }: { source: DialogueSource; me: string
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ type: 'spring', stiffness: 380, damping: 30 }}
               >
-                <div className="avatar" style={{ background: speakers.indexOf(l.speaker) % 2 ? 'var(--lvl-B1)' : 'var(--lvl-A1)' }}>
-                  {l.speaker[0]}
-                </div>
+                <Cameo index={speakers.indexOf(l.speaker)} letter={l.speaker[0]} size={44} />
                 <div className={cx('bubble', k === i && !isMe && 'speaking')}>
                   <div className="who">{l.speaker}</div>
                   <En as="div" className={cx(!revealed && 'hint-text')}>
@@ -270,14 +267,14 @@ function Play({ source, me, hint, onExit }: { source: DialogueSource; me: string
                     className={cx('btn btn-primary btn-lg', listening && 'recording')}
                     onClick={(e) => (listening ? handle.current?.stop() : listen(e.currentTarget))}
                   >
-                    <Mic size={18} /> {listening ? t('listening') : t('tapToSpeak')}
+                    <Icon3D name="pronunciation" size={28} /> {listening ? t('listening') : t('tapToSpeak')}
                   </button>
                 )}
                 <button className="btn" onClick={() => setTyping(true)}>
-                  <Keyboard size={16} /> {t('typeInstead')}
+                  <Icon3D name="keycap" size={28} /> {t('typeInstead')}
                 </button>
                 <button className="btn btn-ghost" onClick={() => settle(0)}>
-                  <Eye size={16} /> {t('showLine')}
+                  <Glyph name="eye" size={16} /> {t('showLine')}
                 </button>
               </div>
             )}

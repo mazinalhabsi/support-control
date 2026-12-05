@@ -77,4 +77,14 @@ describe('helpers', () => {
     const parts = splitBidi('استخدم I am مع الضمير، وقل Yes, I am.');
     expect(parts.filter((p) => p.latin).map((p) => p.text)).toEqual(['I am', 'Yes, I am.']);
   });
+
+  it('isolates IPA between slashes, even without Latin letters', () => {
+    const parts = splitBidi('صوتا /θ/ (ث) و /ð/ (ذ) مثل think و this');
+    expect(parts.filter((p) => p.latin).map((p) => p.text)).toEqual(['/θ/', '/ð/', 'think', 'this']);
+    expect(
+      splitBidi('الفرق بين /ɪ/ القصيرة و /iː/ الطويلة')
+        .filter((p) => p.latin)
+        .map((p) => p.text),
+    ).toEqual(['/ɪ/', '/iː/']);
+  });
 });

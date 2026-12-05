@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { Check, X, RotateCcw } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useProgress } from '../../store/progress';
 import { sfx } from '../../lib/sfx';
@@ -11,6 +10,7 @@ import { sparkAt } from '../../components/fx/Celebrate';
 import { haptic } from '../../motion/core';
 import { shake } from '../../motion/hooks';
 import { ResultPanel, StudioFrame, wordPool } from './common';
+import { Icon3D } from '../../components/Icon3D';
 
 const DURATION = 60;
 
@@ -149,7 +149,7 @@ function Game({ pool, onAgain }: { pool: VocabRef[]; onAgain: () => void }) {
           {num(stats.right)}/{num(stats.total)} · {t('bestScore')}: {num(Math.max(score, bestBefore.current))}
         </div>
         <button className="btn btn-primary" onClick={onAgain}>
-          <RotateCcw size={16} /> {t('playAgain')}
+          <Icon3D name="retry" size={24} /> {t('playAgain')}
         </button>
       </ResultPanel>
     );
@@ -191,10 +191,10 @@ function Game({ pool, onAgain }: { pool: VocabRef[]; onAgain: () => void }) {
       {/* physical order matches the arrow keys in both reading directions */}
       <div className="sprint-buttons" dir="ltr">
         <m.button whileTap={{ scale: 0.94 }} className="btn btn-lg sprint-no" onClick={(e) => answer(false, e.currentTarget)}>
-          <X size={20} /> {t('isWrong')}
+          <Icon3D name="wrong" size={30} /> {t('isWrong')}
         </m.button>
         <m.button whileTap={{ scale: 0.94 }} className="btn btn-lg sprint-yes" onClick={(e) => answer(true, e.currentTarget)}>
-          <Check size={20} /> {t('isRight')}
+          <Icon3D name="correct" size={30} /> {t('isRight')}
         </m.button>
       </div>
     </div>

@@ -143,7 +143,7 @@ export const C2: Level = {
               'المترادفات المتقاربة تشترك في المعنى الأساسي لكنها تحمل مشاعر مختلفة (الإيحاء). اختيار الكلمة المناسبة يكشف موقفك — وفي مستوى C2 تصبح دقة الموقف لا تقل أهمية عن صحة القواعد.',
             ),
             table: {
-              headers: ['Positive 😊', 'Neutral 😐', 'Negative 😠'],
+              headers: ['Positive', 'Neutral', 'Negative'],
               rows: [
                 ['slim', 'thin', 'skinny / scrawny'],
                 ['determined', 'firm', 'stubborn / obstinate'],

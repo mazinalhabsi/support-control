@@ -1,15 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2, Play, Square, XCircle } from 'lucide-react';
 import { READINGS } from '../content/readings';
 import { CEFR_LEVELS, type Reading } from '../content/types';
 import { hashString, rng, shuffle, cx } from '../lib/util';
 import { useSpeak } from '../hooks/useSpeech';
 import { useT } from '../i18n';
 import { useProgress } from '../store/progress';
-import { En, LevelTag } from '../components/ui';
+import { En, LevelTag, NotFound } from '../components/ui';
 import { confetti } from '../components/fx/Celebrate';
 import { Icon3D } from '../components/Icon3D';
+import { Glyph } from '../components/Glyph';
 
 export function LibraryList() {
   const { t, rich, pct } = useT();
@@ -45,7 +45,11 @@ export function LibraryList() {
                     </span>
                     <span className="book-meta">
                       <span className="small muted">{rich(r.topic)}</span>
-                      {rec && <span className="small book-score">✓ {pct(rec.score)}</span>}
+                      {rec && (
+                        <span className="small book-score">
+                          <Glyph name="check" size={14} /> {pct(rec.score)}
+                        </span>
+                      )}
                     </span>
                   </Link>
                 );
@@ -61,7 +65,7 @@ export function LibraryList() {
 export function ReadingPage() {
   const { id } = useParams();
   const reading = READINGS.find((r) => r.id === id);
-  if (!reading) return <div className="page">404</div>;
+  if (!reading) return <NotFound />;
   return <ReadingView key={reading.id} reading={reading} />;
 }
 
@@ -148,19 +152,42 @@ function ReadingView({ reading }: { reading: Reading }) {
 
   return (
     <div className="page page-narrow">
-      <div className="page-head">
-        <Link to="/library" className="small">
-          {lang === 'ar' ? '→' : '←'} {t('libraryTitle')}
-        </Link>
-        <div className="row" style={{ marginTop: 8 }}>
-          <LevelTag level={reading.level} />
-          <span className="faint small">{rich(reading.topic)}</span>
+      <Link to="/library" className="btn btn-ghost btn-sm" style={{ marginInlineStart: -12, marginBottom: 8 }}>
+        <Glyph name={lang === 'ar' ? 'arrow-right' : 'arrow-left'} size={16} /> {t('libraryTitle')}
+      </Link>
+      <section className="reader-hero">
+        <div className="book reader-book" style={{ ['--book' as string]: `var(--lvl-${reading.level})` }} aria-hidden="true">
+          <span className="book-cover">
+            <span className="book-level en">{reading.level}</span>
+            <En className="book-title" as="span">
+              {reading.title}
+            </En>
+            <span className="book-rule" />
+            <span className="book-title-ar">{reading.titleAr}</span>
+          </span>
         </div>
-        <En as="div">
-          <h1 style={{ marginTop: 8, marginBottom: 2 }}>{reading.title}</h1>
-        </En>
-        <div className="muted">{reading.titleAr}</div>
-      </div>
+        <div className="reader-hero-copy">
+          <div className="showcase-meta">
+            <LevelTag level={reading.level} />
+            <span className="muted">{rich(reading.topic)}</span>
+          </div>
+          <En as="div">
+            <h1>{reading.title}</h1>
+          </En>
+          <div className="muted">{reading.titleAr}</div>
+          <div className="reader-facts">
+            <span>
+              <b className="num">{num(reading.paragraphs.join(' ').split(/\s+/).length)}</b> {t('words')}
+            </span>
+            <span>
+              <b className="num">{num(reading.glossary.length)}</b> {t('glossary')}
+            </span>
+            <span>
+              <b className="num">{num(reading.questions.length)}</b> {t('comprehension')}
+            </span>
+          </div>
+        </div>
+      </section>
 
       <div className="card">
         <div className="row spread row-wrap" style={{ marginBottom: 12 }}>
@@ -173,7 +200,7 @@ function ReadingView({ reading }: { reading: Reading }) {
               } else readFrom(0);
             }}
           >
-            {speakingPara !== null ? <Square size={16} /> : <Play size={16} />} {speakingPara !== null ? t('stop') : t('readAloud')}
+            <Glyph name={speakingPara !== null ? 'stop' : 'play'} size={16} /> {speakingPara !== null ? t('stop') : t('readAloud')}
           </button>
           <span className="faint small">{t('tapWords')}</span>
         </div>
@@ -187,26 +214,30 @@ function ReadingView({ reading }: { reading: Reading }) {
       </div>
 
       <div className="card">
-        <div className="card-title">{t('glossary')}</div>
-        <div className="grid grid-2" style={{ gap: 8 }}>
+        <div className="card-title">
+          <Icon3D name="library" size={34} /> {t('glossary')}
+        </div>
+        <dl className="glossary">
           {reading.glossary.map((g) => (
-            <div key={g.word} className="row spread" style={{ padding: '6px 10px', background: 'var(--surface-2)', borderRadius: 10 }}>
-              <En className="bold">{g.word}</En>
-              <span dir="rtl" className="small">
-                {g.ar}
-              </span>
+            <div key={g.word} className="glossary-row">
+              <dt>
+                <En>{g.word}</En>
+              </dt>
+              <dd dir="rtl">{g.ar}</dd>
             </div>
           ))}
-        </div>
+        </dl>
       </div>
 
       <div className="card">
-        <div className="card-title">{t('comprehension')}</div>
+        <div className="card-title">
+          <Icon3D name="question" size={34} /> {t('comprehension')}
+        </div>
         <div className="stack" style={{ gap: 20 }}>
           {reading.questions.map((q, i) => (
             <div key={i}>
               <div className="row" style={{ alignItems: 'flex-start', marginBottom: 8 }}>
-                {checked && (isCorrect(i) ? <CheckCircle2 color="var(--success)" /> : <XCircle color="var(--danger)" />)}
+                {checked && <Icon3D name={isCorrect(i) ? 'correct' : 'wrong'} size={30} />}
                 <En className="bold" as="div">
                   {num(i + 1)}. {q.type === 'mcq' ? q.prompt : q.statement}
                 </En>

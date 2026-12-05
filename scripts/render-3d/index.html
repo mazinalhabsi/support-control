@@ -14,12 +14,16 @@
 <body>
 <script type="module">
   import { init, shoot, encode } from './lib.js';
-  import { ICONS } from './icons.js';
+  import { ICONS as OBJECTS } from './icons.js';
+  import { UI_ICONS } from './icons-ui.js';
+  const ICONS = { ...OBJECTS, ...UI_ICONS };
   window.studio = {
     ready: init().then(() => Object.keys(ICONS)),
-    render(name, out = 384, size = 768) {
+    /** One shot at 1024 px, encoded as a 512 px image and a 160 px one for small uses. */
+    render(name) {
       const { obj, view } = ICONS[name]();
-      return encode(shoot(obj, { size, ...view }), out);
+      const canvas = shoot(obj, { size: 1024, ...view });
+      return { large: encode(canvas, 512, 'image/webp', 0.88), small: encode(canvas, 160, 'image/webp', 0.9) };
     },
   };
 </script>

@@ -24,7 +24,7 @@ Talaqa is a complete, offline-capable web app: a CEFR-aligned curriculum, a mode
 | **Platform** | bilingual UI (Arabic RTL / English LTR), light/dark themes, mobile-first, installable PWA with offline support, backup export/import |
 | **Studio** | five more ways to learn from your own material: **role-play** (take a part in a lesson dialogue, fading hints, spoken or typed), **shadowing** (echo each line), **hands-free listening** (word → recall pause → meaning, for commutes), **word sprint** (60-second right/wrong game with combos) and **spelling bee** |
 | **Landing page** | public front door at `#/start`: a live three.js orbit of the six level gems, a live mini-exercise, a pinned A1→C2 scroll journey, Arabic-speaker mistakes, method timeline, a marquee of every learning mode, feature bento |
-| **Design** | an original identity: night ink, brass and porcelain, a set of 33 modelled 3D objects, Kufam and Bodoni Moda display type, light and dark themes designed separately |
+| **Design** | an original identity: night ink, brass and porcelain, 61 modelled 3D objects that replace every icon, Kufam and Bodoni Moda display type, light and dark themes designed separately |
 | **Motion** | GSAP for timelines and scroll (page & exercise transitions, flashcard flip, count-ups, confetti, sparks), Motion for springs and layout (dock magnification, sliding pills, bottom sheet, achievement island), Lenis smooth scrolling synced to ScrollTrigger, haptics on phones — all switchable via *Profile → Motion* and the OS reduced-motion setting |
 
 ### Visual design · الهوية البصرية
@@ -33,7 +33,7 @@ The look is built from the subject, not from a template:
 
 - **Palette**: night ink, brass and porcelain. The only other colours are the six level enamels (jade, verdigris, cobalt, amethyst, garnet, onyx and gold), and the same enamels colour the 3D level gems.
 - **Levels as gems**: A1 is a tetrahedron (4 faces), then a cube, an octahedron, a dodecahedron and an icosahedron, up to a 57-facet brilliant cut for C2. The more you master, the more facets your stone has. They orbit live on the landing page and sit on a lit shelf on *Today*.
-- **3D objects, made here**: 33 objects (an astrolabe for *Today*, a metronome for practice, a wax seal with ط for your profile, a tuning fork for shadowing…) are modelled in code and rendered offline with three.js (`scripts/render-3d/`). No icon packs and no emoji.
+- **3D objects, made here**: 61 objects are modelled in code and rendered offline with three.js (`scripts/render-3d/`): an astrolabe for *Today*, a metronome for practice, a wax seal with ط for your profile, a gramophone for audio, a turtle for slow playback, an ear trumpet for listening, a balance for true/false, a magnifier for error hunts, jade and garnet medallions for right and wrong, enamel cameos for dialogue speakers. Metals are lit in a jeweller's light box so brass reads gold on every face. No icon packs and no emoji: the few tiny controls (arrows, close, play) use Talaqa's own drawn glyphs.
 - **Type**: Kufam for Arabic display, Bodoni Moda for English display and numerals, IBM Plex Sans Arabic and Atkinson Hyperlegible Next (a face designed for legibility) for reading, and Gentium for IPA, the way dictionaries set it.
 - **Layout**: a slim header and a floating dock with magnifying 3D icons (a tab bar and a spring bottom sheet on phones), one dark "showcase" surface per page, typographic book covers in the library, and a watch-style dial for the daily goal.
 
@@ -65,7 +65,7 @@ Requires Node.js 20+.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 345 unit & content-integrity tests
+npm test           # 346 unit & content-integrity tests
 npm run build      # type-check + production build in dist/
 npm run preview    # serve the production build
 ```
@@ -134,5 +134,5 @@ What this version deliberately does **not** do yet — and what would come next:
 - Curriculum, texts and exercises: original content written for this project.
 - Spaced repetition: [FSRS](https://github.com/open-spaced-repetition/fsrs4anki) algorithm (v4.5 default parameters).
 - Animation: [GSAP](https://gsap.com), [Lenis](https://lenis.dev) and [Motion](https://motion.dev); effects adapted from [React Bits](https://reactbits.dev) (MIT + Commons Clause © David Haz). Details in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- 3D: original objects modelled and rendered with [three.js](https://threejs.org); small control glyphs from [Lucide](https://lucide.dev).
+- 3D: original objects modelled and rendered with [three.js](https://threejs.org); small control glyphs drawn for this project.
 - Fonts: Kufam, Bodoni Moda, IBM Plex Sans Arabic, Atkinson Hyperlegible Next, Gentium Book Plus.

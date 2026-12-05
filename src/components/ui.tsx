@@ -1,10 +1,10 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { m } from 'motion/react';
-import { Volume2, Turtle } from 'lucide-react';
 import type { CEFR } from '../content/types';
 import { useSpeak } from '../hooks/useSpeech';
 import { useT } from '../i18n';
 import { cx } from '../lib/util';
+import { Link } from 'react-router-dom';
 import { Icon3D, type IconName } from './Icon3D';
 
 /** English text, isolated so it renders correctly inside an RTL page. */
@@ -201,7 +201,7 @@ export function AudioButton({ text, slow = false, size = 'md', id }: { text: str
         aria-label={t('listen')}
         title={t('listen')}
       >
-        <Volume2 size={size === 'sm' ? 16 : 20} />
+        <Icon3D name="audio" size={size === 'sm' ? 22 : 28} />
       </button>
       {slow && (
         <button
@@ -214,7 +214,7 @@ export function AudioButton({ text, slow = false, size = 'md', id }: { text: str
           aria-label={t('slow')}
           title={t('slow')}
         >
-          <Turtle size={size === 'sm' ? 16 : 20} />
+          <Icon3D name="slow" size={size === 'sm' ? 22 : 28} />
         </button>
       )}
     </span>
@@ -264,10 +264,42 @@ export function ConfirmButton({
 export function Stars({ score }: { score: number }) {
   const n = score >= 0.95 ? 3 : score >= 0.8 ? 2 : score > 0 ? 1 : 0;
   return (
-    <span className="stars" aria-label={`${n}/3`}>
-      {'★'.repeat(n)}
-      <span style={{ opacity: 0.25 }}>{'★'.repeat(3 - n)}</span>
+    <span className="stars" role="img" aria-label={`${n}/3`}>
+      {[0, 1, 2].map((i) => (
+        <Icon3D key={i} name="star" size={22} className={i < n ? undefined : 'muted3d'} />
+      ))}
     </span>
+  );
+}
+
+/** A speaker's portrait: an enamel cameo in a brass bezel, with their initial. */
+export function Cameo({ index, letter, size = 42 }: { index: number; letter: string; size?: number }) {
+  const n = (((index % 6) + 6) % 6) as 0 | 1 | 2 | 3 | 4 | 5;
+  return (
+    <span className="cameo" style={{ width: size, height: size }} aria-hidden="true">
+      <Icon3D name={`cameo-${n}`} size={size} />
+      <span className="cameo-letter" style={{ fontSize: size * 0.42 }}>
+        {letter}
+      </span>
+    </span>
+  );
+}
+
+/** Search input with the magnifying glass set into it. */
+export function SearchField({ value, onChange, placeholder, id }: { value: string; onChange: (v: string) => void; placeholder: string; id?: string }) {
+  return (
+    <label className="search-field">
+      <Icon3D name="ex-fix" size={34} />
+      <input
+        id={id}
+        className="input"
+        type="search"
+        placeholder={placeholder}
+        aria-label={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
   );
 }
 
@@ -277,6 +309,23 @@ export function EmptyState({ icon, title, children }: { icon: IconName; title: s
       <Icon3D name={icon} size={120} />
       <h3>{title}</h3>
       {children}
+    </div>
+  );
+}
+
+/** A missing lesson, topic or page: the compass, and the way back. */
+export function NotFound() {
+  const { t } = useT();
+  return (
+    <div className="page page-narrow">
+      <div className="card center empty-state">
+        <Icon3D name="placement" size={150} eager />
+        <h1>{t('notFound')}</h1>
+        <p className="muted">{t('notFoundSub')}</p>
+        <Link to="/" className="btn btn-primary btn-lg">
+          {t('navHome')}
+        </Link>
+      </div>
     </div>
   );
 }

@@ -30,7 +30,7 @@ export const C = {
   leather: '#1b2236',
 };
 
-let renderer, pmrem, roomEnv, warmEnv;
+let renderer, pmrem, roomEnv, warmEnv, grain, brushed;
 const fonts = {};
 
 export async function init() {
@@ -45,9 +45,9 @@ export async function init() {
   document.body.appendChild(renderer.domElement);
   pmrem = new THREE.PMREMGenerator(renderer);
   roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.035).texture;
-  const hdr = await new HDRLoader().loadAsync('./.cache/venice_sunset_1k.hdr');
-  hdr.mapping = THREE.EquirectangularReflectionMapping;
-  warmEnv = pmrem.fromEquirectangular(hdr).texture;
+  warmEnv = pmrem.fromScene(brassStudio(), 0.02).texture;
+  grain = noiseTexture(false);
+  brushed = noiseTexture(true);
   for (const [name, file] of [
     ['bodoni', 'bodoni-700.ttf'],
     ['kufam', 'kufam-700.ttf'],
@@ -57,13 +57,74 @@ export async function init() {
   }
 }
 
+/**
+ * A jeweller's light box for the metals: warm white overhead, two soft
+ * boxes, a dark walnut floor. Every face of a brass object then reflects
+ * something warm, so flat faces read gold instead of mirroring a sky.
+ */
+function brassStudio() {
+  const scene = new THREE.Scene();
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(10, 48, 24),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `varying vec3 vP;
+        void main(){ float h = normalize(vP).y;
+          vec3 top = vec3(1.0, 0.93, 0.78); vec3 mid = vec3(0.5, 0.36, 0.19); vec3 floorC = vec3(0.06, 0.045, 0.03);
+          vec3 c = h > 0.0 ? mix(mid, top, pow(h, 1.15)) : mix(mid, floorC, pow(-h, 0.45));
+          gl_FragColor = vec4(c, 1.0); }`,
+    }),
+  );
+  scene.add(dome);
+  const panel = (w, h, pos, intensity) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2d8').multiplyScalar(intensity), side: THREE.DoubleSide }));
+    m.position.set(...pos);
+    m.lookAt(0, 0, 0);
+    scene.add(m);
+  };
+  panel(4, 2.2, [-5, 5, 5], 5.5);
+  panel(1.4, 5, [6, 1.5, 1], 3.2);
+  panel(6, 0.8, [0, 7.5, -3], 3.5);
+  panel(2.5, 1, [3, -1, 7], 1.6);
+  return scene;
+}
+
+/**
+ * Grey noise used as a roughness map, so metal and lacquer catch light
+ * unevenly the way real surfaces do. `streaks` stretches it into the
+ * fine lines of brushed brass.
+ */
+function noiseTexture(streaks) {
+  const n = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(n, n);
+  let seed = streaks ? 7 : 3;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const row = Array.from({ length: n }, () => rand());
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const v = streaks ? 0.72 + 0.28 * (0.6 * row[y] + 0.4 * rand()) : 0.78 + 0.22 * rand();
+      const i = (y * n + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v * 255;
+      img.data[i + 3] = 255;
+    }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(streaks ? 1 : 3, streaks ? 6 : 3);
+  return t;
+}
+
 /* ---------- materials ---------- */
 
 export const mat = {
   lacquer: (color, o = {}) =>
-    new THREE.MeshPhysicalMaterial({ color, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.07, ...o }),
+    new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, roughnessMap: grain, clearcoat: 1, clearcoatRoughness: 0.07, ...o }),
   brass: (o = {}) =>
-    new THREE.MeshPhysicalMaterial({ color: C.brass, metalness: 1, roughness: 0.27, envMap: warmEnv, envMapIntensity: 1.2, ...o }),
+    new THREE.MeshPhysicalMaterial({ color: C.brass, metalness: 1, roughness: 0.26, roughnessMap: brushed, envMap: warmEnv, envMapIntensity: 1.45, ...o }),
   porcelain: (o = {}) =>
     new THREE.MeshPhysicalMaterial({ color: C.porcelain, roughness: 0.45, clearcoat: 0.55, clearcoatRoughness: 0.18, ...o }),
   paper: (o = {}) => new THREE.MeshPhysicalMaterial({ color: C.paper, roughness: 0.85, sheen: 0.4, sheenColor: '#ffffff', ...o }),
@@ -225,7 +286,10 @@ export function shoot(obj, { size = 768, az = -32, el = 22, fov = 26, fill = 0.8
   scene.add(key, key.target);
   const rim = new THREE.DirectionalLight('#cfe0ff', 0.7);
   rim.position.set(centre.x + 4, centre.y + 2, centre.z - 5);
-  scene.add(rim);
+  // warm light bounced up from the table, so undersides are never dead black
+  const bounce = new THREE.DirectionalLight('#ffe6c4', 0.35);
+  bounce.position.set(centre.x, centre.y - 5, centre.z + 3);
+  scene.add(rim, bounce);
 
   if (shadow > 0) {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(sphere.radius * 8, sphere.radius * 8), new THREE.ShadowMaterial({ opacity: shadow }));
@@ -233,6 +297,12 @@ export function shoot(obj, { size = 768, az = -32, el = 22, fov = 26, fill = 0.8
     ground.position.y = box.min.y - 0.001;
     ground.receiveShadow = true;
     scene.add(ground);
+    // contact occlusion: a soft dark pool where the object meets the table
+    const w = Math.max(box.max.x - box.min.x, box.max.z - box.min.z);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.1, w * 1.1), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: shadow * 1.6, depthWrite: false, color: '#0b1220' }));
+    blob.rotation.x = -Math.PI / 2;
+    blob.position.set((box.min.x + box.max.x) / 2, box.min.y + 0.002, (box.min.z + box.max.z) / 2);
+    scene.add(blob);
   }
 
   const cam = new THREE.PerspectiveCamera(fov, 1, 0.1, 100);
@@ -243,6 +313,22 @@ export function shoot(obj, { size = 768, az = -32, el = 22, fov = 26, fill = 0.8
     if (o.geometry) o.geometry.dispose();
   });
   return renderer.domElement;
+}
+
+let blobTex;
+function blobTexture() {
+  if (blobTex) return blobTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0.55)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.18)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  blobTex = new THREE.CanvasTexture(c);
+  return blobTex;
 }
 
 /**

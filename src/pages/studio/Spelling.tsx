@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { RotateCcw, Volume2, Turtle } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useProgress } from '../../store/progress';
 import { useSpeak } from '../../hooks/useSpeech';
@@ -12,6 +11,7 @@ import { sparkAt } from '../../components/fx/Celebrate';
 import { haptic } from '../../motion/core';
 import { shake } from '../../motion/hooks';
 import { ResultPanel, StudioFrame, wordPool } from './common';
+import { Icon3D } from '../../components/Icon3D';
 
 const ROUND = 10;
 
@@ -98,7 +98,7 @@ function Round({ onAgain }: { onAgain: () => void }) {
     return (
       <ResultPanel icon="spelling" score={right} suffix={`/${words.length}`} xp={done.xp}>
         <button className="btn btn-primary" onClick={onAgain}>
-          <RotateCcw size={16} /> {t('playAgain')}
+          <Icon3D name="retry" size={24} /> {t('playAgain')}
         </button>
       </ResultPanel>
     );
@@ -123,10 +123,10 @@ function Round({ onAgain }: { onAgain: () => void }) {
         >
           <div className="audio-hero">
             <button className="audio-big" onClick={() => speak(word.item.word)} aria-label={t('listen')}>
-              <Volume2 size={36} />
+              <Icon3D name="audio" size={58} eager />
             </button>
             <button className="audio-big slow" onClick={() => speak(word.item.word, { slow: true })} aria-label={t('slow')}>
-              <Turtle size={24} />
+              <Icon3D name="slow" size={44} eager />
             </button>
           </div>
           <div className="muted" dir="rtl" style={{ marginBottom: 14 }}>

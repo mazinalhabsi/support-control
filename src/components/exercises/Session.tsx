@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CheckCircle2, XCircle, AlertCircle, X } from 'lucide-react';
 import type { PracticeItem } from '../../lib/practice';
 import { hashString, cx } from '../../lib/util';
 import { sfx } from '../../lib/sfx';
@@ -11,6 +10,8 @@ import { gsap, haptic } from '../../motion/core';
 import { scrollToElement, scrollToTop, useReducedMotion } from '../../motion/MotionProvider';
 import { shake } from '../../motion/hooks';
 import { sparkAt } from '../fx/Celebrate';
+import { Icon3D } from '../Icon3D';
+import { Glyph } from '../Glyph';
 
 export interface SessionStats {
   total: number;
@@ -100,7 +101,11 @@ export function Session({ items, onFinish, onQuit }: { items: PracticeItem[]; on
   useLayoutEffect(() => {
     if (reduced || !exRef.current) return;
     const from = lang === 'ar' ? -36 : 36;
-    const tween = gsap.fromTo(exRef.current, { x: from, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power3.out', clearProps: 'transform,opacity' });
+    const tween = gsap.fromTo(
+      exRef.current,
+      { x: from, opacity: 0 },
+      { x: 0, opacity: 1, duration: 0.45, ease: 'power3.out', clearProps: 'transform,opacity' },
+    );
     return () => {
       tween.kill();
     };
@@ -129,11 +134,11 @@ export function Session({ items, onFinish, onQuit }: { items: PracticeItem[]; on
       <div className="session-top">
         {idx === 0 ? (
           <button className="icon-btn" aria-label={t('quit')} onClick={onQuit}>
-            <X size={20} />
+            <Glyph name="close" size={20} />
           </button>
         ) : (
           <ConfirmButton className="icon-btn" ariaLabel={t('quit')} onConfirm={onQuit} confirmLabel={<span className="tiny bold">{t('quitConfirm')}</span>}>
-            <X size={20} />
+            <Glyph name="close" size={20} />
           </ConfirmButton>
         )}
         <ProgressBar value={(idx + (result ? 1 : 0)) / queue.length} variant="success" />
@@ -142,14 +147,14 @@ export function Session({ items, onFinish, onQuit }: { items: PracticeItem[]; on
         </span>
       </div>
 
-      <div ref={exRef}>
+      <div ref={exRef} className="ex-card">
         <ExerciseView key={`${item.key}-${idx}`} ex={ex} seed={hashString(item.key) + idx} locked={!!result} onResult={handleResult} />
       </div>
 
       {result && !result.skipped && (
         <div className={cx('feedback', verdict)} role="status" aria-live="polite">
           <h3>
-            {verdict === 'ok' ? <CheckCircle2 /> : verdict === 'typo' ? <AlertCircle /> : <XCircle />}
+            <Icon3D name={verdict === 'ok' ? 'correct' : verdict === 'typo' ? 'warning' : 'wrong'} size={44} eager />
             {verdict === 'ok' ? t('correct') : verdict === 'typo' ? t('almost') : t('incorrect')}
           </h3>
           {showAnswer && (

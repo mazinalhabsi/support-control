@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Ear, Lightbulb, Mic, Volume2, RotateCcw } from 'lucide-react';
 import { PRONUNCIATION } from '../content/pronunciation';
 import type { PronunciationTopic } from '../content/types';
 import { rng } from '../lib/util';
@@ -9,15 +8,16 @@ import { useSpeak } from '../hooks/useSpeech';
 import { useT } from '../i18n';
 import { useProgress } from '../store/progress';
 import { SpeakPractice } from '../components/exercises/Exercises';
-import { En, ProgressBar } from '../components/ui';
+import { En, ProgressBar, NotFound } from '../components/ui';
 import { cx } from '../lib/util';
 import { sparkAt } from '../components/fx/Celebrate';
 import { haptic } from '../motion/core';
 import { shake } from '../motion/hooks';
 import { Icon3D } from '../components/Icon3D';
+import { Glyph } from '../components/Glyph';
 
 export function PronunciationList() {
-  const { t, pct } = useT();
+  const { t, pct, rich, lang } = useT();
   const records = useProgress((s) => s.pronunciation);
   return (
     <div className="page">
@@ -34,9 +34,9 @@ export function PronunciationList() {
               <span className="phoneme">{p.sounds.join(' ')}</span>
               <span className="grow">
                 <span className="bold" style={{ display: 'block' }}>
-                  {p.titleAr}
+                  {lang === 'ar' ? rich(p.titleAr) : p.title}
                 </span>
-                <En className="small faint">{p.title}</En>
+                {lang === 'ar' ? <En className="small faint">{p.title}</En> : <span className="small faint">{rich(p.titleAr)}</span>}
                 {rec && (
                   <span className="small" style={{ display: 'block', color: 'var(--success)', fontWeight: 700 }}>
                     {t('score')}: {pct(rec.best)}
@@ -54,7 +54,7 @@ export function PronunciationList() {
 export function PronunciationTopicPage() {
   const { id } = useParams();
   const topic = PRONUNCIATION.find((p) => p.id === id);
-  if (!topic) return <div className="page">404</div>;
+  if (!topic) return <NotFound />;
   return <TopicView key={topic.id} topic={topic} />;
 }
 
@@ -64,24 +64,39 @@ function TopicView({ topic }: { topic: PronunciationTopic }) {
 
   return (
     <div className="page page-narrow">
-      <div className="page-head">
-        <Link to="/pronunciation" className="small">
-          {lang === 'ar' ? '→' : '←'} {t('pronTitle')}
-        </Link>
-        <h1 style={{ marginTop: 8 }}>{topic.titleAr}</h1>
-        <En className="muted" as="div">
-          {topic.title}
-        </En>
-      </div>
+      <Link to="/pronunciation" className="btn btn-ghost btn-sm" style={{ marginInlineStart: -12, marginBottom: 8 }}>
+        <Glyph name={lang === 'ar' ? 'arrow-right' : 'arrow-left'} size={16} /> {t('pronTitle')}
+      </Link>
+      <section className="sound-hero">
+        <div className="sound-hero-ipa" dir="ltr">
+          {topic.sounds.map((snd, i) => (
+            <span key={snd}>
+              {i > 0 && <i aria-hidden="true">·</i>}
+              {snd}
+            </span>
+          ))}
+        </div>
+        <div className="sound-hero-copy">
+          <h1>{lang === 'ar' ? rich(topic.titleAr) : topic.title}</h1>
+          {lang === 'ar' ? (
+            <En className="lesson-hero-en">{topic.title}</En>
+          ) : (
+            <span className="lesson-hero-en" dir="rtl">
+              {rich(topic.titleAr)}
+            </span>
+          )}
+        </div>
+        <Icon3D name="pronunciation" size={120} eager className="sound-hero-obj" />
+      </section>
 
       <div className="card">
         <div className="card-title">
-          <Mic size={20} color="var(--primary)" /> {t('howToSay')}
+          <Icon3D name="pronunciation" size={34} /> {t('howToSay')}
         </div>
         <p>{rich(topic.how)}</p>
         <div className="note">
           <div className="note-title">
-            <Lightbulb size={18} /> {t('arabicNote')}
+            <Icon3D name="tip" size={32} /> {t('arabicNote')}
           </div>
           <div dir="rtl">{rich(topic.arabicNote)}</div>
         </div>
@@ -89,7 +104,7 @@ function TopicView({ topic }: { topic: PronunciationTopic }) {
 
       <div className="card">
         <div className="card-title">
-          <Volume2 size={20} color="var(--lvl-A2)" /> {t('minimalPairs')}
+          <Icon3D name="audio" size={34} /> {t('minimalPairs')}
         </div>
         {topic.homophones && (
           <div className="note info small" style={{ marginBottom: 12 }}>
@@ -107,7 +122,7 @@ function TopicView({ topic }: { topic: PronunciationTopic }) {
                   onClick={() => speak(w, { id: `pair-${i}-${j}` })}
                 >
                   <En>{w}</En>
-                  <Volume2 size={16} />
+                  <Icon3D name="audio" size={24} />
                 </button>
               ))}
             </div>
@@ -119,7 +134,7 @@ function TopicView({ topic }: { topic: PronunciationTopic }) {
 
       <div className="card">
         <div className="card-title">
-          <Mic size={20} color="var(--lvl-C2)" /> {t('practiceSentences')}
+          <Icon3D name="shadowing" size={34} /> {t('practiceSentences')}
         </div>
         <div className="stack" style={{ gap: 18 }}>
           {topic.sentences.map((s) => (
@@ -186,7 +201,7 @@ function EarTraining({ topic }: { topic: PronunciationTopic }) {
   return (
     <div className="card">
       <div className="card-title">
-        <Ear size={20} color="var(--accent)" /> {t('earTraining')}
+        <Icon3D name="listen" size={34} /> {t('earTraining')}
       </div>
       {round < 0 ? (
         <>
@@ -209,7 +224,7 @@ function EarTraining({ topic }: { topic: PronunciationTopic }) {
               setRound(-1);
             }}
           >
-            <RotateCcw size={16} /> {t('playAgain')}
+            <Icon3D name="retry" size={24} /> {t('playAgain')}
           </button>
         </div>
       ) : (
@@ -225,7 +240,7 @@ function EarTraining({ topic }: { topic: PronunciationTopic }) {
           <ProgressBar value={round / ROUNDS} thin />
           <div className="audio-hero" style={{ marginTop: 16 }}>
             <button className="audio-big" onClick={() => speak(current.target)} aria-label={t('replay')}>
-              <Volume2 size={36} />
+              <Icon3D name="audio" size={58} eager />
             </button>
           </div>
           <div className="grid grid-2" style={{ gap: 10 }}>

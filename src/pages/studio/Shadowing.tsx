@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { RotateCcw } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useProgress } from '../../store/progress';
 import { useSpeak } from '../../hooks/useSpeech';
@@ -8,6 +7,7 @@ import { sfx } from '../../lib/sfx';
 import { ProgressBar } from '../../components/ui';
 import { SpeakPractice } from '../../components/exercises/Exercises';
 import { DialoguePicker, ResultPanel, StudioFrame, type DialogueSource } from './common';
+import { Icon3D } from '../../components/Icon3D';
 
 /**
  * Shadowing: hear a line, echo it at once with the same rhythm and melody.
@@ -64,7 +64,7 @@ function Run({ source, onExit }: { source: DialogueSource; onExit: () => void })
     return (
       <ResultPanel icon="shadowing" score={finished.score} suffix="%" xp={finished.xp}>
         <button className="btn btn-primary" onClick={onExit}>
-          <RotateCcw size={16} /> {t('pickDialogue')}
+          <Icon3D name="retry" size={24} /> {t('pickDialogue')}
         </button>
       </ResultPanel>
     );

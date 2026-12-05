@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Mic, Volume2, Turtle, RotateCcw, Lightbulb } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type {
   Exercise,
   FixExercise,
@@ -19,6 +18,7 @@ import { useSpeak } from '../../hooks/useSpeech';
 import { useT } from '../../i18n';
 import { useProgress } from '../../store/progress';
 import { En } from '../ui';
+import { Icon3D, type IconName } from '../Icon3D';
 
 export interface ExerciseResult {
   correct: boolean;
@@ -57,6 +57,16 @@ function WithBlank({ text, fill }: { text: string; fill?: string }) {
         </span>
       ))}
     </>
+  );
+}
+
+/** The exercise's instruction, introduced by the object for its kind. */
+function ExHeader({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <div className="ex-instruction">
+      <Icon3D name={icon} size={88} eager />
+      <span>{children}</span>
+    </div>
   );
 }
 
@@ -114,14 +124,14 @@ function McqView({ ex, seed, locked, onResult }: Props<McqExercise>) {
 
   return (
     <div>
-      <div className="ex-instruction">{ex.audio ? t('whichDidYouHear') : t('ex_mcq')}</div>
+      <ExHeader icon={ex.audio ? 'listen' : 'ex-choice'}>{ex.audio ? t('whichDidYouHear') : t('ex_mcq')}</ExHeader>
       {ex.audio && (
         <div className="audio-hero">
           <button className="audio-big" onClick={() => speak(ex.audio!)} aria-label={t('listen')}>
-            <Volume2 size={36} />
+            <Icon3D name="audio" size={58} eager />
           </button>
           <button className="audio-big slow" onClick={() => speak(ex.audio!, { slow: true })} aria-label={t('slow')}>
-            <Turtle size={26} />
+            <Icon3D name="slow" size={44} eager />
           </button>
         </div>
       )}
@@ -160,7 +170,7 @@ function TfView({ ex, locked, onResult }: Props<TrueFalseExercise>) {
   const check = () => sel !== null && onResult({ correct: sel === ex.answer, answer: ex.answer ? t('true') : t('false') });
   return (
     <div>
-      <div className="ex-instruction">{t('ex_tf')}</div>
+      <ExHeader icon="ex-truefalse">{t('ex_tf')}</ExHeader>
       <En className="ex-prompt" as="div">
         {ex.statement}
       </En>
@@ -169,7 +179,7 @@ function TfView({ ex, locked, onResult }: Props<TrueFalseExercise>) {
           const state = locked ? (v === ex.answer ? 'correct' : v === sel ? 'wrong' : '') : v === sel ? 'selected' : '';
           return (
             <button key={String(v)} className={cx('option', state)} disabled={locked} onClick={() => setSel(v)} style={{ justifyContent: 'center' }}>
-              {v ? `✔ ${t('true')}` : `✘ ${t('false')}`}
+              <Icon3D name={v ? 'correct' : 'wrong'} size={30} /> {v ? t('true') : t('false')}
             </button>
           );
         })}
@@ -202,7 +212,7 @@ function GapView({ ex, locked, onResult }: Props<GapExercise>) {
 
   return (
     <div>
-      <div className="ex-instruction">{t('ex_gap')}</div>
+      <ExHeader icon="ex-gap">{t('ex_gap')}</ExHeader>
       <div className="gap-line en" dir="ltr">
         {before}
         <input
@@ -230,11 +240,11 @@ function GapView({ ex, locked, onResult }: Props<GapExercise>) {
         <div style={{ marginTop: 10 }}>
           {showHint ? (
             <span className="chip">
-              <Lightbulb size={14} /> <En>{ex.hint}</En>
+              <Icon3D name="tip" size={22} /> <En>{ex.hint}</En>
             </span>
           ) : (
             <button className="btn btn-ghost btn-sm" onClick={() => setShowHint(true)}>
-              <Lightbulb size={16} /> {t('hint')}
+              <Icon3D name="tip" size={24} /> {t('hint')}
             </button>
           )}
         </div>
@@ -273,7 +283,7 @@ function OrderView({ ex, seed, locked, onResult }: Props<OrderExercise>) {
 
   return (
     <div>
-      <div className="ex-instruction">{t('ex_order')}</div>
+      <ExHeader icon="ex-order">{t('ex_order')}</ExHeader>
       <div className="ex-prompt" dir="rtl" style={{ fontSize: '1.2rem' }}>
         {ex.ar}
       </div>
@@ -305,7 +315,7 @@ function OrderView({ ex, seed, locked, onResult }: Props<OrderExercise>) {
       {!locked && (
         <div className="ex-actions">
           <button className="btn btn-ghost" disabled={!picked.length} onClick={() => setPicked([])}>
-            <RotateCcw size={16} /> {t('clear')}
+            <Icon3D name="retry" size={22} /> {t('clear')}
           </button>
           <button className="btn btn-primary btn-lg" disabled={!picked.length} onClick={check}>
             {t('check')}
@@ -356,7 +366,7 @@ function TranslateView({ ex, locked, onResult }: Props<TranslateExercise>) {
   };
   return (
     <div>
-      <div className="ex-instruction">{t('ex_translate')}</div>
+      <ExHeader icon="ex-translate">{t('ex_translate')}</ExHeader>
       <div className="ex-prompt" dir="rtl" style={{ marginBottom: 16 }}>
         {ex.ar}
       </div>
@@ -380,13 +390,13 @@ function ListenView({ ex, locked, onResult }: Props<ListenExercise>) {
   };
   return (
     <div>
-      <div className="ex-instruction">{t('ex_listen')}</div>
+      <ExHeader icon="listen">{t('ex_listen')}</ExHeader>
       <div className="audio-hero">
         <button className="audio-big" onClick={() => speak(ex.text)} aria-label={t('listen')}>
-          <Volume2 size={36} />
+          <Icon3D name="audio" size={58} eager />
         </button>
         <button className="audio-big slow" onClick={() => speak(ex.text, { slow: true })} aria-label={t('slow')}>
-          <Turtle size={26} />
+          <Icon3D name="slow" size={44} eager />
         </button>
       </div>
       <TypeBox value={value} onChange={setValue} onSubmit={check} locked={locked} />
@@ -456,7 +466,7 @@ function MatchView({ ex, seed, locked, onResult }: Props<MatchExercise>) {
 
   return (
     <div>
-      <div className="ex-instruction">{t('ex_match')}</div>
+      <ExHeader icon="ex-match">{t('ex_match')}</ExHeader>
       <div className="match-grid">
         <div className="match-col">{left.map((x) => item('l', x))}</div>
         <div className="match-col">{right.map((x) => item('r', x))}</div>
@@ -539,10 +549,10 @@ export function SpeakPractice({
             : text}
         </En>
         <button className="icon-btn" onClick={() => speak(text)} aria-label={t('listen')}>
-          <Volume2 size={20} />
+          <Icon3D name="audio" size={28} />
         </button>
         <button className="icon-btn" onClick={() => speak(text, { slow: true })} aria-label={t('slow')}>
-          <Turtle size={20} />
+          <Icon3D name="slow" size={28} />
         </button>
       </div>
       {ar && (
@@ -559,7 +569,7 @@ export function SpeakPractice({
             onClick={() => (state === 'listening' ? handle.current?.stop() : start())}
             aria-label={t('tapToSpeak')}
           >
-            <Mic size={compact ? 28 : 40} />
+            <Icon3D name="pronunciation" size={compact ? 40 : 60} eager />
           </button>
           <div className="faint small">{state === 'listening' ? t('listening') : t('tapToSpeak')}</div>
           {state === 'result' && (
@@ -573,7 +583,7 @@ export function SpeakPractice({
               {score < 0.75 && onDone && (
                 <div className="row" style={{ justifyContent: compact ? 'flex-start' : 'center', marginTop: 10 }}>
                   <button className="btn btn-sm" onClick={start}>
-                    <RotateCcw size={14} /> {t('retry')}
+                    <Icon3D name="retry" size={22} /> {t('retry')}
                   </button>
                   <button className="btn btn-ghost btn-sm" onClick={() => onDone({ correct: false, answer: text, score })}>
                     {t('continue')}
@@ -609,7 +619,7 @@ function SpeakView({ ex, locked, onResult }: Props<SpeakExercise>) {
   const { t } = useT();
   return (
     <div>
-      <div className="ex-instruction">{t('ex_speak')}</div>
+      <ExHeader icon="pronunciation">{t('ex_speak')}</ExHeader>
       {!locked ? <SpeakPractice text={ex.text} ar={ex.ar} onDone={onResult} /> : <En className="ex-prompt" as="div">{ex.text}</En>}
     </div>
   );
@@ -630,7 +640,7 @@ function FixView({ ex, locked, onResult }: Props<FixExercise>) {
   };
   return (
     <div>
-      <div className="ex-instruction">{t('ex_fix')}</div>
+      <ExHeader icon="ex-fix">{t('ex_fix')}</ExHeader>
       <div className="row row-wrap en" dir="ltr" style={{ gap: 4, justifyContent: 'center', margin: '18px 0' }}>
         {tokens.map((tok, i) => {
           const isWrong = bareWord(tok) === wrongBare;

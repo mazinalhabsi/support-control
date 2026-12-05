@@ -12,6 +12,7 @@ import { useReducedMotion } from '../motion/MotionProvider';
 import { shake } from '../motion/hooks';
 import { sparkAt } from '../components/fx/Celebrate';
 import { Icon3D } from '../components/Icon3D';
+import { Glyph } from '../components/Glyph';
 
 const SESSION_LIMIT = 60;
 const MAX_REPEATS = 3;
@@ -68,22 +69,26 @@ export function Review() {
         </EmptyState>
       ) : (
         <>
-          <div className="card row spread" style={{ flexWrap: 'wrap' }}>
-            <div className="row">
-              <Icon3D name="goal" size={56} />
-              <div>
-                <div className="big-number">{num(dueIds.length)}</div>
-                <div className="faint small">{t('reviewsDue')}</div>
+          <section className="showcase review-hero">
+            <div>
+              <div className="eyebrow" style={{ color: '#e8c886' }}>
+                {t('reviewsDue')}
               </div>
+              <div className="review-due num">{num(dueIds.length)}</div>
+              {dueIds.length > 0 ? (
+                <div className="showcase-actions on-night">
+                  <button className="btn btn-brass btn-lg" onClick={() => setQueue(dueIds.slice(0, SESSION_LIMIT))}>
+                    {t('reviewNow')}
+                  </button>
+                </div>
+              ) : (
+                <p className="muted">{t('noReviews')}</p>
+              )}
             </div>
-            {dueIds.length > 0 ? (
-              <button className="btn btn-primary btn-lg" onClick={() => setQueue(dueIds.slice(0, SESSION_LIMIT))}>
-                {t('reviewNow')}
-              </button>
-            ) : (
-              <span className="muted">{t('noReviews')}</span>
-            )}
-          </div>
+            <div className="showcase-object">
+              <Icon3D name="review" size={200} eager />
+            </div>
+          </section>
           <DeckStats />
         </>
       )}
@@ -244,7 +249,7 @@ function ReviewSession({ ids, onDone }: { ids: string[]; onDone: (reviewed: numb
     <div className="page page-narrow">
       <div className="session-top">
         <button className="icon-btn" onClick={() => onDone(count)} aria-label={t('quit')}>
-          ✕
+          <Glyph name="close" size={20} />
         </button>
         <ProgressBar value={i / queue.length} variant="accent" />
         <span className="small faint en">

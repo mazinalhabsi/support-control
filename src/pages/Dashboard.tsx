@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { LEVELS, lessonsOfLevel, nextLesson } from '../content';
 import { SKILLS } from '../content/types';
 import { useT } from '../i18n';
@@ -15,6 +14,7 @@ import { useStaggerIn } from '../motion/hooks';
 import { gsap, useGSAP } from '../motion/core';
 import { useReducedMotion } from '../motion/MotionProvider';
 import type { StringKey } from '../i18n/strings';
+import { Forward } from '../components/Glyph';
 
 const MODES: { to: string; icon: IconName; title: StringKey; desc: StringKey }[] = [
   { to: '/studio/roleplay', icon: 'roleplay', title: 'modeRoleplay', desc: 'modeRoleplayDesc' },
@@ -58,7 +58,6 @@ export function Dashboard() {
   const mastered = Object.values(srs).filter(isMastered).length;
   const mistakeCount = Object.keys(mistakes).length;
   const weak = weakestSkill(skills);
-  const Arrow = lang === 'ar' ? ArrowLeft : ArrowRight;
   const hour = new Date().getHours();
   const locale = lang === 'ar' ? 'ar' : 'en-GB';
   const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { weekday: 'short' });
@@ -107,7 +106,7 @@ export function Dashboard() {
             </p>
             <div className="showcase-actions on-night">
               <Link to={`/lesson/${next.lesson.id}`} className="btn btn-brass btn-lg">
-                {t('continueLearning')} <Arrow size={18} />
+                {t('continueLearning')} <Forward rtl={lang === 'ar'} />
               </Link>
               <Link to={`/learn?level=${next.level.id}`} className="btn btn-lg">
                 {t('navLearn')}
@@ -206,7 +205,7 @@ export function Dashboard() {
           <Link to="/placement" className="instrument half showpiece">
             <span className="label">{t('takePlacement')}</span>
             <span className="bold" style={{ fontSize: '1.15rem', marginTop: 4 }}>
-              {t('start')} <Arrow size={16} style={{ verticalAlign: '-3px' }} />
+              {t('start')} <Forward rtl={lang === 'ar'} size={16} />
             </span>
             <span className="hint">{t('takePlacementDesc')}</span>
             <Icon3D name="placement" size={150} />

@@ -56,7 +56,7 @@ transitions (dock magnification, tab and segmented-control pills, bottom sheet, 
 
 `scripts/render-3d/fetch-assets.sh` downloads, for rendering only:
 
-- HDR environment maps from the three.js examples, originally from [Poly Haven](https://polyhaven.com) — CC0.
+- HDR environment maps from the three.js examples, originally from [Poly Haven](https://polyhaven.com) — CC0 (kept for re-lighting experiments; the current renders light metals with a procedural light box).
 - Bodoni Moda and Kufam from Google Fonts — SIL Open Font License 1.1 — to extrude real letterforms.
 - [opentype.js](https://github.com/opentypejs/opentype.js) — MIT License.
 

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
-import { Icon3D } from '../components/Icon3D';
+import { Icon3D, type IconName } from '../components/Icon3D';
+import { Forward, Glyph } from '../components/Glyph';
 import { LESSONS, getLesson } from '../content';
 import { buildLessonSession } from '../lib/practice';
 import { wordCount, cx } from '../lib/util';
@@ -10,10 +10,10 @@ import { useProgress } from '../store/progress';
 import { Session, type SessionStats } from '../components/exercises/Session';
 import { SpeakPractice } from '../components/exercises/Exercises';
 import { Dialogue, GrammarCard, VocabCard } from '../components/LessonParts';
-import { En, LevelTag } from '../components/ui';
+import { En, LevelTag, NotFound } from '../components/ui';
 import { CountUp } from '../components/fx/CountUp';
 import { confetti } from '../components/fx/Celebrate';
-import { scrollToTop } from '../motion/MotionProvider';
+import { scrollToElement, scrollToTop } from '../motion/MotionProvider';
 import { useStaggerIn } from '../motion/hooks';
 
 type Step = 'learn' | 'practice' | 'produce' | 'done';
@@ -22,7 +22,7 @@ const STEPS: Step[] = ['learn', 'practice', 'produce', 'done'];
 export function LessonPage() {
   const { id = '' } = useParams();
   const ref = getLesson(id);
-  if (!ref) return <div className="page">404</div>;
+  if (!ref) return <NotFound />;
   // Remount on lesson change so all state resets.
   return <LessonFlow key={id} lessonId={id} />;
 }
@@ -46,7 +46,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
   const [bonus, setBonus] = useState(0);
   const newWords = useRef(0);
 
-  const Arrow = lang === 'ar' ? ArrowLeft : ArrowRight;
+  const rtl = lang === 'ar';
   const nextRef = LESSONS[ref.index + 1];
   const score = stats && stats.total ? stats.firstTryCorrect / stats.total : 0;
 
@@ -68,7 +68,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
   };
 
   const pageRef = useRef<HTMLDivElement>(null);
-  useStaggerIn(pageRef, '.page-head, .card, .feedback', [step]);
+  useStaggerIn(pageRef, '.lesson-hero, .page-head, .card, .feedback', [step]);
 
   const stepIdx = STEPS.indexOf(step);
   const stepLabels = [t('stepLearn'), t('stepPractice'), t('stepProduce'), t('stepDone')];
@@ -102,34 +102,49 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
 
       {step === 'learn' && (
         <>
-          <div className="page-head">
-            <div className="row" style={{ marginBottom: 6 }}>
-              <LevelTag level={level.id} />
-              <span className="small faint">
-                {t('unit')}: {rich(unit.title)}
-              </span>
-            </div>
-            <h1>{rich(lesson.title)}</h1>
-            {lang === 'ar' && (
-              <div className="faint">
-                <En>{lesson.title.en}</En>
+          <section className="lesson-hero" style={{ ['--hero-tint' as string]: `var(--lvl-${level.id})` }}>
+            <div className="lesson-hero-copy">
+              <div className="showcase-meta">
+                <LevelTag level={level.id} />
+                <span className="muted">
+                  {t('unit')} · {rich(unit.title)}
+                </span>
               </div>
-            )}
-          </div>
-
-          <div className="card">
-            <div className="card-title">
-              <Icon3D name="accuracy" size={34} /> {t('objectives')}
+              <h1>{rich(lesson.title)}</h1>
+              {lang === 'ar' && <En className="lesson-hero-en">{lesson.title.en}</En>}
+              <div className="lesson-cando">
+                <div className="eyebrow">{t('objectives')}</div>
+                <ul>
+                  {lesson.objectives.map((o, i) => (
+                    <li key={i}>
+                      <Glyph name="check" size={16} />
+                      <span>{rich(o)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-            <ul className="rule-list">
-              {lesson.objectives.map((o, i) => (
-                <li key={i}>{rich(o)}</li>
-              ))}
-            </ul>
-          </div>
+            <Icon3D name={`level-${level.id}`} size={150} eager className="lesson-hero-gem" />
+          </section>
+
+          <nav className="lesson-index" aria-label={t('stepLearn')}>
+            {(
+              [
+                lesson.dialogue && { id: 'sec-dialogue', icon: 'roleplay', label: t('dialogue') },
+                { id: 'sec-vocab', icon: 'vocabulary', label: `${t('vocabulary')} · ${num(lesson.vocab.length)}` },
+                lesson.grammar && { id: 'sec-grammar', icon: 'grammar', label: t('grammar') },
+                { id: 'sec-start', icon: 'practice', label: t('exercisesCount', { count: num(items.length) }) },
+              ].filter(Boolean) as { id: string; icon: IconName; label: string }[]
+            ).map((x) => (
+              <button key={x.id} className="lesson-index-item" onClick={() => scrollToElement(document.getElementById(x.id), -90)}>
+                <Icon3D name={x.icon} size={34} />
+                <span>{x.label}</span>
+              </button>
+            ))}
+          </nav>
 
           {lesson.dialogue && (
-            <div className="card">
+            <div className="card" id="sec-dialogue">
               <div className="card-title">
                 <Icon3D name="roleplay" size={34} /> {t('dialogue')}
               </div>
@@ -137,7 +152,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
             </div>
           )}
 
-          <div className="card">
+          <div className="card" id="sec-vocab">
             <div className="card-title">
               <Icon3D name="vocabulary" size={34} /> {t('vocabulary')} <span className="badge neutral">{num(lesson.vocab.length)}</span>
             </div>
@@ -149,7 +164,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
           </div>
 
           {lesson.grammar && (
-            <div className="card">
+            <div className="card" id="sec-grammar">
               <div className="card-title">
                 <Icon3D name="grammar" size={34} /> {t('grammar')}
               </div>
@@ -157,9 +172,12 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
             </div>
           )}
 
-          <div className="feedback" style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow)' }}>
+          <div className="feedback start-bar" id="sec-start">
             <div className="row spread">
-              <span className="muted small">{t('exercisesCount', { count: num(items.length) })}</span>
+              <span className="row" style={{ gap: 8 }}>
+                <Icon3D name="practice" size={36} />
+                <span className="muted small">{t('exercisesCount', { count: num(items.length) })}</span>
+              </span>
               <button
                 className="btn btn-primary btn-lg"
                 onClick={() => {
@@ -168,7 +186,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
                   scrollToTop();
                 }}
               >
-                {t('startPractice')} <Arrow size={18} />
+                {t('startPractice')} <Forward rtl={rtl} />
               </button>
             </div>
           </div>
@@ -177,11 +195,16 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
 
       {step === 'produce' && (
         <>
+          <div className="page-head with-object">
+            <span className="eyebrow">{t('stepProduce')}</span>
+            <h1>{rich(lesson.title)}</h1>
+            <p>{t('speakingHint')}</p>
+            <Icon3D name="pronunciation" size={108} eager />
+          </div>
           <div className="card">
             <div className="card-title">
               <Icon3D name="pronunciation" size={34} /> {t('speakingTitle')}
             </div>
-            <p className="muted small">{t('speakingHint')}</p>
             <div className="stack" style={{ gap: 18 }}>
               {lesson.speaking.map((s, i) => (
                 <div key={i} style={{ borderBottom: '1px dashed var(--border)', paddingBottom: 12 }}>
@@ -218,7 +241,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
                   {t('wordCount', { count: num(wordCount(writing)), min: num(lesson.writing.minWords) })}
                 </span>
                 <button className="btn btn-ghost btn-sm" onClick={() => setShowModel((v) => !v)}>
-                  {showModel ? <EyeOff size={16} /> : <Eye size={16} />} {showModel ? t('hideModel') : t('showModel')}
+                  <Glyph name={showModel ? 'eye-off' : 'eye'} size={16} /> {showModel ? t('hideModel') : t('showModel')}
                 </button>
               </div>
               <div className="bold small" style={{ marginTop: 12 }}>
@@ -244,7 +267,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
 
           <div className="ex-actions">
             <button className="btn btn-primary btn-lg" onClick={finishLesson}>
-              {t('finishLesson')} <CheckCircle2 size={18} />
+              {t('finishLesson')} <Glyph name="check" size={18} />
             </button>
           </div>
         </>
@@ -259,18 +282,21 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
           <div className="muted">{rich(lesson.title)}</div>
           <div className="result-stats">
             <div className="result-stat">
+              <Icon3D name="accuracy" size={48} />
               <div className="tiny faint">{t('accuracy')}</div>
               <div className="v" style={{ color: 'var(--success)' }}>
                 <CountUp to={Math.round(score * 100)} trigger="mount" suffix={lang === 'ar' ? '٪' : '%'} />
               </div>
             </div>
             <div className="result-stat">
+              <Icon3D name="xp" size={48} />
               <div className="tiny faint">{t('xpEarned')}</div>
               <div className="v" style={{ color: 'var(--accent-text)' }}>
                 <CountUp to={stats.xp + bonus} trigger="mount" prefix="+" />
               </div>
             </div>
             <div className="result-stat">
+              <Icon3D name="vocabulary" size={48} />
               <div className="tiny faint">{t('wordsAdded')}</div>
               <div className="v" style={{ color: 'var(--primary)' }}>
                 <CountUp to={newWords.current} trigger="mount" />
@@ -288,7 +314,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
             </Link>
             {nextRef && (
               <button className="btn btn-primary btn-lg" onClick={() => navigate(`/lesson/${nextRef.lesson.id}`)}>
-                {t('nextLesson')} <Arrow size={18} />
+                {t('nextLesson')} <Forward rtl={rtl} />
               </button>
             )}
           </div>

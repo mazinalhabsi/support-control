@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Upload, Trash2, Volume2, Compass } from 'lucide-react';
-import { Icon3D } from '../components/Icon3D';
+import { Icon3D, type IconName } from '../components/Icon3D';
 import { ACHIEVEMENTS } from '../lib/achievements';
 import { isMastered } from '../lib/srs/fsrs';
 import { englishVoices } from '../lib/speech';
@@ -58,33 +57,32 @@ export function Profile() {
     }
   };
 
-  const stats = [
-    { label: t('totalXp'), v: s.totalXp },
-    { label: t('longestStreak'), v: s.streak.longest },
-    { label: t('lessonsDone'), v: Object.keys(s.lessons).length, of: COURSE_STATS.lessons },
-    { label: t('wordsLearned'), v: Object.keys(s.srs).length },
-    { label: t('wordsMastered'), v: mastered },
-    { label: t('totalReviews'), v: reviews },
+  const stats: { label: string; v: number; of?: number; icon: IconName }[] = [
+    { label: t('totalXp'), v: s.totalXp, icon: 'xp' },
+    { label: t('longestStreak'), v: s.streak.longest, icon: 'streak' },
+    { label: t('lessonsDone'), v: Object.keys(s.lessons).length, of: COURSE_STATS.lessons, icon: 'learn' },
+    { label: t('wordsLearned'), v: Object.keys(s.srs).length, icon: 'vocabulary' },
+    { label: t('wordsMastered'), v: mastered, icon: 'trophy' },
+    { label: t('totalReviews'), v: reviews, icon: 'review' },
   ];
 
   return (
     <div className="page">
-      <div className="page-head row" style={{ alignItems: 'center' }}>
-        <Icon3D name="profile" size={88} eager />
-        <div>
-          <h1 style={{ margin: 0 }}>{profile.name}</h1>
-          <div className="faint small row">
-            {t('memberSince')} {new Date(profile.createdAt).toLocaleDateString(lang === 'ar' ? 'ar' : 'en-GB')} ·{' '}
-            {s.placement ? <LevelTag level={s.placement.level} /> : <LevelTag level={profile.startLevel} />}
+      <section className="profile-hero">
+        <div className="profile-id">
+          <Icon3D name="profile" size={120} eager />
+          <div>
+            <h1>{profile.name}</h1>
+            <div className="muted small row row-wrap">
+              {t('memberSince')} {new Date(profile.createdAt).toLocaleDateString(lang === 'ar' ? 'ar' : 'en-GB')}
+              <LevelTag level={s.placement ? s.placement.level : profile.startLevel} />
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className="card">
-        <div className="card-title">{t('statistics')}</div>
-        <div className="grid grid-3">
+        <div className="profile-stats">
           {stats.map((x) => (
-            <div key={x.label} className="stat-card">
+            <div key={x.label} className="profile-stat">
+              <Icon3D name={x.icon} size={40} />
               <span className="big-number">
                 {num(x.v)}
                 {x.of ? <span className="faint small"> / {num(x.of)}</span> : null}
@@ -93,11 +91,11 @@ export function Profile() {
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
       <div className="card">
         <div className="card-title">
-          {t('achievements')}{' '}
+          <Icon3D name="trophy" size={34} /> {t('achievements')}{' '}
           <span className="badge neutral">
             {num(Object.keys(s.achievements).length)}/{num(ACHIEVEMENTS.length)}
           </span>
@@ -120,13 +118,18 @@ export function Profile() {
 
       <div className="grid grid-2" style={{ marginTop: 16 }}>
         <div className="card" style={{ marginTop: 0 }}>
-          <div className="card-title">{t('settings')}</div>
+          <div className="card-title">
+            <Icon3D name="today" size={34} /> {t('settings')}
+          </div>
           <div className="field" style={{ marginBottom: 12 }}>
             <label>{t('editName')}</label>
             <input className="input" value={profile.name} onChange={(e) => s.updateProfile({ name: e.target.value })} />
           </div>
           <div className="toggle-row">
-            <span>{t('interfaceLanguage')}</span>
+            <span className="setting-label">
+              <Icon3D name="ex-translate" size={34} />
+              {t('interfaceLanguage')}
+            </span>
             <Segmented
               value={s.settings.uiLang}
               onChange={(v) => s.setSettings({ uiLang: v })}
@@ -137,7 +140,10 @@ export function Profile() {
             />
           </div>
           <div className="toggle-row">
-            <span>{t('dailyGoal')}</span>
+            <span className="setting-label">
+              <Icon3D name="goal" size={34} />
+              {t('dailyGoal')}
+            </span>
             <Segmented
               value={String(profile.dailyGoal)}
               onChange={(v) => s.updateProfile({ dailyGoal: Number(v) })}
@@ -145,7 +151,10 @@ export function Profile() {
             />
           </div>
           <div className="toggle-row">
-            <span>{t('theme')}</span>
+            <span className="setting-label">
+              <Icon3D name="theme" size={34} />
+              {t('theme')}
+            </span>
             <Segmented<Theme>
               value={s.settings.theme}
               onChange={(v) => s.setSettings({ theme: v })}
@@ -157,7 +166,10 @@ export function Profile() {
             />
           </div>
           <div className="toggle-row">
-            <span>{t('motion')}</span>
+            <span className="setting-label">
+              <Icon3D name="practice" size={34} />
+              {t('motion')}
+            </span>
             <Segmented<MotionPref>
               value={s.settings.motion}
               onChange={(v) => s.setSettings({ motion: v })}
@@ -169,25 +181,37 @@ export function Profile() {
             />
           </div>
           <div className="toggle-row">
-            <span>{t('showIPA')}</span>
+            <span className="setting-label">
+              <Icon3D name="listen" size={34} />
+              {t('showIPA')}
+            </span>
             <Switch checked={s.settings.showIPA} onChange={(v) => s.setSettings({ showIPA: v })} label={t('showIPA')} />
           </div>
           <div className="toggle-row">
-            <span>{t('showTranslations')}</span>
+            <span className="setting-label">
+              <Icon3D name="roleplay" size={34} />
+              {t('showTranslations')}
+            </span>
             <Switch checked={s.settings.showTranslations} onChange={(v) => s.setSettings({ showTranslations: v })} label={t('showTranslations')} />
           </div>
           <div className="toggle-row">
-            <span>{t('soundEffects')}</span>
+            <span className="setting-label">
+              <Icon3D name="bell" size={34} />
+              {t('soundEffects')}
+            </span>
             <Switch checked={s.settings.sounds} onChange={(v) => s.setSettings({ sounds: v })} label={t('soundEffects')} />
           </div>
         </div>
 
         <div className="card" style={{ marginTop: 0 }}>
           <div className="card-title">
-            <Volume2 size={20} /> {t('voice')}
+            <Icon3D name="audio" size={34} /> {t('voice')}
           </div>
           <div className="toggle-row">
-            <span>{t('accent')}</span>
+            <span className="setting-label">
+              <Icon3D name="pronunciation" size={34} />
+              {t('accent')}
+            </span>
             <Segmented
               value={s.settings.accent}
               onChange={(v) => s.setSettings({ accent: v, voiceURI: undefined })}
@@ -215,18 +239,20 @@ export function Profile() {
             <input type="range" min={0.6} max={1.3} step={0.05} value={s.settings.rate} onChange={(e) => s.setSettings({ rate: Number(e.target.value) })} />
           </div>
           <button className="btn btn-soft btn-sm" style={{ marginTop: 12 }} onClick={() => speak('Hello! Welcome to Talaqa. Practice makes perfect.')}>
-            <Volume2 size={16} /> {t('testVoice')}
+            <Icon3D name="audio" size={24} /> {t('testVoice')}
           </button>
 
           <hr className="divider" />
-          <div className="card-title">{t('data')}</div>
+          <div className="card-title">
+            <Icon3D name="backup" size={34} /> {t('data')}
+          </div>
           <p className="small muted">{t('dataNote')}</p>
           <div className="row row-wrap">
             <button className="btn btn-sm" onClick={download}>
-              <Download size={16} /> {t('exportData')}
+              <Icon3D name="backup" size={24} /> {t('exportData')}
             </button>
             <button className="btn btn-sm" onClick={() => fileRef.current?.click()}>
-              <Upload size={16} /> {t('importData')}
+              <Icon3D name="backup" size={24} /> {t('importData')}
             </button>
             <input
               ref={fileRef}
@@ -240,7 +266,7 @@ export function Profile() {
               }}
             />
             <Link to="/placement" className="btn btn-sm">
-              <Compass size={16} /> {t('retakePlacement')}
+              <Icon3D name="placement" size={24} /> {t('retakePlacement')}
             </Link>
           </div>
           {msg && (
@@ -249,15 +275,17 @@ export function Profile() {
             </p>
           )}
           <div style={{ marginTop: 14 }}>
-            <ConfirmButton className="btn btn-danger btn-sm" onConfirm={s.resetAll} confirmLabel={<>⚠ {t('resetConfirm')}</>}>
-              <Trash2 size={16} /> {t('resetData')}
+            <ConfirmButton className="btn btn-danger btn-sm" onConfirm={s.resetAll} confirmLabel={<>{t('resetConfirm')}</>}>
+              <Icon3D name="reset" size={24} /> {t('resetData')}
             </ConfirmButton>
           </div>
         </div>
       </div>
 
       <div className="card" style={{ marginTop: 16 }}>
-        <div className="card-title">{t('about')}</div>
+        <div className="card-title">
+          <Icon3D name="library" size={34} /> {t('about')}
+        </div>
         <p className="small muted" style={{ margin: 0 }}>
           {t('aboutText')} · {num(COURSE_STATS.lessons)} {t('lessons')} · {num(COURSE_STATS.words)} {t('words')}
         </p>

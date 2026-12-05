@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
 import { GRAMMAR } from '../content';
 import { CEFR_LEVELS, type CEFR } from '../content/types';
 import { useT } from '../i18n';
 import { GrammarCard } from '../components/LessonParts';
-import { LevelTag, Segmented } from '../components/ui';
+import { LevelTag, SearchField, Segmented } from '../components/ui';
 import { Icon3D } from '../components/Icon3D';
+import { Glyph } from '../components/Glyph';
 
 export function GrammarReference() {
   const { t, rich } = useT();
@@ -34,7 +34,7 @@ export function GrammarReference() {
         <Icon3D name="grammar" size={108} eager />
       </div>
       <div className="stack" style={{ marginBottom: 18 }}>
-        <input className="input" placeholder={t('search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <SearchField id="grammar-search" placeholder={t('search')} value={query} onChange={setQuery} />
         <Segmented
           value={level}
           onChange={setLevel}
@@ -60,7 +60,11 @@ export function GrammarReference() {
                   </span>
                   <span className="small faint">{rich(g.lessonTitle)}</span>
                 </span>
-                <ChevronDown size={20} style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+                <Glyph
+                  name="chevron-down"
+                  size={20}
+                  style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .35s cubic-bezier(.16,1,.3,1)' }}
+                />
               </button>
               {isOpen && (
                 <div style={{ padding: '0 16px 16px' }}>

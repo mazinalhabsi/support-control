@@ -1,10 +1,15 @@
 import type { CSSProperties } from 'react';
 import { cx } from '../lib/util';
 
-// Rendered offline from the models in scripts/render-3d (see its README).
-const FILES = import.meta.glob('../assets/3d/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const URLS: Record<string, string> = Object.fromEntries(
-  Object.entries(FILES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), url]),
+// Rendered offline from the models in scripts/render-3d (see its README):
+// a 512 px image for large uses and a 160 px one for icons up to 80 px.
+const byName = (files: Record<string, string>) =>
+  Object.fromEntries(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), url]));
+const URLS: Record<string, string> = byName(
+  import.meta.glob('../assets/3d/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
+);
+const SMALL: Record<string, string> = byName(
+  import.meta.glob('../assets/3d/small/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
 );
 
 export type IconName =
@@ -35,7 +40,24 @@ export type IconName =
   | 'goal-travel'
   | 'goal-work'
   | 'goal-study'
-  | 'goal-exam';
+  | 'goal-exam'
+  | 'audio'
+  | 'slow'
+  | 'listen'
+  | 'tip'
+  | 'warning'
+  | 'correct'
+  | 'wrong'
+  | 'retry'
+  | 'question'
+  | 'star'
+  | `ex-${'choice' | 'gap' | 'order' | 'match' | 'fix' | 'truefalse' | 'translate'}`
+  | 'keycap'
+  | 'bell'
+  | 'theme'
+  | 'backup'
+  | 'reset'
+  | `cameo-${0 | 1 | 2 | 3 | 4 | 5}`;
 
 export function iconUrl(name: IconName): string {
   return URLS[name];
@@ -60,7 +82,7 @@ export function Icon3D({
   return (
     <img
       className={cx('ico3d', className)}
-      src={URLS[name]}
+      src={size <= 80 ? SMALL[name] : URLS[name]}
       width={size}
       height={size}
       alt={alt}

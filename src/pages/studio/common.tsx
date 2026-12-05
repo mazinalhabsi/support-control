@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useProgress } from '../../store/progress';
 import { Icon3D, type IconName } from '../../components/Icon3D';
@@ -8,6 +7,7 @@ import { LevelTag } from '../../components/ui';
 import { CountUp } from '../../components/fx/CountUp';
 import { cx } from '../../lib/util';
 import { dialogueSources, type DialogueSource } from '../../lib/studio';
+import { Glyph } from '../../components/Glyph';
 
 export { initialsHint, wordPool, type DialogueSource } from '../../lib/studio';
 
@@ -26,11 +26,10 @@ export function StudioFrame({
   narrow?: boolean;
 }) {
   const { t, lang } = useT();
-  const Back = lang === 'ar' ? ArrowRight : ArrowLeft;
   return (
     <div className={cx('page', narrow && 'page-narrow')}>
       <Link to="/studio" className="btn btn-ghost btn-sm" style={{ marginInlineStart: -12, marginBottom: 8 }}>
-        <Back size={16} /> {t('backToStudio')}
+        <Glyph name={lang === 'ar' ? 'arrow-right' : 'arrow-left'} size={16} /> {t('backToStudio')}
       </Link>
       <div className="page-head with-object">
         <h1>{title}</h1>

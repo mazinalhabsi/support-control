@@ -4,9 +4,10 @@ import { CEFR_LEVELS, type CEFR } from '../content/types';
 import { isMastered, type SrsCard } from '../lib/srs/fsrs';
 import { useT } from '../i18n';
 import { useProgress } from '../store/progress';
-import { AudioButton, En, LevelTag, Segmented } from '../components/ui';
+import { AudioButton, En, LevelTag, SearchField, Segmented } from '../components/ui';
+import { cx } from '../lib/util';
 import type { StringKey } from '../i18n/strings';
-import { Icon3D } from '../components/Icon3D';
+import { Icon3D, type IconName } from '../components/Icon3D';
 
 type Status = 'all' | 'notInDeck' | 'learning' | 'mastered';
 const PAGE = 60;
@@ -23,8 +24,13 @@ const STATUS_LABEL: Record<Exclude<Status, 'all'>, StringKey> = {
 };
 const STATUS_COLOR: Record<Exclude<Status, 'all'>, string> = {
   notInDeck: 'var(--text-3)',
-  learning: 'var(--accent)',
+  learning: 'var(--accent-text)',
   mastered: 'var(--success)',
+};
+const STATUS_ICON: Record<Exclude<Status, 'all'>, IconName> = {
+  notInDeck: 'vocabulary',
+  learning: 'review',
+  mastered: 'trophy',
 };
 
 export function Vocabulary() {
@@ -46,6 +52,11 @@ export function Vocabulary() {
       return true;
     });
   }, [query, level, status, srs]);
+  const counts = useMemo(() => {
+    const c = { notInDeck: 0, learning: 0, mastered: 0 };
+    for (const v of VOCAB) c[statusOf(srs[v.item.id])]++;
+    return c;
+  }, [srs]);
 
   return (
     <div className="page">
@@ -54,27 +65,28 @@ export function Vocabulary() {
         <p>{t('vocabSub', { count: num(VOCAB.length) })}</p>
         <Icon3D name="vocabulary" size={108} eager />
       </div>
+      <div className="deck-strip">
+        {(['notInDeck', 'learning', 'mastered'] as const).map((k) => (
+          <button key={k} className={cx('deck-tab', status === k && 'active')} onClick={() => setStatus(status === k ? 'all' : k)} aria-pressed={status === k}>
+            <Icon3D name={STATUS_ICON[k]} size={56} />
+            <span>
+              <b className="num">{num(counts[k])}</b>
+              <span className="small muted">{t(STATUS_LABEL[k])}</span>
+            </span>
+          </button>
+        ))}
+      </div>
       <div className="stack" style={{ marginBottom: 18 }}>
-        <input className="input" placeholder={t('search')} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="row row-wrap">
+        <SearchField id="vocab-search" placeholder={t('search')} value={query} onChange={setQuery} />
+        <div className="row row-wrap spread">
           <Segmented
             value={level}
             onChange={setLevel}
             options={[{ value: 'all' as const, label: t('all') }, ...CEFR_LEVELS.map((l) => ({ value: l, label: <span className="en">{l}</span> }))]}
           />
-          <Segmented
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: 'all' as const, label: t('all') },
-              { value: 'notInDeck' as const, label: t('notInDeck') },
-              { value: 'learning' as const, label: t('stateLearning') },
-              { value: 'mastered' as const, label: t('stateMastered') },
-            ]}
-          />
-        </div>
-        <div className="faint small">
-          {num(rows.length)} {t('words')}
+          <span className="faint small">
+            {num(rows.length)} {t('words')}
+          </span>
         </div>
       </div>
 
@@ -87,12 +99,13 @@ export function Vocabulary() {
         {rows.slice(0, limit).map(({ item, level: lvl }) => {
           const st = statusOf(srs[item.id]);
           return (
-            <div key={item.id} className="row" style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
+            <div key={item.id} className="lexicon-row">
               <AudioButton text={item.word} size="sm" />
-              <div className="grow">
-                <div className="row row-wrap" style={{ gap: 8 }}>
-                  <En className="bold">{item.word}</En>
+              <div className="grow lexicon-word">
+                <div className="row row-wrap" style={{ gap: 10, alignItems: 'baseline' }}>
+                  <En className="lexicon-head">{item.word}</En>
                   {showIPA && item.ipa && <span className="ipa">{item.ipa}</span>}
+                  <span className="lexicon-pos en">{item.pos}</span>
                 </div>
                 <div className="small muted" dir="rtl" style={{ textAlign: 'start' }}>
                   {item.ar}

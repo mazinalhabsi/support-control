@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, Clock } from 'lucide-react';
 import { LEVELS, getLevel, lessonsOfLevel, nextLesson } from '../content';
 import { CEFR_LEVELS, type CEFR } from '../content/types';
 import { useT } from '../i18n';
@@ -9,6 +8,7 @@ import { LevelTag, ProgressBar, Stars } from '../components/ui';
 import { Icon3D } from '../components/Icon3D';
 import { cx } from '../lib/util';
 import { useStaggerIn } from '../motion/hooks';
+import { Glyph } from '../components/Glyph';
 
 export function Course() {
   const { t, rich, num } = useT();
@@ -65,7 +65,7 @@ export function Course() {
               {rich(level.description)}
             </p>
             <div className="faint small row">
-              <Clock size={14} /> {t('guidedHours', { hours: num(level.hours) })} {level.id}
+              <Icon3D name="goal" size={24} /> {t('guidedHours', { hours: num(level.hours) })} {level.id}
             </div>
           </div>
         </div>
@@ -96,7 +96,7 @@ export function Course() {
               const isNext = next?.lesson.id === lesson.id;
               return (
                 <Link key={lesson.id} to={`/lesson/${lesson.id}`} className={cx('lesson-row', isNext && 'next glow-border')}>
-                  <div className={cx('lesson-icon', rec && 'done', isNext && 'next')}>{rec ? <Check size={22} /> : num(n)}</div>
+                  <div className={cx('lesson-icon', rec && 'done', isNext && 'next')}>{rec ? <Glyph name="check" size={22} /> : num(n)}</div>
                   <div className="grow">
                     <div className="bold">{rich(lesson.title)}</div>
                     <div className="small faint">

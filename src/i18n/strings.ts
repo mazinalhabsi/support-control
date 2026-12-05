@@ -57,9 +57,9 @@ export const STRINGS = {
   greetingEvening: ['مساء الخير', 'Good evening'],
   dayStreak: ['يوم متتالٍ', 'day streak'],
   dailyGoal: ['الهدف اليومي', 'Daily goal'],
-  goalReached: ['أنجزت هدف اليوم! 🎉', 'Daily goal reached! 🎉'],
+  goalReached: ['أنجزت هدف اليوم!', 'Daily goal reached!'],
   continueLearning: ['تابع التعلّم', 'Continue learning'],
-  courseComplete: ['أكملت المسار كاملًا! 🏆', 'You have completed the whole course! 🏆'],
+  courseComplete: ['أكملت المسار كاملًا!', 'You have completed the whole course!'],
   reviewsDue: ['بطاقات مستحقة للمراجعة', 'cards due for review'],
   reviewNow: ['راجع الآن', 'Review now'],
   noReviews: ['لا مراجعات مستحقة الآن — أحسنت!', 'No reviews due — well done!'],
@@ -195,7 +195,7 @@ export const STRINGS = {
   micDenied: ['لم يُسمح بالوصول إلى الميكروفون.', 'Microphone access was denied.'],
   noSpeech: ['لم نسمع شيئًا، حاول مرة أخرى.', "We didn't hear anything — try again."],
   canNotSpeak: ['لا أستطيع التحدث الآن', "I can't speak now"],
-  iSaidIt: ['قلتها بصوت عالٍ ✔', 'I said it out loud ✔'],
+  iSaidIt: ['قلتها بصوت عالٍ', 'I said it out loud'],
   speechUnsupported: [
     'التعرف على الكلام غير مدعوم في هذا المتصفح (يعمل في Chrome و Edge و Safari). استمع وكرر بصوت عالٍ.',
     'Speech recognition is not supported in this browser (try Chrome, Edge or Safari). Listen and repeat out loud.',
@@ -338,6 +338,9 @@ export const STRINGS = {
   moreWays: ['طرق أخرى للتعلّم', 'More ways to learn'],
   modePronDesc: ['أصوات يصعب نطقها على العرب', 'Sounds Arabic speakers find hard'],
   modeLibraryDesc: ['قصص متدرّجة مع صوت ومعجم', 'Graded stories with audio and glossary'],
+
+  notFound: ['لم نجد هذه الصفحة', 'We could not find this page'],
+  notFoundSub: ['ربما تغيّر الرابط. عُد إلى يومك وتابع من حيث توقفت.', 'The link may have changed. Head back to today and carry on.'],
 
   // Studio
   studioTitle: ['استوديو التعلّم', 'Learning studio'],

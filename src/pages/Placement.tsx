@@ -76,19 +76,24 @@ export function Placement() {
   if (phase === 'intro') {
     return (
       <div className="page page-narrow">
-        <div className="card" style={{ padding: 28 }}>
-          <Icon3D name="placement" size={130} eager />
-          <h1 style={{ marginTop: 10 }}>{t('placementTitle')}</h1>
+        <section className="placement-hero">
+          <Icon3D name="placement" size={140} eager className="placement-compass" />
+          <h1>{t('placementTitle')}</h1>
           <p className="muted">{t('placementIntro')}</p>
-          <div className="row row-wrap" style={{ margin: '14px 0 22px' }}>
+          <div className="gem-ladder" aria-hidden="true">
             {CEFR_LEVELS.map((l) => (
-              <LevelTag key={l} level={l} />
+              <span key={l} className="gem-step" style={{ color: `var(--lvl-${l})` }}>
+                <Icon3D name={`level-${l}`} size={60} eager />
+                <span className="en">{l}</span>
+              </span>
             ))}
           </div>
-          <button className="btn btn-primary btn-lg" onClick={() => setPhase('test')}>
-            {t('start')}
-          </button>
-        </div>
+          <div className="on-night">
+            <button className="btn btn-brass btn-lg" onClick={() => setPhase('test')}>
+              {t('start')}
+            </button>
+          </div>
+        </section>
       </div>
     );
   }
@@ -132,8 +137,19 @@ export function Placement() {
   const totalPossible = CEFR_LEVELS.length * QUESTIONS_PER_STAGE;
   return (
     <div className="page page-narrow">
+      <div className="gem-ladder compact" aria-label={stage}>
+        {CEFR_LEVELS.map((l) => {
+          const at = CEFR_LEVELS.indexOf(stage);
+          const i = CEFR_LEVELS.indexOf(l);
+          return (
+            <span key={l} className={cx('gem-step', i === at && 'current')} style={{ color: `var(--lvl-${l})` }}>
+              <Icon3D name={`level-${l}`} size={i === at ? 54 : 36} eager className={i > at ? 'muted3d' : undefined} />
+              <span className="en">{l}</span>
+            </span>
+          );
+        })}
+      </div>
       <div className="session-top">
-        <LevelTag level={stage} />
         <ProgressBar value={answeredSoFar / totalPossible} />
         <span className="small faint">
           {t('question')} {num(answeredSoFar + 1)}

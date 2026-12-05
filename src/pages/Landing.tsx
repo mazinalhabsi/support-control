@@ -1,6 +1,5 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Languages, Volume2, ArrowLeft, ArrowRight } from 'lucide-react';
 import { COURSE_STATS, LESSONS, LEVELS, lessonsOfLevel } from '../content';
 import { CEFR_LEVELS } from '../content/types';
 import { PRONUNCIATION } from '../content/pronunciation';
@@ -21,6 +20,7 @@ import { En, LevelTag } from '../components/ui';
 import { Icon3D, type IconName } from '../components/Icon3D';
 import { cx } from '../lib/util';
 import '../styles/landing.css';
+import { Forward, Glyph } from '../components/Glyph';
 
 // three.js only downloads for the landing hero, after first paint.
 const GemOrbit = lazy(() => import('../components/fx/GemOrbit'));
@@ -163,6 +163,10 @@ const WAYS: { icon: IconName; label: Copy }[] = [
   { icon: 'library', label: ['مكتبة القراءة', 'Graded library'] },
   { icon: 'review', label: ['بطاقات المراجعة', 'Flashcards'] },
   { icon: 'grammar', label: ['مرجع القواعد', 'Grammar reference'] },
+  { icon: 'ex-match', label: ['مطابقة الأزواج', 'Matching pairs'] },
+  { icon: 'ex-fix', label: ['اصطياد الأخطاء', 'Error hunt'] },
+  { icon: 'ex-truefalse', label: ['صواب أم خطأ', 'True or false'] },
+  { icon: 'ex-order', label: ['ترتيب الجمل', 'Sentence building'] },
   { icon: 'placement', label: ['تحديد المستوى', 'Placement test'] },
 ];
 
@@ -184,7 +188,6 @@ export function Landing() {
   const onboarded = useProgress((s) => !!s.profile?.onboarded);
   const reduced = useReducedMotion();
   const rtl = lang === 'ar';
-  const Arrow = rtl ? ArrowLeft : ArrowRight;
 
   const root = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
@@ -348,7 +351,7 @@ export function Landing() {
           </Link>
           <div className="row">
             <button className="btn btn-ghost btn-sm" onClick={() => setSettings({ uiLang: rtl ? 'en' : 'ar' })}>
-              <Languages size={16} /> {rtl ? 'English' : 'العربية'}
+              <Icon3D name="ex-translate" size={26} eager /> {rtl ? 'English' : 'العربية'}
             </button>
             <Link to={primaryTo} className="btn btn-brass btn-sm">
               {onboarded ? L(C.toDashboard) : L(C.start)}
@@ -371,7 +374,7 @@ export function Landing() {
             <div className="lp-ctas on-night">
               <Magnet>
                 <Link to={primaryTo} className="btn btn-brass btn-lg">
-                  {onboarded ? L(C.toDashboard) : L(C.start)} <Arrow size={18} />
+                  {onboarded ? L(C.toDashboard) : L(C.start)} <Forward rtl={rtl} />
                 </Link>
               </Magnet>
               <button className="btn btn-lg" onClick={() => scrollToElement(journey.current, -80)}>
@@ -381,7 +384,7 @@ export function Landing() {
             <ul className="lp-proof">
               {[C.proof1, C.proof2, C.proof3].map((p) => (
                 <li key={p[1]}>
-                  <Check size={16} /> {L(p)}
+                  <Glyph name="check" size={16} /> {L(p)}
                 </li>
               ))}
             </ul>
@@ -486,7 +489,7 @@ export function Landing() {
                 <i className="lp-strike" />
               </div>
               <div className="lp-right en" dir="ltr">
-                <Check size={18} /> {m.right}
+                <Icon3D name="correct" size={26} /> {m.right}
               </div>
               <p className="small muted">{rtl ? m.why[0] : m.why[1]}</p>
             </div>
@@ -558,7 +561,7 @@ export function Landing() {
           <div className="lp-ctas on-night" style={{ justifyContent: 'center' }}>
             <Magnet>
               <Link to={primaryTo} className="btn btn-brass btn-lg">
-                {onboarded ? L(C.toDashboard) : L(C.start)} <Arrow size={18} />
+                {onboarded ? L(C.toDashboard) : L(C.start)} <Forward rtl={rtl} />
               </Link>
             </Magnet>
             {!onboarded && (
@@ -655,7 +658,7 @@ function TryCard({ label, question, ok, bad }: { label: string; question: string
             She <span className="lp-gap">{correct ? 'is' : '___'}</span> a doctor.
           </En>
           <button className="icon-btn sm" onClick={() => speak('She is a doctor.')} aria-label="listen">
-            <Volume2 size={16} />
+            <Icon3D name="audio" size={24} />
           </button>
         </div>
         <div className="options">
@@ -721,7 +724,7 @@ function Features({ rtl }: { rtl: boolean }) {
         <div className="row row-wrap" style={{ gap: 6 }}>
           {pairs.flat().map((w) => (
             <button key={w} className={cx('chip en', playing === `lp-${w}` && 'active')} onClick={() => speak(w, { id: `lp-${w}` })}>
-              <Volume2 size={13} /> {w}
+              <Icon3D name="audio" size={20} /> {w}
             </button>
           ))}
         </div>

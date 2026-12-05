@@ -1398,3 +1398,708 @@ a.instrument:hover .ico3d {
   transform: rotate(-2deg);
   box-shadow: var(--shadow);
 }
+
+/* ==========================================================================
+   Shared small pieces: glyphs, cameos, stars, marks, search
+   ========================================================================== */
+
+.glyph {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.2em;
+}
+.btn .ico3d,
+.chip .ico3d,
+.icon-btn .ico3d {
+  margin-block: -6px;
+}
+.icon-btn .ico3d {
+  margin: 0;
+}
+.cameo {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.cameo .ico3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cameo-letter {
+  position: relative;
+  font-family: var(--font-num);
+  font-weight: 700;
+  color: #fbf3df;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  line-height: 1;
+  margin-top: -2%;
+}
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  letter-spacing: 0;
+}
+.mark-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.search-field {
+  position: relative;
+  display: block;
+}
+.search-field .ico3d {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 10px;
+  translate: 0 -50%;
+}
+.search-field .input {
+  padding-inline-start: 52px;
+}
+.ex-instruction {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ex-instruction .ico3d {
+  margin-block: -8px;
+}
+.feedback h3 .ico3d {
+  margin-block: -8px;
+}
+.audio-big .ico3d {
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+}
+.audio-big.slow .ico3d {
+  filter: none;
+}
+.mic-btn .ico3d {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4));
+}
+.result-stat {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.result-stat .ico3d {
+  margin-top: -4px;
+}
+.setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.setting-label .ico3d {
+  margin-block: -6px;
+}
+.toggle-row .segmented {
+  flex: none;
+}
+
+/* ==========================================================================
+   Lesson
+   ========================================================================== */
+
+.lesson-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 24px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 30px 32px;
+  border-radius: var(--radius-xl);
+  color: var(--on-night);
+  border: 1px solid rgba(214, 176, 106, 0.22);
+  background:
+    radial-gradient(70% 90% at 88% 10%, color-mix(in srgb, var(--hero-tint, #d6b06a) 30%, transparent), transparent 60%),
+    linear-gradient(180deg, #17243d, #0b1424);
+  box-shadow: var(--shadow-l);
+}
+[dir='rtl'] .lesson-hero {
+  background:
+    radial-gradient(70% 90% at 12% 10%, color-mix(in srgb, var(--hero-tint, #d6b06a) 30%, transparent), transparent 60%),
+    linear-gradient(180deg, #17243d, #0b1424);
+}
+.lesson-hero h1 {
+  margin: 8px 0 2px;
+  color: var(--on-night);
+}
+.lesson-hero .muted {
+  color: var(--on-night-2);
+}
+.lesson-hero-en {
+  display: block;
+  font-family: var(--font-num);
+  font-style: italic;
+  font-size: 1.15rem;
+  color: #e8c886;
+}
+.lesson-hero-gem {
+  width: 150px;
+  height: 150px;
+  animation: float 8s ease-in-out infinite;
+}
+.lesson-cando {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(232, 200, 134, 0.18);
+}
+.lesson-cando .eyebrow {
+  color: #e8c886;
+  margin-bottom: 8px;
+}
+.lesson-cando ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.lesson-cando li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--on-night);
+}
+.lesson-cando .glyph {
+  color: #e8c886;
+  margin-top: 4px;
+}
+.lesson-index {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+  margin-bottom: 8px;
+  scrollbar-width: none;
+}
+.lesson-index-item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition:
+    transform 0.35s var(--ease-expo),
+    border-color 0.2s;
+}
+[dir='rtl'] .lesson-index-item {
+  padding: 6px 8px 6px 14px;
+}
+.lesson-index-item:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+.lesson-index-item .ico3d {
+  margin-block: -6px;
+}
+.start-bar {
+  background: color-mix(in srgb, var(--surface) 90%, transparent) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow);
+}
+@media (max-width: 600px) {
+  .lesson-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px 20px;
+  }
+  .lesson-hero-gem {
+    grid-row: 1;
+    justify-self: end;
+    width: 96px;
+    height: 96px;
+    margin: -8px -6px -30px 0;
+  }
+}
+
+/* ==========================================================================
+   Practice launcher
+   ========================================================================== */
+
+.brief {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+  border-radius: var(--radius-l);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.brief-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.brief-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+@media (max-width: 520px) {
+  .brief-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   Pronunciation topic
+   ========================================================================== */
+
+.sound-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'ipa obj' 'copy obj';
+  gap: 6px 20px;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 30px 32px;
+  border-radius: var(--radius-xl);
+  color: var(--on-night);
+  border: 1px solid rgba(214, 176, 106, 0.22);
+  background: repeating-linear-gradient(180deg, transparent 0 27px, rgba(232, 200, 134, 0.06) 27px 28px), linear-gradient(180deg, #17243d, #0b1424);
+  box-shadow: var(--shadow-l);
+}
+.sound-hero-ipa {
+  grid-area: ipa;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 18px;
+  font-family: var(--font-ipa);
+  font-size: clamp(2.6rem, 2rem + 3vw, 4.2rem);
+  line-height: 1;
+  color: #f3e3bb;
+}
+[dir='rtl'] .sound-hero-ipa {
+  justify-content: flex-end;
+}
+.sound-hero-ipa i {
+  font-style: normal;
+  color: rgba(232, 200, 134, 0.5);
+  margin-inline-end: 18px;
+}
+.sound-hero-copy {
+  grid-area: copy;
+}
+.sound-hero h1 {
+  margin: 6px 0 2px;
+  color: var(--on-night);
+}
+.sound-hero-obj {
+  grid-area: obj;
+  width: 120px;
+  height: 120px;
+}
+@media (max-width: 600px) {
+  .sound-hero {
+    padding: 22px 20px;
+  }
+  .sound-hero-obj {
+    width: 80px;
+    height: 80px;
+  }
+}
+
+/* ==========================================================================
+   Reader
+   ========================================================================== */
+
+.reader-hero {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 26px;
+  align-items: center;
+  margin-bottom: 22px;
+}
+.reader-book {
+  perspective: 900px;
+}
+.reader-book .book-cover {
+  transform: rotateY(-16deg) rotateX(4deg);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    18px 26px 40px -16px rgba(5, 10, 20, 0.6);
+}
+.reader-hero h1 {
+  margin: 8px 0 2px;
+}
+.reader-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 14px;
+  font-size: 0.86rem;
+  color: var(--text-3);
+}
+.reader-facts b {
+  font-size: 1.3rem;
+  color: var(--text);
+  margin-inline-end: 4px;
+}
+.glossary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 0;
+}
+.glossary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.glossary dt {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.08rem;
+}
+.glossary dd {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.92rem;
+}
+@media (max-width: 600px) {
+  .reader-hero {
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .reader-hero h1 {
+    font-size: 1.5rem;
+  }
+  .reader-book .book-cover {
+    padding: 14px 10px 14px 14px;
+  }
+  .reader-book .book-title {
+    font-size: 0.85rem;
+  }
+  .glossary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   Vocabulary
+   ========================================================================== */
+
+.deck-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.deck-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    transform 0.35s var(--ease-expo),
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.deck-tab > span {
+  display: grid;
+}
+.deck-tab b {
+  font-size: 1.7rem;
+  line-height: 1.05;
+}
+.deck-tab:hover {
+  transform: translateY(-2px);
+}
+.deck-tab.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@media (max-width: 600px) {
+  .deck-strip {
+    gap: 8px;
+  }
+  .deck-tab {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 10px 6px;
+    gap: 2px;
+  }
+  .deck-tab .ico3d {
+    width: 44px;
+    height: 44px;
+  }
+}
+.lexicon-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.lexicon-row:last-child {
+  border-bottom: 0;
+}
+.lexicon-head {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.2rem;
+}
+.lexicon-pos {
+  font-family: var(--font-ipa);
+  font-style: italic;
+  font-size: 0.82rem;
+  color: var(--accent-text);
+}
+@media (max-width: 520px) {
+  .lexicon-row {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+  .lexicon-word {
+    min-width: calc(100% - 60px);
+  }
+}
+
+/* ==========================================================================
+   Profile
+   ========================================================================== */
+
+.profile-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: 22px;
+  margin-bottom: 16px;
+  padding: 28px 30px;
+  border-radius: var(--radius-xl);
+  color: var(--on-night);
+  border: 1px solid rgba(214, 176, 106, 0.22);
+  background: radial-gradient(60% 90% at 50% 0%, rgba(214, 176, 106, 0.2), transparent 60%), linear-gradient(180deg, #17243d, #0b1424);
+  box-shadow: var(--shadow-l);
+}
+.profile-id {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.profile-id h1 {
+  margin: 0;
+  color: var(--on-night);
+}
+.profile-id .muted {
+  color: var(--on-night-2);
+}
+.profile-id .level-tag {
+  color: #e8c886 !important;
+}
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(232, 200, 134, 0.18);
+}
+.profile-stat {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.profile-stat .big-number {
+  font-size: 1.9rem;
+}
+.profile-stat .faint {
+  color: var(--on-night-2);
+}
+@media (max-width: 860px) {
+  .profile-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+}
+@media (max-width: 520px) {
+  .profile-hero {
+    padding: 22px 18px;
+  }
+  .profile-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   Placement and review
+   ========================================================================== */
+
+.placement-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 34px 24px 30px;
+  border-radius: var(--radius-xl);
+  text-align: center;
+  color: var(--on-night);
+  border: 1px solid rgba(214, 176, 106, 0.22);
+  background: radial-gradient(70% 70% at 50% 0%, rgba(214, 176, 106, 0.24), transparent 65%), linear-gradient(180deg, #17243d, #0b1424);
+  box-shadow: var(--shadow-l);
+}
+.placement-hero h1 {
+  margin: 0;
+  color: var(--on-night);
+}
+.placement-hero .muted {
+  color: var(--on-night-2);
+  max-width: 52ch;
+}
+.placement-compass {
+  animation: float 9s ease-in-out infinite;
+}
+.gem-ladder {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  margin: 10px 0 16px;
+}
+.gem-step {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-family: var(--font-num);
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+.placement-hero .gem-step:nth-child(1) .ico3d {
+  width: 44px;
+  height: 44px;
+}
+.placement-hero .gem-step:nth-child(2) .ico3d {
+  width: 48px;
+  height: 48px;
+}
+.placement-hero .gem-step:nth-child(3) .ico3d {
+  width: 52px;
+  height: 52px;
+}
+.placement-hero .gem-step:nth-child(4) .ico3d {
+  width: 56px;
+  height: 56px;
+}
+.placement-hero .gem-step:nth-child(5) .ico3d {
+  width: 60px;
+  height: 60px;
+}
+.placement-hero .gem-step:nth-child(6) .ico3d {
+  width: 64px;
+  height: 64px;
+}
+.gem-ladder.compact {
+  margin: 0 0 16px;
+  gap: 10px;
+}
+.gem-ladder.compact .gem-step {
+  transition: transform 0.6s var(--ease-expo);
+}
+.gem-ladder.compact .gem-step.current {
+  transform: translateY(-4px);
+}
+.gem-ladder.compact .gem-step:not(.current) span {
+  opacity: 0.55;
+}
+.review-hero {
+  min-height: 0;
+  margin-bottom: 16px;
+}
+.review-due {
+  font-size: clamp(3.4rem, 2.6rem + 3vw, 5rem);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--on-night);
+  margin: 4px 0 6px;
+}
+.review-hero .showcase-object,
+.review-hero .showcase-object .ico3d {
+  width: 180px;
+  height: 180px;
+}
+@media (max-width: 760px) {
+  .review-hero .showcase-object,
+  .review-hero .showcase-object .ico3d {
+    width: 120px;
+    height: 120px;
+  }
+}
+.inline-mark {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.22em;
+  margin-inline: 0.12em;
+}
+
+/* Each exercise sits on a card, its object breaking out of the top corner */
+.ex-card {
+  position: relative;
+  padding: 30px 28px 26px;
+  border-radius: var(--radius-l);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.ex-card .ex-instruction {
+  padding-inline-end: 84px;
+  min-height: 24px;
+}
+.ex-card .ex-instruction .ico3d {
+  position: absolute;
+  top: -38px;
+  inset-inline-end: 14px;
+  width: 88px;
+  height: 88px;
+  margin: 0;
+  animation: float 8s ease-in-out infinite;
+}
+.ex-card .ex-actions {
+  margin-top: 24px;
+}
+@media (max-width: 600px) {
+  .ex-card {
+    padding: 26px 16px 20px;
+  }
+  .ex-card .ex-instruction .ico3d {
+    width: 68px;
+    height: 68px;
+    top: -30px;
+  }
+  .ex-card .ex-instruction {
+    padding-inline-end: 62px;
+  }
+}
+.session-top {
+  margin-bottom: 46px;
+}

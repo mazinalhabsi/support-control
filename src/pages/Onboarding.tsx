@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Languages } from 'lucide-react';
 import { CEFR_LEVELS, type CEFR } from '../content/types';
 import { getLevel } from '../content';
 import { useT } from '../i18n';
@@ -12,6 +11,7 @@ import { Icon3D, type IconName } from '../components/Icon3D';
 import { SplitText } from '../components/fx/SplitText';
 import { gsap } from '../motion/core';
 import { useReducedMotion } from '../motion/MotionProvider';
+import { Glyph } from '../components/Glyph';
 
 const GOALS: { id: Goal; icon: IconName }[] = [
   { id: 'general', icon: 'goal-general' },
@@ -72,7 +72,7 @@ export function Onboarding() {
             <span className="brand-latin en">Talaqa</span>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={() => setSettings({ uiLang: lang === 'ar' ? 'en' : 'ar' })}>
-            <Languages size={16} /> {lang === 'ar' ? 'English' : 'العربية'}
+            <Icon3D name="ex-translate" size={26} eager /> {lang === 'ar' ? 'English' : 'العربية'}
           </button>
         </div>
 
@@ -84,7 +84,7 @@ export function Onboarding() {
               <ul className="feature-list">
                 {(['feature1', 'feature2', 'feature3', 'feature4'] as StringKey[]).map((k) => (
                   <li key={k}>
-                    <Check size={18} /> {t(k)}
+                    <Glyph name="check" size={18} /> {t(k)}
                   </li>
                 ))}
               </ul>

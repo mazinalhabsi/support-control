@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, m, useMotionValue, useSpring, useTransform, type MotionValue } from 'motion/react';
-import { Languages } from 'lucide-react';
 import { useT } from '../i18n';
 import type { StringKey } from '../i18n/strings';
 import { activeStreak, useProgress } from '../store/progress';
@@ -344,7 +343,7 @@ export function Layout() {
             aria-label={t('interfaceLanguage')}
             onClick={() => setSettings({ uiLang: lang === 'ar' ? 'en' : 'ar' })}
           >
-            <Languages size={18} />
+            <Icon3D name="ex-translate" size={30} />
           </button>
           <NavLink to="/profile" className="seal-link" aria-label={t('navProfile')} title={t('navProfile')}>
             <Icon3D name="profile" size={40} eager />

@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import { AlertTriangle, Lightbulb, Play, Square } from 'lucide-react';
 import type { DialogueLine, GrammarPoint, VocabItem } from '../content/types';
 import { useSpeak } from '../hooks/useSpeech';
 import { useT } from '../i18n';
 import { useProgress } from '../store/progress';
 import { cx } from '../lib/util';
-import { AudioButton, En } from './ui';
-
-// the level enamels, so speakers match the gems
-const AVATAR_COLORS = ['#1f8a5f', '#2b55b8', '#9e2a48', '#137f7b', '#5a45b0', '#94702f'];
+import { AudioButton, Cameo, En } from './ui';
+import { Icon3D } from './Icon3D';
+import { Glyph } from './Glyph';
 
 export function Dialogue({ lines }: { lines: DialogueLine[] }) {
   const { t } = useT();
@@ -40,7 +38,7 @@ export function Dialogue({ lines }: { lines: DialogueLine[] }) {
             } else playFrom(0);
           }}
         >
-          {isPlayingAll ? <Square size={16} /> : <Play size={16} />} {isPlayingAll ? t('stop') : t('playAll')}
+          <Glyph name={isPlayingAll ? 'stop' : 'play'} size={16} /> {isPlayingAll ? t('stop') : t('playAll')}
         </button>
         <button className="btn btn-ghost btn-sm" onClick={() => setShowTranslations((v) => !v)}>
           {showTranslations ? t('hideTranslation') : t('showTranslation')}
@@ -51,9 +49,7 @@ export function Dialogue({ lines }: { lines: DialogueLine[] }) {
           const idx = speakers.indexOf(l.speaker);
           return (
             <div key={i} className={cx('bubble-row', idx % 2 === 1 && 'right')}>
-              <div className="avatar" style={{ background: AVATAR_COLORS[idx % AVATAR_COLORS.length] }}>
-                {l.speaker[0]}
-              </div>
+              <Cameo index={idx} letter={l.speaker[0]} size={44} />
               <div className={cx('bubble', current === i && 'speaking')}>
                 <div className="who en">{l.speaker}</div>
                 <div className="row" style={{ alignItems: 'flex-start' }}>
@@ -151,7 +147,7 @@ export function GrammarCard({ grammar }: { grammar: GrammarPoint }) {
               {grammar.table.rows.map((r, i) => (
                 <tr key={i}>
                   {r.map((c, j) => (
-                    <td key={j}>{c}</td>
+                    <td key={j}>{rich(c)}</td>
                   ))}
                 </tr>
               ))}
@@ -192,7 +188,7 @@ export function GrammarCard({ grammar }: { grammar: GrammarPoint }) {
       {grammar.arabicNote && (
         <div className="note">
           <div className="note-title">
-            <Lightbulb size={18} /> {t('arabicNote')}
+            <Icon3D name="tip" size={34} /> {t('arabicNote')}
           </div>
           <div dir="rtl" style={{ textAlign: 'start' }}>
             {rich(grammar.arabicNote)}
@@ -203,13 +199,19 @@ export function GrammarCard({ grammar }: { grammar: GrammarPoint }) {
       {grammar.mistakes && grammar.mistakes.length > 0 && (
         <div>
           <div className="row bold" style={{ marginBottom: 6 }}>
-            <AlertTriangle size={18} color="var(--danger)" /> {t('commonMistakes')}
+            <Icon3D name="warning" size={30} /> {t('commonMistakes')}
           </div>
           {grammar.mistakes.map((m, i) => (
             <div key={i} className="mistake">
               <div className="row row-wrap" style={{ gap: 8 }}>
-                <En className="wrong-text">❌ {m.wrong}</En>
-                <En className="right-text">✅ {m.right}</En>
+                <span className="mark-row">
+                  <Icon3D name="wrong" size={22} />
+                  <En className="wrong-text">{m.wrong}</En>
+                </span>
+                <span className="mark-row">
+                  <Icon3D name="correct" size={22} />
+                  <En className="right-text">{m.right}</En>
+                </span>
               </div>
               <div className="faint small">{rich(m.why)}</div>
             </div>

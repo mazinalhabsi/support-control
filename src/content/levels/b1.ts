@@ -645,7 +645,7 @@ export const B1: Level = {
               headers: ['Form', 'Meaning', 'Example'],
               rows: [
                 ['must / have to', 'necessary', 'You must / have to wear a helmet.'],
-                ["mustn't", 'prohibited ⛔', "You mustn't park here."],
+                ["mustn't", 'prohibited', "You mustn't park here."],
                 ["don't have to", 'not necessary 🆗', "You don't have to wear a tie."],
                 ['had to', 'past obligation', 'I had to work late yesterday.'],
               ],

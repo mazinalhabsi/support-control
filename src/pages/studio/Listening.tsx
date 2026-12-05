@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { Pause, Play, SkipForward } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useProgress } from '../../store/progress';
 import { useSpeak } from '../../hooks/useSpeech';
 import { shuffle } from '../../lib/util';
 import { En, LevelTag, Segmented } from '../../components/ui';
 import { StudioFrame, wordPool } from './common';
+import { Glyph } from '../../components/Glyph';
 
 type Phase = 'word' | 'recall' | 'meaning';
 
@@ -126,10 +126,10 @@ export function Listening() {
         </AnimatePresence>
         <div className="row" style={{ justifyContent: 'center', gap: 14, marginTop: 22 }}>
           <button className="audio-big" onClick={toggle} aria-label={playing ? t('pause') : t('play')}>
-            {playing ? <Pause size={34} /> : <Play size={34} />}
+            <Glyph name={playing ? 'pause' : 'play'} size={34} />
           </button>
           <button className="icon-btn" onClick={skip} aria-label={t('next')} title={t('next')}>
-            <SkipForward size={18} />
+            <Glyph name="skip" size={18} />
           </button>
         </div>
         <div className="row" style={{ justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>

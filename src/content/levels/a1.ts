@@ -912,7 +912,7 @@ export const A1: Level = {
               'نستخدم like و love و don\'t like و hate مع اسم أو فعل بصيغة ‎-ing. وللحديث عن الأشياء بشكل عام نستخدم الجمع للمعدود، ولا نضع أداة لغير المعدود: I like apples. I love coffee.',
             ),
             rules: [
-              bi('love ❤️❤️ > like ❤️ > don\'t mind 😐 > don\'t like 👎 > hate 👎👎', 'love أقوى من like، و hate أقوى من don\'t like'),
+              bi('love > like > don\'t mind > don\'t like > hate (strongest to weakest feeling)', 'love أقوى من like، و hate أقوى من don\'t like'),
               bi('like + -ing: I like cooking. She loves reading.', 'like + ‎-ing: I like cooking.'),
             ],
             examples: [

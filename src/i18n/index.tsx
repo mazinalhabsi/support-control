@@ -2,6 +2,7 @@ import { useCallback, type ReactNode } from 'react';
 import type { Bi } from '../content/types';
 import { useProgress, type UiLang } from '../store/progress';
 import { STRINGS, type StringKey } from './strings';
+import { Icon3D } from '../components/Icon3D';
 
 export function translate(lang: UiLang, key: StringKey, vars?: Record<string, string | number>): string {
   const [ar, en] = STRINGS[key];
@@ -16,11 +17,11 @@ export function formatNumber(n: number, lang: UiLang): string {
 }
 
 /**
- * Latin runs inside Arabic text ("استخدم I am مع…"). Each run is isolated as
- * LTR so punctuation and word order inside it don't get scrambled by the
- * bidi algorithm.
+ * Latin runs inside Arabic text ("استخدم I am مع…"), and IPA between slashes
+ * ("/θ/"). Each run is isolated as LTR so punctuation and word order inside
+ * it don't get scrambled by the bidi algorithm.
  */
-const LATIN_RUN = /[("“'‘]?[A-Za-z][A-Za-z0-9'’\-/.,!?()…:;"”‘ ]*[A-Za-z0-9.!?)'’…"”]|[A-Za-z]/g;
+const LATIN_RUN = /\/[^/\s\u0600-\u06FF]{1,8}\/|[("“'‘]?[A-Za-z][A-Za-z0-9'’\-/.,!?()…:;"”‘ ]*[A-Za-z0-9.!?)'’…"”]|[A-Za-z]/g;
 
 export function splitBidi(text: string): { text: string; latin: boolean }[] {
   const out: { text: string; latin: boolean }[] = [];
@@ -35,9 +36,35 @@ export function splitBidi(text: string): { text: string; latin: boolean }[] {
   return out;
 }
 
+/** ✅ / ❌ in content mark right and wrong examples; they render as the 3D marks. */
+const MARK = /([✅❌✔✘])\uFE0F?/;
+
+function Marks({ text }: { text: string }) {
+  if (!MARK.test(text)) return <>{text}</>;
+  return (
+    <>
+      {text
+        .split(MARK)
+        .map((part, i) =>
+          i % 2 === 1 ? (
+            <Icon3D
+              key={i}
+              name={part === '✅' || part === '✔' ? 'correct' : 'wrong'}
+              size={20}
+              className="inline-mark"
+              alt={part === '✅' || part === '✔' ? '✓' : '✗'}
+            />
+          ) : (
+            part
+          ),
+        )}
+    </>
+  );
+}
+
 /** Render mixed Arabic/English text safely. Pure-Latin text passes through. */
 export function Bidi({ text }: { text: string }) {
-  if (!/[؀-ۿ]/.test(text)) return <>{text}</>;
+  if (!/[؀-ۿ]/.test(text)) return <Marks text={text} />;
   return (
     <>
       {splitBidi(text).map((p, i) =>
@@ -46,7 +73,9 @@ export function Bidi({ text }: { text: string }) {
             {p.text}
           </span>
         ) : (
-          <span key={i}>{p.text}</span>
+          <span key={i}>
+            <Marks text={p.text} />
+          </span>
         ),
       )}
     </>
@@ -67,6 +96,9 @@ export function useT() {
   /** The other language (for "show explanation in…" toggles). */
   const other = useCallback((b: Bi) => (lang === 'ar' ? b.en : b.ar), [lang]);
   const num = useCallback((n: number) => formatNumber(n, lang), [lang]);
-  const pct = useCallback((fraction: number) => (lang === 'ar' ? `${formatNumber(Math.round(fraction * 100), lang)}٪` : `${Math.round(fraction * 100)}%`), [lang]);
+  const pct = useCallback(
+    (fraction: number) => (lang === 'ar' ? `${formatNumber(Math.round(fraction * 100), lang)}٪` : `${Math.round(fraction * 100)}%`),
+    [lang],
+  );
   return { t, pick, rich, other, num, pct, lang };
 }
