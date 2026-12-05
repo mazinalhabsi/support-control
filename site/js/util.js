@@ -8,8 +8,20 @@ export function mix(s) {
   const re = /["“‘(]?[A-Za-z\/ɪʊəʌɒθðʃʒŋɜɔæ][^\u0600-\u06FF«»،؛؟]*[A-Za-z0-9\/.!?)\]ːɪʊəʌɒθðʃʒŋɜɔæ'’"]|[A-Za-z]/g;
   let out = "", last = 0, m;
   while ((m = re.exec(str))) {
-    out += esc(str.slice(last, m.index)) + `<bdi dir="ltr">${esc(m[0])}</bdi>`;
-    last = m.index + m[0].length;
+    let t = m[0];
+    // A closing bracket with no opening one in the run, and sentence punctuation at its end, belong to
+    // the surrounding Arabic sentence (e.g. "(a في apple)."): leave them outside the LTR isolate.
+    // Quoted English keeps its own punctuation.
+    if (!/^["“‘]/.test(t)) {
+      let depth = 0;
+      for (let i = 0; i < t.length; i++) {
+        if (t[i] === "(") depth++;
+        else if (t[i] === ")") { if (!depth) { t = t.slice(0, i); break; } depth--; }
+      }
+      t = t.replace(/[\s.,!?]+$/, "") || t;
+    }
+    out += esc(str.slice(last, m.index)) + `<bdi dir="ltr">${esc(t)}</bdi>`;
+    last = re.lastIndex = m.index + t.length;
   }
   return out + esc(str.slice(last));
 }

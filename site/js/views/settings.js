@@ -82,7 +82,7 @@ export function render(root, ctx) {
 
 function renderMore(root) {
   root.innerHTML = `<h1>المزيد</h1><div class="list">
-    ${[["#talk", "talk", "شريك المحادثة"], ["#write", "write", "استوديو الكتابة"], ["#pron", "pron", "مختبر النطق"], ["#library", "library", "المكتبة"], ["#mistakes", "practice", "أخطائي"], ["#passport", "passport", "جواز اللغة"], ["#test-placement", "flag", "اختبار تحديد المستوى"], ["#settings", "settings", "الإعدادات"]]
+    ${[["#talk", "talk", "شريك المحادثة"], ["#write", "write", "استوديو الكتابة"], ["#pron", "pron", "مختبر النطق"], ["#library", "library", "المكتبة"], ["#mistakes", "practice", "أخطائي"], ["#passport", "passport", "جواز اللغة"], ["#test-placement", "flag", "اختبار تحديد المستوى"], ["#preferences", "settings", "الإعدادات"]]
       .map(([h, i, t]) => `<a class="item" href="${h}"><span class="dot">${icon(i)}</span><span><b>${t}</b></span><span>${icon("fwd")}</span></a>`).join("")}
   </div>`;
 }

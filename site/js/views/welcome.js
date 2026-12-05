@@ -30,7 +30,7 @@ export function render(root, ctx) {
       <div class="opts">
         <button class="opt ar" data-finish="zero"><span><b>أبدأ من الصفر</b><br><span class="small muted">مسار الأساس: الحروف وأصواتها، القراءة الأولى، أهم الكلمات، ثم A1</span></span></button>
         <button class="opt ar" data-finish="test"><span><b>أعرف بعض الإنجليزية: حدّد مستواي</b><br><span class="small muted">اختبار تكيّفي من ١٥ دقيقة يضعك في الوحدة المناسبة (موصى به)</span></span></button>
-        <button class="opt ar" data-manual><span><b>أختار مستواي بنفسي</b><br><span class="small muted">يمكنك إجراء الاختبار لاحقًا</span></span></button>
+        <button class="opt ar" data-manual><span><b>أختار مستواي بنفسي</b><br><span class="small muted">اختيار ذاتي غير مقاس؛ يمكنك إجراء الاختبار لاحقًا</span></span></button>
       </div>
       <div id="manual" hidden style="margin-top:12px"><div class="row" style="gap:8px">${CEFR.slice(0, 5).map(l => `<button class="btn" data-finish="manual" data-lv="${l}" style="border-color:${lvVar(l)}"><span class="en" style="color:${lvVar(l)};font-weight:700">${l}</span> ${LV_AR[l]}</button>`).join("")}</div></div>`}`;
     root.innerHTML = `<div style="max-width:640px;margin:0 auto">${dots}<section class="sheet stack">${body}</section>

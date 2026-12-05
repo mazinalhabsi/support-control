@@ -17,7 +17,7 @@ const NAV = [
   { r: "library", t: "المكتبة", i: "library" },
   { sep: true },
   { r: "passport", t: "جواز اللغة", i: "passport" },
-  { r: "settings", t: "الإعدادات", i: "settings" },
+  { r: "preferences", t: "الإعدادات", i: "settings" },
   { r: "more", t: "المزيد", i: "more", tabOnly: true }
 ];
 // which nav entry lights up for each route
@@ -41,7 +41,7 @@ const VIEWS = {
   pron: () => import("./views/pron.js"),
   "pron-topic": () => import("./views/pron.js"),
   passport: () => import("./views/passport.js"),
-  settings: () => import("./views/settings.js"),
+  preferences: () => import("./views/settings.js"),
   more: () => import("./views/settings.js"),
   "test-placement": () => import("./views/tests.js"),
   exit: () => import("./views/tests.js"),
