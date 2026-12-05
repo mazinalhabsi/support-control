@@ -15,6 +15,11 @@ export const STRINGS = {
   navProfile: ['حسابي', 'Profile'],
   navStudio: ['الاستوديو', 'Studio'],
   more: ['المزيد', 'More'],
+  railDaily: ['التعلّم اليومي', 'Daily'],
+  railShelves: ['المراجع', 'Reference'],
+  lessonsWord: ['درسًا', 'lessons'],
+  unitsWord: ['وحدات', 'units'],
+  hoursWord: ['ساعة موجّهة', 'guided hours'],
 
   // Common
   continue: ['متابعة', 'Continue'],

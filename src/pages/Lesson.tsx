@@ -102,7 +102,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
 
       {step === 'learn' && (
         <>
-          <section className="lesson-hero" style={{ ['--hero-tint' as string]: `var(--lvl-${level.id})` }}>
+          <section className="lesson-hero" style={{ ['--tint' as string]: `var(--lvl-${level.id})` }}>
             <div className="lesson-hero-copy">
               <div className="showcase-meta">
                 <LevelTag level={level.id} />

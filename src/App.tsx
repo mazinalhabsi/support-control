@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
-import { useProgress } from './store/progress';
+import { useCurrentLevel, useProgress } from './store/progress';
 import { MotionProvider } from './motion/MotionProvider';
 import { SparkLayer } from './components/fx/Celebrate';
 import { NotFound, RouteLoading } from './components/ui';
@@ -36,6 +36,11 @@ const hostTheme = typeof document !== 'undefined' ? document.documentElement.get
 function useDocumentSettings() {
   const uiLang = useProgress((s) => s.settings.uiLang);
   const theme = useProgress((s) => s.settings.theme);
+  const level = useCurrentLevel();
+  useEffect(() => {
+    // The interface accent is the enamel of the level the learner is in.
+    document.documentElement.dataset.level = level;
+  }, [level]);
   useEffect(() => {
     const html = document.documentElement;
     html.lang = uiLang;

@@ -66,33 +66,17 @@ export function Dashboard() {
 
   return (
     <div className="page" ref={root}>
-      <div className="today-head">
-        <div>
-          <div className="today-date">{dateLine}</div>
-          <h1>
-            {hour < 12 ? t('greetingMorning') : t('greetingEvening')}
-            {lang === 'ar' ? '، ' : ', '}
-            {profile.name}
-          </h1>
-        </div>
-        <div className="today-goal">
-          <Dial value={goalPct} size={96} stroke={5}>
-            <span>
-              <b>{num(todayXp)}</b>
-              <small>
-                / {num(profile.dailyGoal)} {t('xp')}
-              </small>
-            </span>
-          </Dial>
-          <div>
-            <div className="bold">{t('dailyGoal')}</div>
-            <div className="small muted">{goalPct >= 1 ? t('goalReached') : pct(goalPct)}</div>
-          </div>
-        </div>
-      </div>
+      <header className="today-head">
+        <div className="eyebrow">{dateLine}</div>
+        <h1>
+          {hour < 12 ? t('greetingMorning') : t('greetingEvening')}
+          {lang === 'ar' ? '، ' : ', '}
+          <span className="today-name">{profile.name}</span>
+        </h1>
+      </header>
 
       {next ? (
-        <section className="showcase">
+        <section className="showcase hero-next" style={{ ['--tint' as string]: `var(--lvl-${next.level.id})` }}>
           <div>
             <div className="showcase-meta">
               <LevelTag level={next.level.id} />
@@ -114,14 +98,18 @@ export function Dashboard() {
             </div>
             <div className="showcase-progress">
               <span>{t('unit')}</span>
-              <ProgressBar value={unitDone / next.unit.lessons.length} thin />
-              <span className="en">
-                {unitDone}/{next.unit.lessons.length}
+              <span className="lesson-dots" aria-hidden="true">
+                {next.unit.lessons.map((l) => (
+                  <i key={l.id} className={lessons[l.id] ? 'on' : l.id === next.lesson.id ? 'cur' : undefined} />
+                ))}
+              </span>
+              <span className="num">
+                {num(unitDone)}/{num(next.unit.lessons.length)}
               </span>
             </div>
           </div>
           <div className="showcase-object">
-            <Icon3D name={`level-${next.level.id}`} size={210} eager />
+            <Icon3D name={`level-${next.level.id}`} size={300} eager />
           </div>
         </section>
       ) : (
@@ -130,12 +118,21 @@ export function Dashboard() {
             <h2>{t('courseComplete')}</h2>
           </div>
           <div className="showcase-object">
-            <Icon3D name="trophy" size={210} eager />
+            <Icon3D name="trophy" size={300} eager />
           </div>
         </section>
       )}
 
       <div className="bento">
+        <div className="instrument pair goal-tile">
+          <span className="label">{t('dailyGoal')}</span>
+          <span className="big-number num">
+            {num(todayXp)}
+            <small>/{num(profile.dailyGoal)}</small>
+          </span>
+          <span className="small muted">{goalPct >= 1 ? t('goalReached') : pct(goalPct)}</span>
+          <Dial value={goalPct} size={68} stroke={8} />
+        </div>
         <Link to="/review" className="instrument pair">
           <span className="label">{t('navReview')}</span>
           <CountUp to={due} trigger="mount" className="big-number" />
@@ -150,7 +147,7 @@ export function Dashboard() {
           </span>
           <Icon3D name="streak" size={84} className={streakNow ? undefined : 'muted3d'} />
         </div>
-        <Link to="/vocabulary" className="instrument">
+        <Link to="/vocabulary" className="instrument pair">
           <span className="label">{t('navVocabulary')}</span>
           <CountUp to={deckSize} trigger="mount" className="big-number" />
           <span className="small muted">
@@ -161,6 +158,9 @@ export function Dashboard() {
 
         <div className="instrument wide">
           <span className="label">{t('thisWeek')}</span>
+          <span className="small faint week-total num">
+            {num(week.reduce((a, d) => a + (xpByDay[d] ?? 0), 0))} {t('xp')}
+          </span>
           <div className="week" style={{ gridColumn: '1 / -1', marginTop: 8 }}>
             {week.map((d) => {
               const v = xpByDay[d] ?? 0;
@@ -228,7 +228,7 @@ export function Dashboard() {
           {t('navLearn')}
         </Link>
       </div>
-      <div className="card" style={{ padding: '20px 12px 12px' }}>
+      <div className="card shelf-card">
         <div className="shelf">
           {LEVELS.map((l) => {
             const all = lessonsOfLevel(l.id);
@@ -236,7 +236,7 @@ export function Dashboard() {
             const lit = done > 0 || next?.level.id === l.id;
             return (
               <Link to={`/learn?level=${l.id}`} key={l.id} className="shelf-item" style={{ color: `var(--lvl-${l.id})` }} title={pick(l.title)}>
-                <Icon3D name={`level-${l.id}`} size={76} className={lit ? undefined : 'muted3d'} />
+                <Icon3D name={`level-${l.id}`} size={88} className={lit ? undefined : 'muted3d'} />
                 <span className="code">{l.id}</span>
                 <span className="meter">
                   <span style={{ width: `${all.length ? (done / all.length) * 100 : 0}%` }} />

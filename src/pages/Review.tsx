@@ -71,9 +71,7 @@ export function Review() {
         <>
           <section className="showcase review-hero">
             <div>
-              <div className="eyebrow" style={{ color: '#e8c886' }}>
-                {t('reviewsDue')}
-              </div>
+              <div className="eyebrow on-room">{t('reviewsDue')}</div>
               <div className="review-due num">{num(dueIds.length)}</div>
               {dueIds.length > 0 ? (
                 <div className="showcase-actions on-night">

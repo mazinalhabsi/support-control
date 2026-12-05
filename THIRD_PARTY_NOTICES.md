@@ -50,7 +50,7 @@ live gem orbit on the landing page, and offline (`scripts/render-3d/`) to render
 ## Motion
 
 [Motion](https://motion.dev) (`motion/react`) — MIT License, © Motion Division. Springs, gestures and layout
-transitions (dock magnification, tab and segmented-control pills, bottom sheet, achievement island).
+transitions (rail, tab and segmented-control pills, bottom sheet, achievement island).
 
 ## Render-only inputs (not shipped)
 
@@ -64,5 +64,5 @@ The rendered images in `src/assets/3d/` are original work of this project.
 
 ## Fonts
 
-Loaded from Google Fonts under the SIL Open Font License 1.1: Atkinson Hyperlegible Next, Bodoni Moda,
-Gentium Book Plus, IBM Plex Sans Arabic, Kufam.
+Loaded from Google Fonts under the SIL Open Font License 1.1: Alexandria, Bricolage Grotesque,
+Geist Mono, Gentium Book Plus, Readex Pro.

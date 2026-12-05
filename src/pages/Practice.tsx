@@ -101,7 +101,7 @@ export function Practice() {
               </div>
             </div>
           </div>
-          <button className="btn btn-brass btn-lg btn-block" onClick={start}>
+          <button className="btn btn-primary btn-lg btn-block" onClick={start}>
             {result ? t('practiceAgain') : t('startSession')}
           </button>
         </section>

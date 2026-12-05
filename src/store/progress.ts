@@ -137,6 +137,24 @@ export function activeStreak(s: Streak, today = dateKey()): number {
   return s.lastDay === today || s.lastDay === addDays(today, -1) ? s.current : 0;
 }
 
+const LEVEL_ORDER: CEFR[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+/**
+ * The level the learner is working in: the highest of their starting level and
+ * any level they have completed a lesson in (lesson ids start with the level, "b1-u2-l3").
+ */
+export function currentLevel(startLevel: CEFR | undefined, lessonIds: string[]): CEFR {
+  let best = Math.max(0, LEVEL_ORDER.indexOf(startLevel ?? 'A1'));
+  for (const id of lessonIds) best = Math.max(best, LEVEL_ORDER.indexOf(id.slice(0, 2).toUpperCase() as CEFR));
+  return LEVEL_ORDER[best];
+}
+
+export function useCurrentLevel(): CEFR {
+  const start = useProgress((s) => s.profile?.startLevel);
+  const lessons = useProgress((s) => s.lessons);
+  return currentLevel(start, Object.keys(lessons));
+}
+
 export function weakestSkill(skills: Record<Skill, SkillStat>, minAttempts = 5): Skill | null {
   let worst: Skill | null = null;
   let worstAcc = Infinity;

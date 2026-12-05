@@ -20,6 +20,8 @@ export function Course() {
   const levelId: CEFR = param && CEFR_LEVELS.includes(param) ? param : (next?.level.id ?? startLevel);
   const level = getLevel(levelId);
   let n = 0;
+  const levelAll = lessonsOfLevel(level.id).length;
+  const levelDone = lessonsOfLevel(level.id).filter((r) => lessons[r.lesson.id]).length;
   const root = useRef<HTMLDivElement>(null);
   useStaggerIn(root, '.unit-head, .lesson-row', [levelId], { stagger: 0.03 });
 
@@ -44,32 +46,42 @@ export function Course() {
               style={{ color: `var(--lvl-${l.id})` }}
               onClick={() => setParams({ level: l.id })}
             >
-              <Icon3D name={`level-${l.id}`} size={54} eager className={done || l.id === levelId ? undefined : 'muted3d'} />
+              <Icon3D name={`level-${l.id}`} size={64} eager className={done || l.id === levelId ? undefined : 'muted3d'} />
               <span className="code">{l.id}</span>
               <span className="name">{rich(l.title)}</span>
-              <span className="tiny faint en">
-                {done}/{all.length}
+              <span className="level-tab-meter" aria-hidden="true">
+                <span style={{ width: `${all.length ? (done / all.length) * 100 : 0}%` }} />
               </span>
             </button>
           );
         })}
       </div>
 
-      <div className="card level-intro" style={{ marginBottom: 26, color: `var(--lvl-${level.id})` }}>
-        <div className="row" style={{ alignItems: 'center', gap: 18 }}>
-          <Icon3D name={`level-${level.id}`} size={96} eager />
-          <div className="grow" style={{ color: 'var(--text)' }}>
-            <LevelTag level={level.id} className="level-intro-tag" />
-            <h2 style={{ marginBottom: 4 }}>{rich(level.title)}</h2>
-            <p className="muted" style={{ marginBottom: 6 }}>
-              {rich(level.description)}
-            </p>
-            <div className="faint small row">
-              <Icon3D name="goal" size={24} /> {t('guidedHours', { hours: num(level.hours) })} {level.id}
-            </div>
+      <section className="card-hero level-room" style={{ ['--tint' as string]: `var(--lvl-${level.id})` }}>
+        <div className="level-room-copy">
+          <LevelTag level={level.id} />
+          <h2>{rich(level.title)}</h2>
+          <p className="muted">{rich(level.description)}</p>
+          <div className="level-room-facts">
+            <span>
+              <b className="num">
+                {num(levelDone)}
+                <small>/{num(levelAll)}</small>
+              </b>
+              {t('lessonsWord')}
+            </span>
+            <span>
+              <b className="num">{num(level.units.length)}</b>
+              {t('unitsWord')}
+            </span>
+            <span>
+              <b className="num">{num(level.hours)}</b>
+              {t('hoursWord')}
+            </span>
           </div>
         </div>
-      </div>
+        <Icon3D name={`level-${level.id}`} size={260} eager className="level-room-gem" />
+      </section>
 
       {level.units.map((unit, ui) => {
         const done = unit.lessons.filter((l) => lessons[l.id]).length;
@@ -79,9 +91,7 @@ export function Course() {
               <span className="unit-num">{String(ui + 1).padStart(2, '0')}</span>
               <div className="grow">
                 <div className="tiny faint">{t('unit')}</div>
-                <div className="bold" style={{ fontSize: '1.12rem' }}>
-                  {rich(unit.title)}
-                </div>
+                <h3 className="unit-title">{rich(unit.title)}</h3>
               </div>
               <div style={{ width: 96 }}>
                 <ProgressBar value={done / unit.lessons.length} thin />
@@ -96,7 +106,7 @@ export function Course() {
               const isNext = next?.lesson.id === lesson.id;
               return (
                 <Link key={lesson.id} to={`/lesson/${lesson.id}`} className={cx('lesson-row', isNext && 'next glow-border')}>
-                  <div className={cx('lesson-icon', rec && 'done', isNext && 'next')}>{rec ? <Glyph name="check" size={22} /> : num(n)}</div>
+                  <div className={cx('lesson-icon', rec && 'done', isNext && 'next')}>{rec ? <Glyph name="check" size={20} /> : num(n)}</div>
                   <div className="grow">
                     <div className="bold">{rich(lesson.title)}</div>
                     <div className="small faint">

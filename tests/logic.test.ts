@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nextStage, placementLevel, questionsFor } from '../src/lib/placement';
 import { PLACEMENT } from '../src/content/placement';
-import { activeStreak, bumpStreak, weakestSkill, initialData } from '../src/store/progress';
+import { activeStreak, bumpStreak, currentLevel, weakestSkill, initialData } from '../src/store/progress';
 import { arrangeByTier, buildLessonSession, buildMixedSession, generateVocabDrills, tierOf } from '../src/lib/practice';
 import { LESSONS, getLesson, nextLesson } from '../src/content';
 import { evaluateAchievements } from '../src/lib/achievements';
@@ -143,5 +143,19 @@ describe('course navigation & achievements', () => {
     s.lessons = { x: { completedAt: 1, bestScore: 1, attempts: 1 } };
     s.streak = { current: 3, longest: 3, lastDay: null };
     expect(evaluateAchievements(s)).toEqual(expect.arrayContaining(['first-lesson', 'streak-3']));
+  });
+});
+
+describe('currentLevel (drives the interface accent)', () => {
+  it('starts at the starting level', () => {
+    expect(currentLevel('A1', [])).toBe('A1');
+    expect(currentLevel('B2', [])).toBe('B2');
+    expect(currentLevel(undefined, [])).toBe('A1');
+  });
+  it('moves up to the highest level with a completed lesson', () => {
+    expect(currentLevel('A1', ['a1-u1-l1', 'b1-u2-l3', 'a2-u1-l1'])).toBe('B1');
+  });
+  it('never drops below the starting level', () => {
+    expect(currentLevel('C1', ['a1-u1-l1'])).toBe('C1');
   });
 });

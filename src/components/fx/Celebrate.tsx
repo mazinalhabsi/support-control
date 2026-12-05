@@ -22,7 +22,7 @@ const SPARK_MS = 520;
 let pushSparks: ((s: Spark[]) => void) | null = null;
 
 // gold leaf first, then the level enamels
-const PALETTE = ['#e8c886', '#d4ad62', '#f3e3bb', '#1f8a5f', '#2b55b8', '#9e2a48', '#137f7b'];
+const PALETTE = ['#e2bd6a', '#0e9f6e', '#0d9488', '#3159f0', '#7048e8', '#e0315b', '#c08a1e'];
 
 type Origin = { x: number; y: number } | Element | null | undefined;
 

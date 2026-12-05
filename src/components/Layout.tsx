@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { AnimatePresence, m, useMotionValue, useSpring, useTransform, type MotionValue } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useT } from '../i18n';
 import type { StringKey } from '../i18n/strings';
-import { activeStreak, useProgress } from '../store/progress';
+import { activeStreak, useCurrentLevel, useProgress } from '../store/progress';
 import { isDue } from '../lib/srs/fsrs';
 import { dateKey, cx } from '../lib/util';
 import { achievementById } from '../lib/achievements';
@@ -11,7 +11,7 @@ import { gsap, haptic } from '../motion/core';
 import { scrollToTop, useReducedMotion } from '../motion/MotionProvider';
 import { sparkAt } from './fx/Celebrate';
 import { CountUp } from './fx/CountUp';
-import { Dial, RouteLoading } from './ui';
+import { Dial, LevelTag, RouteLoading } from './ui';
 import { Icon3D, type IconName } from './Icon3D';
 
 interface NavItem {
@@ -31,7 +31,7 @@ const NAV: NavItem[] = [
   { to: '/grammar', key: 'navGrammar', icon: 'grammar' },
   { to: '/vocabulary', key: 'navVocabulary', icon: 'vocabulary' },
 ];
-/** Where the dock draws its divider: daily loop | reference shelves. */
+/** Where the rail splits: daily loop | reference shelves. */
 const DOCK_SPLIT = 5;
 const MOBILE_MAIN = ['/', '/learn', '/review', '/studio'];
 
@@ -52,6 +52,9 @@ function Brand() {
   const { t } = useT();
   return (
     <Link to="/" className="brand" aria-label={t('appName')}>
+      <span className="brand-mark" aria-hidden="true">
+        ط
+      </span>
       <span className="brand-word">طلاقة</span>
       <span className="brand-latin en">Talaqa</span>
     </Link>
@@ -143,7 +146,7 @@ function PageTransition({ children }: { children: ReactNode }) {
 }
 
 /** XP counter that ticks up and shows a small "+N" whenever XP is earned. */
-function XpChip({ value, title }: { value: number; title: string }) {
+function XpChip({ value, title, className = 'hstat' }: { value: number; title: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const initial = useRef(value);
   const prev = useRef(value);
@@ -160,52 +163,85 @@ function XpChip({ value, title }: { value: number; title: string }) {
     gsap.fromTo(ref.current.querySelector('.ico3d'), { rotate: -25, scale: 1.35 }, { rotate: 0, scale: 1, duration: 0.8, ease: 'elastic.out(1, 0.45)' });
   }, [value, reduced]);
   return (
-    <span ref={ref} className="hstat" title={title}>
+    <span ref={ref} className={className} title={title}>
       <Icon3D name="xp" size={26} eager />
       <CountUp to={value} from={initial.current} trigger="mount" duration={0.8} className="num" />
     </span>
   );
 }
 
-/* ------------------------------------------------------------------ dock */
+/* ------------------------------------------------------------------ rail */
 
-function DockItem({ item, mouseX, active, badge, reduced }: { item: NavItem; mouseX: MotionValue<number>; active: boolean; badge?: number; reduced: boolean }) {
+function RailItem({ item, active, badge }: { item: NavItem; active: boolean; badge?: number }) {
   const { t, num } = useT();
-  const ref = useRef<HTMLAnchorElement>(null);
-  const distance = useTransform(mouseX, (x) => {
-    const b = ref.current?.getBoundingClientRect();
-    return b ? x - b.left - b.width / 2 : Infinity;
-  });
-  // macOS-style magnification: neighbours swell with distance from the pointer
-  const target = useTransform(distance, [-150, 0, 150], [50, 76, 50]);
-  const size = useSpring(target, { mass: 0.12, stiffness: 190, damping: 15 });
   return (
-    <NavLink ref={ref} to={item.to} end={item.to === '/'} className={cx('dock-item', active && 'active')} aria-label={t(item.key)}>
-      <m.span className="dock-icon" style={reduced ? undefined : { width: size, height: size }}>
-        <Icon3D name={item.icon} size={76} eager />
-      </m.span>
-      <span className="dock-label" role="tooltip">
-        {t(item.key)}
+    <NavLink to={item.to} end={item.to === '/'} className={cx('rail-item', active && 'active')}>
+      {active && <m.span layoutId="rail-pill" className="rail-pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+      <span className="rail-ico">
+        <Icon3D name={item.icon} size={64} eager />
       </span>
-      {badge ? <span className="badge dock-badge">{num(badge)}</span> : null}
-      {active && <m.span layoutId="dock-dot" className="dock-dot" />}
+      <span className="rail-label">{t(item.key)}</span>
+      {badge ? <span className="badge rail-badge">{num(badge)}</span> : null}
     </NavLink>
   );
 }
 
-function Dock({ due }: { due: number }) {
+/** Desktop navigation: every object is labelled, grouped into the daily loop and the reference shelves. */
+function Rail({ due, streakNow, todayXp, dailyGoal, totalXp }: { due: number; streakNow: number; todayXp: number; dailyGoal: number; totalXp: number }) {
+  const { t, num, lang } = useT();
   const { pathname } = useLocation();
-  const mouseX = useMotionValue(Infinity);
-  const reduced = useReducedMotion();
+  const name = useProgress((s) => s.profile?.name ?? '');
+  const level = useCurrentLevel();
+  const setSettings = useProgress((s) => s.setSettings);
+  const goalPct = Math.min(1, todayXp / dailyGoal);
   return (
-    <nav className="dock" onMouseMove={(e) => mouseX.set(e.clientX)} onMouseLeave={() => mouseX.set(Infinity)}>
-      {NAV.map((n, i) => (
-        <span key={n.to} className="dock-slot">
-          {i === DOCK_SPLIT && <span className="dock-sep" aria-hidden="true" />}
-          <DockItem item={n} mouseX={mouseX} active={isActive(pathname, n.to)} badge={n.to === '/review' ? due : 0} reduced={reduced} />
-        </span>
-      ))}
-    </nav>
+    <aside className="rail">
+      <Brand />
+      <nav className="rail-nav" aria-label={t('appName')}>
+        <span className="rail-group">{t('railDaily')}</span>
+        {NAV.slice(0, DOCK_SPLIT).map((n) => (
+          <RailItem key={n.to} item={n} active={isActive(pathname, n.to)} badge={n.to === '/review' ? due : 0} />
+        ))}
+        <span className="rail-group">{t('railShelves')}</span>
+        {NAV.slice(DOCK_SPLIT).map((n) => (
+          <RailItem key={n.to} item={n} active={isActive(pathname, n.to)} />
+        ))}
+      </nav>
+      <div className="rail-foot">
+        <div className="rail-stats">
+          <span className={cx('rail-stat', goalPct >= 1 && streakNow > 0 && 'lit')} title={t('dayStreak')}>
+            <Icon3D name="streak" size={28} eager className={streakNow ? undefined : 'muted3d'} />
+            <b className="num">{num(streakNow)}</b>
+          </span>
+          <span className="rail-stat" title={t('dailyGoal')}>
+            <Dial value={goalPct} size={24} stroke={3.5} />
+            <b className="num">
+              {num(todayXp)}
+              <small>/{num(dailyGoal)}</small>
+            </b>
+          </span>
+          <XpChip value={totalXp} title={t('totalXp')} className="rail-stat" />
+        </div>
+        <div className="rail-me">
+          <NavLink to="/profile" className="rail-me-link">
+            <Icon3D name="profile" size={40} eager />
+            <span className="rail-me-text">
+              <b>{name}</b>
+              <span>{t('navProfile')}</span>
+            </span>
+            <LevelTag level={level} />
+          </NavLink>
+          <button
+            className="icon-btn sm rail-lang"
+            title={t('interfaceLanguage')}
+            aria-label={t('interfaceLanguage')}
+            onClick={() => setSettings({ uiLang: lang === 'ar' ? 'en' : 'ar' })}
+          >
+            <span className="en">{lang === 'ar' ? 'EN' : 'ع'}</span>
+          </button>
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -298,14 +334,13 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 /* ------------------------------------------------------------------ shell */
 
 export function Layout() {
-  const { t, num, lang } = useT();
+  const { t, num } = useT();
   const location = useLocation();
   const due = useDueCount();
   const streak = useProgress((s) => s.streak);
   const totalXp = useProgress((s) => s.totalXp);
   const todayXp = useProgress((s) => s.xpByDay[dateKey()] ?? 0);
   const dailyGoal = useProgress((s) => s.profile?.dailyGoal ?? 30);
-  const setSettings = useProgress((s) => s.setSettings);
   const [moreOpen, setMoreOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -322,29 +357,24 @@ export function Layout() {
 
   return (
     <div className="shell">
+      <Rail due={due} streakNow={streakNow} todayXp={todayXp} dailyGoal={dailyGoal} totalXp={totalXp} />
       <header className={cx('topbar', scrolled && 'scrolled')}>
         <Brand />
         <div className="topbar-stats">
-          <span className={cx('hstat', goalPct >= 1 && streakNow > 0 && 'lit')} title={t('dayStreak')}>
-            <Icon3D name="streak" size={26} eager className={streakNow ? undefined : 'muted3d'} />
-            <span className="num">{num(streakNow)}</span>
-          </span>
-          <span className="hstat goal" title={t('dailyGoal')}>
-            <Dial value={goalPct} size={26} stroke={3} ticks={0} />
-            <span className="num">
-              {num(todayXp)}
-              <span className="faint">/{num(dailyGoal)}</span>
+          <div className="capsule">
+            <span className={cx('hstat', goalPct >= 1 && streakNow > 0 && 'lit')} title={t('dayStreak')}>
+              <Icon3D name="streak" size={24} eager className={streakNow ? undefined : 'muted3d'} />
+              <span className="num">{num(streakNow)}</span>
             </span>
-          </span>
-          <XpChip value={totalXp} title={t('totalXp')} />
-          <button
-            className="icon-btn"
-            title={t('interfaceLanguage')}
-            aria-label={t('interfaceLanguage')}
-            onClick={() => setSettings({ uiLang: lang === 'ar' ? 'en' : 'ar' })}
-          >
-            <Icon3D name="ex-translate" size={30} />
-          </button>
+            <span className="hstat goal" title={t('dailyGoal')}>
+              <Dial value={goalPct} size={22} stroke={3} />
+              <span className="num">
+                {num(todayXp)}
+                <span className="faint">/{num(dailyGoal)}</span>
+              </span>
+            </span>
+            <XpChip value={totalXp} title={t('totalXp')} />
+          </div>
           <NavLink to="/profile" className="seal-link" aria-label={t('navProfile')} title={t('navProfile')}>
             <Icon3D name="profile" size={40} eager />
           </NavLink>
@@ -360,7 +390,6 @@ export function Layout() {
         </Suspense>
       </main>
 
-      <Dock due={due} />
       <TabBar due={due} moreOpen={moreOpen} onMore={() => setMoreOpen((v) => !v)} />
       <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
     </div>

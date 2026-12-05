@@ -109,14 +109,14 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 }
 
 /**
- * A watch-maker's dial: minute ticks around the rim and a brass arc for
+ * A progress ring (optional minute ticks around the rim) with an accent arc for
  * progress. Used for the daily goal.
  */
 export function Dial({
   value,
   size = 120,
   stroke = 6,
-  ticks = 60,
+  ticks = 0,
   children,
 }: {
   value: number;
