@@ -1,9 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { COURSE_STATS, LESSONS, LEVELS, lessonsOfLevel } from '../content';
-import { PRONUNCIATION } from '../content/pronunciation';
-import { READINGS } from '../content/readings';
-import { allItemsForLesson } from '../lib/practice';
+import { COURSE_SUMMARY } from '../content/summary';
 import { useT } from '../i18n';
 import { useProgress } from '../store/progress';
 import { useSpeak } from '../hooks/useSpeech';
@@ -20,27 +17,29 @@ import { Lockup } from '../components/Logo';
 import { MedalOrbit } from '../components/fx/MedalOrbit';
 import { Icon3D, type IconName } from '../components/Icon3D';
 import { cx } from '../lib/util';
+import { hideBoot } from '../lib/boot';
 import '../styles/landing.css';
 import { Forward, Glyph } from '../components/Glyph';
 
-// three.js only downloads for the landing hero, after first paint.
+// The landing reads a generated summary of the course (src/content/summary.ts),
+// never the course itself, so a first visit downloads a few KB, not the lessons.
 
 type Copy = readonly [string, string];
 const C = {
-  free: ['مجاني بالكامل', 'Completely free'],
+  eyebrow: ['مجاني بالكامل · مصمَّم للمتحدث العربي', 'Free · Built for Arabic speakers'],
   start: ['ابدأ رحلتك', 'Start learning'],
   toDashboard: ['تابع التعلّم', 'Continue learning'],
   heroTitle: ['من أول كلمة إنجليزية… إلى الطلاقة.', 'From your first English word to fluency.'],
-  heroLead: ['منهج كامل من A1 إلى C2 مصمَّم للمتحدث العربي. تعلّم الإنجليزية', 'A complete A1–C2 course designed for Arabic speakers. Learn English'],
+  heroLead: [
+    'دروس قصيرة مشروحة بالعربية، ونطق تسمعه وتكرّره، ومراجعة ذكية تثبّت ما تعلّمته، من الصفر تمامًا حتى الإتقان. تعلّم الإنجليزية',
+    'Short lessons explained in Arabic, pronunciation you hear and repeat, and smart review that makes it stick, from absolute zero to mastery. Learn English',
+  ],
   seePath: ['شاهد المسار', 'See the path'],
   proof1: ['دون حساب أو اشتراك', 'No account, no subscription'],
   proof2: ['يعمل دون إنترنت', 'Works offline'],
-  proof3: ['واجهة عربية وإنجليزية', 'Arabic & English interface'],
-  orbitCaption: [
-    'ستة مستويات، ست ميداليات تدور حول الطلاقة: برونز ثم فضة ثم ذهب، ونقشٌ يزداد دقّة كلما ارتقيت.',
-    'Six levels, six medallions circling fluency: bronze, then silver, then gold, the engraving finer as you climb.',
-  ],
-  tryLabel: ['جرّب سؤالًا الآن', 'Try a question now'],
+  proof3: ['وفق المعيار الدولي CEFR', 'Mapped to the CEFR standard'],
+  ladder: ['ستة مستويات، وميدالية لكل مستوى تنالها حين تتمّه', 'Six levels, and a medal you earn as you finish each'],
+  tryLabel: ['جرّب سؤالًا من درس حقيقي', 'Try a real question'],
   tryQ: ['اختر الكلمة الصحيحة', 'Choose the correct word'],
   tryOk: [
     'صحيح! «she» مفرد غائب، لذلك نقول is. هكذا تشرح لك التمارين كل إجابة.',
@@ -174,6 +173,7 @@ const WAYS: { icon: IconName; label: Copy }[] = [
 ];
 
 export function Landing() {
+  useEffect(hideBoot, []);
   const { lang, pick, num } = useT();
   const L = (c: Copy) => (lang === 'ar' ? c[0] : c[1]);
   const setSettings = useProgress((s) => s.setSettings);
@@ -188,7 +188,6 @@ export function Landing() {
   const track = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
 
-  const exerciseTotal = useMemo(() => LESSONS.reduce((n, r) => n + allItemsForLesson(r.lesson).length, 0), []);
   const primaryTo = onboarded ? '/' : '/welcome';
 
   useGSAP(
@@ -200,22 +199,6 @@ export function Landing() {
         onToggle: (self) => header.current?.classList.toggle('scrolled', self.isActive),
       });
       if (reduced) return;
-
-      gsap.from('.lp-hero-copy > *', {
-        y: 26,
-        opacity: 0,
-        stagger: 0.08,
-        duration: 0.9,
-        ease: 'expo.out',
-        delay: 0.1,
-      });
-      gsap.from('.lp-orbit', {
-        scale: 0.85,
-        opacity: 0,
-        duration: 1.6,
-        ease: 'expo.out',
-        delay: 0.2,
-      });
 
       const mm = gsap.matchMedia();
       // Desktop: pin the journey and move the level track sideways with the scroll.
@@ -344,13 +327,13 @@ export function Landing() {
       </header>
 
       {/* ------------------------------------------------------------ Hero: the night stage */}
+      {/* What it is, who it is for and how to start come first, then the product
+          itself (a real question to answer), then the six levels at a glance. */}
       <section className="lp-stage">
         <div className="lp-wrap lp-hero-grid">
           <div className="lp-hero-copy">
-            <span className="lp-eyebrow">
-              <span className="en">A1 → C2</span> · {L(C.free)}
-            </span>
-            <SplitText as="h1" className="lp-title display" text={L(C.heroTitle)} />
+            <span className="lp-eyebrow">{L(C.eyebrow)}</span>
+            <h1 className="lp-title display">{L(C.heroTitle)}</h1>
             <p className="lp-lead">
               {L(C.heroLead)} <RotatingText words={GOALS[rtl ? 0 : 1]} />
             </p>
@@ -372,34 +355,46 @@ export function Landing() {
               ))}
             </ul>
           </div>
-          <figure className="lp-orbit-wrap">
-            <MedalOrbit className="lp-orbit" />
-            <figcaption className="lp-orbit-caption">{L(C.orbitCaption)}</figcaption>
+          <div className="lp-hero-demo">
+            <TryCard label={L(C.tryLabel)} question={L(C.tryQ)} ok={L(C.tryOk)} bad={L(C.tryBad)} />
+          </div>
+        </div>
+        <div className="lp-wrap">
+          <figure className="lp-ladder">
+            <figcaption>{L(C.ladder)}</figcaption>
+            <ol>
+              {COURSE_SUMMARY.levels.map((l, i) => (
+                <li key={l.id} style={{ '--i': i, '--lvl': `var(--lvl-${l.id})` } as React.CSSProperties}>
+                  <Icon3D name={`level-${l.id}`} size={64} eager />
+                  <b className="en">{l.id}</b>
+                  <span>{pick(l.title)}</span>
+                </li>
+              ))}
+            </ol>
           </figure>
         </div>
       </section>
 
-      {/* ------------------------------------------------------------ Try it + numbers */}
-      <section className="lp-wrap lp-try-row">
-        <TryCard label={L(C.tryLabel)} question={L(C.tryQ)} ok={L(C.tryOk)} bad={L(C.tryBad)} />
+      {/* ------------------------------------------------------------ The course in numbers */}
+      <section className="lp-wrap lp-numbers-row">
         <div className="lp-numbers">
           <span className="lp-eyebrow">{L(C.numbersEyebrow)}</span>
           <h2 className="lp-h2 display">{L(C.numbersTitle)}</h2>
-          <Reveal className="lp-stats" stagger={0.08}>
-            {[
-              [COURSE_STATS.lessons, C.statLessons],
-              [COURSE_STATS.words, C.statWords],
-              [exerciseTotal, C.statExercises],
-              [PRONUNCIATION.length, C.statSounds],
-              [READINGS.length, C.statReaders],
-            ].map(([v, label]) => (
-              <div key={(label as Copy)[1]} className="lp-stat">
-                <CountUp to={v as number} className="lp-stat-num" />
-                <span>{L(label as Copy)}</span>
-              </div>
-            ))}
-          </Reveal>
         </div>
+        <Reveal className="lp-stats" stagger={0.08}>
+          {[
+            [COURSE_SUMMARY.lessons, C.statLessons],
+            [COURSE_SUMMARY.words, C.statWords],
+            [COURSE_SUMMARY.exercises, C.statExercises],
+            [COURSE_SUMMARY.sounds, C.statSounds],
+            [COURSE_SUMMARY.readers, C.statReaders],
+          ].map(([v, label]) => (
+            <div key={(label as Copy)[1]} className="lp-stat">
+              <CountUp to={v as number} className="lp-stat-num" />
+              <span>{L(label as Copy)}</span>
+            </div>
+          ))}
+        </Reveal>
       </section>
 
       {/* ------------------------------------------------------------ Journey */}
@@ -417,9 +412,9 @@ export function Landing() {
           </div>
           <div className="lp-track-viewport">
             <div ref={track} className="lp-track">
-              {LEVELS.map((l) => {
-                const count = lessonsOfLevel(l.id).length;
-                const sample = l.units[0]?.lessons[0]?.objectives[0];
+              {COURSE_SUMMARY.levels.map((l) => {
+                const count = l.lessons;
+                const sample = l.sample;
                 return (
                   <article key={l.id} className="lp-level" style={{ '--lvl': `var(--lvl-${l.id})` } as React.CSSProperties}>
                     <div className="lp-level-top">
@@ -532,7 +527,7 @@ export function Landing() {
       {/* ------------------------------------------------------------ CTA */}
       <section className="lp-section lp-wrap">
         <div className="lp-cta">
-          <Icon3D name="level-C2" size={170} className="lp-cta-gem" />
+          <MedalOrbit className="lp-cta-orbit" />
           <SplitText as="h2" className="lp-h2 display" text={L(C.ctaTitle)} trigger="view" />
           <p className="lp-lead">{L(C.ctaLead)}</p>
           <div className="lp-ctas on-night" style={{ justifyContent: 'center' }}>
@@ -577,14 +572,6 @@ function TryCard({ label, question, ok, bad }: { label: string; question: string
   useGSAP(
     () => {
       if (reduced) return;
-      gsap.from(card.current, {
-        y: 50,
-        opacity: 0,
-        rotate: -2,
-        duration: 1.1,
-        delay: 0.45,
-        ease: 'expo.out',
-      });
       gsap.utils.toArray<HTMLElement>('.lp-float').forEach((el, i) => {
         gsap.to(el, {
           y: i % 2 ? 10 : -10,
@@ -616,9 +603,6 @@ function TryCard({ label, question, ok, bad }: { label: string; question: string
     <div ref={card} className="lp-try">
       <span className="lp-float lp-float-a">
         <Icon3D name="streak" size={64} eager />
-      </span>
-      <span className="lp-float lp-float-b">
-        <Icon3D name="xp" size={58} eager />
       </span>
       <div className="lp-try-card card">
         <div className="row spread small faint">

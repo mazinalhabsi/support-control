@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CEFR_LEVELS, type CEFR } from '../content/types';
 import { getLevel } from '../content';
@@ -7,6 +7,7 @@ import type { StringKey } from '../i18n/strings';
 import { useProgress, type Goal } from '../store/progress';
 import { LevelTag } from '../components/ui';
 import { cx } from '../lib/util';
+import { hideBoot } from '../lib/boot';
 import { Lockup } from '../components/Logo';
 import { Icon3D, type IconName } from '../components/Icon3D';
 import { SplitText } from '../components/fx/SplitText';
@@ -30,6 +31,7 @@ const DAILY: { xp: number; key: StringKey; mins: number }[] = [
 ];
 
 export function Onboarding() {
+  useEffect(hideBoot, []);
   const { t, num, pick, lang } = useT();
   const navigate = useNavigate();
   const complete = useProgress((s) => s.completeOnboarding);

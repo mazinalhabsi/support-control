@@ -3,7 +3,7 @@
  * - Same-origin assets (hashed by Vite): cache first.
  * - Google Fonts: stale-while-revalidate.
  */
-const CACHE = 'talaqa-v1';
+const CACHE = 'talaqa-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './favicon.svg', './manifest.webmanifest'])));

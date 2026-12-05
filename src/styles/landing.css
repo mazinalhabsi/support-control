@@ -60,10 +60,11 @@
   position: relative;
   isolation: isolate;
   color: var(--on-night);
-  min-height: min(100svh, 980px);
   display: grid;
-  align-items: center;
-  padding-block: calc(110px + env(safe-area-inset-top, 0px)) 120px;
+  align-content: center;
+  gap: 56px;
+  min-height: min(100svh, 940px);
+  padding-block: calc(116px + env(safe-area-inset-top, 0px)) 64px;
   background:
     radial-gradient(46% 60% at 74% 44%, rgba(255, 255, 255, 0.07), transparent 70%), radial-gradient(130% 70% at 50% 128%, transparent 34%, #070709 70%),
     linear-gradient(#07070980, #07070980), linear-gradient(90deg, var(--lvl-A1), var(--lvl-A2), var(--lvl-B1), var(--lvl-B2), var(--lvl-C1), var(--lvl-C2)),
@@ -131,9 +132,9 @@
 }
 .lp-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 430px);
   align-items: center;
-  gap: 32px;
+  gap: 56px;
 }
 .lp-hero-copy {
   display: grid;
@@ -169,7 +170,7 @@
 }
 .lp-title {
   margin: 0;
-  font-size: clamp(2.6rem, 1.4rem + 3.9vw, 4.9rem);
+  font-size: clamp(2.35rem, 1.3rem + 3.4vw, 4.4rem);
   font-weight: 800;
   line-height: 1.08;
   color: var(--on-night);
@@ -214,22 +215,103 @@
   color: var(--lvl-A1);
 }
 
-.lp-orbit-wrap {
+/* The hero arrives with the first frame: CSS only, so it never waits for a
+   script, and it ends fully visible even where animation is switched off. */
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.lp-hero-copy > * {
+  animation: lp-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.lp-hero-copy > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+.lp-hero-copy > :nth-child(3) {
+  animation-delay: 0.1s;
+}
+.lp-hero-copy > :nth-child(4) {
+  animation-delay: 0.15s;
+}
+.lp-hero-copy > :nth-child(5) {
+  animation-delay: 0.2s;
+}
+.lp-hero-demo {
   position: relative;
+  animation: lp-rise 0.9s 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The six levels at a glance: bronze, silver, gold along one track */
+.lp-ladder {
   margin: 0;
   display: grid;
+  gap: 18px;
 }
-.lp-orbit {
-  width: 100%;
-  aspect-ratio: 1 / 0.82;
-  max-width: 100%;
+.lp-ladder figcaption {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.9rem;
+  color: var(--on-night-2);
 }
-.lp-orbit-caption {
-  justify-self: center;
-  max-width: 38ch;
-  margin-top: -8px;
+.lp-ladder figcaption::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to var(--end, right), rgba(255, 255, 255, 0.16), transparent);
+}
+[dir='rtl'] .lp-ladder figcaption::after {
+  --end: left;
+}
+.lp-ladder ol {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.lp-ladder ol::before {
+  /* the track the medals sit on */
+  content: '';
+  position: absolute;
+  top: 32px;
+  inset-inline: calc(100% / 12);
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to var(--end, right), #b0703f, #b0703f 30%, #c9ced6 36%, #c9ced6 64%, #e2b24a 70%, #e2b24a);
+  opacity: 0.45;
+}
+[dir='rtl'] .lp-ladder ol::before {
+  --end: left;
+}
+.lp-ladder li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
   text-align: center;
-  font-size: 0.92rem;
+  animation: lp-rise 0.6s calc(0.3s + var(--i) * 0.05s) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.lp-ladder .ico3d {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.5));
+}
+.lp-ladder b {
+  font-family: var(--font-num);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: color-mix(in oklab, var(--lvl) 55%, white);
+}
+.lp-ladder span {
+  font-size: 0.8rem;
+  line-height: 1.3;
   color: var(--on-night-2);
 }
 
@@ -299,42 +381,60 @@
 
 @media (max-width: 900px) {
   .lp-stage {
-    padding-block: calc(92px + env(safe-area-inset-top, 0px)) 80px;
+    gap: 40px;
+    min-height: 0;
+    padding-block: calc(96px + env(safe-area-inset-top, 0px)) 44px;
   }
   .lp-hero-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 36px;
   }
-  .lp-orbit-wrap {
-    grid-row: 1;
+  .lp-hero-demo {
     width: min(100%, 460px);
     justify-self: center;
-    margin: -24px 0 6px;
   }
-  .lp-orbit {
-    aspect-ratio: 1 / 0.72;
+}
+@media (max-width: 600px) {
+  /* both buttons on one line on a phone */
+  .lp-ctas .btn-lg {
+    padding-inline: 20px;
   }
-  .mo-slot .ico3d {
-    width: clamp(64px, 19vw, 104px);
+  /* two rows of three, so every level keeps its name */
+  .lp-ladder ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+  .lp-ladder ol::before {
+    display: none;
+  }
+  .lp-ladder .ico3d {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 4px;
+  }
+  .lp-ladder b {
+    font-size: 0.82rem;
+  }
+  .lp-ladder span {
+    font-size: 0.68rem;
   }
 }
 
 /* ---------------------------------------------------------------- try + numbers */
 
-.lp-try-row {
+.lp-numbers-row {
   display: grid;
-  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
   align-items: end;
-  row-gap: 14px;
-  gap: 40px;
-  margin-top: -70px;
-  position: relative;
-  z-index: 2;
+  gap: 48px;
+  padding-top: 88px;
 }
 .lp-try {
   position: relative;
 }
 .lp-try-card {
+  /* a window of the app itself, so it takes the app's colours, not the stage's */
+  color: var(--text);
   padding: 24px;
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-l);
@@ -368,14 +468,10 @@
   top: -34px;
   inset-inline-end: -18px;
 }
-.lp-float-b {
-  bottom: 40px;
-  inset-inline-start: -30px;
-}
 .lp-numbers {
   display: grid;
-  gap: 18px;
-  padding-bottom: 8px;
+  justify-items: start;
+  gap: 14px;
 }
 .lp-numbers .lp-h2 {
   font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.2rem);
@@ -403,17 +499,14 @@
   color: var(--text);
 }
 @media (max-width: 900px) {
-  .lp-try-row {
+  .lp-numbers-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 34px;
-    margin-top: -46px;
+    gap: 26px;
+    padding-top: 64px;
   }
   .lp-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     row-gap: 18px;
-  }
-  .lp-float-b {
-    inset-inline-start: -6px;
   }
   .lp-float-a {
     inset-inline-end: -4px;
@@ -881,11 +974,16 @@
 .lp-cta .lp-lead {
   color: var(--on-night-2);
 }
-.lp-cta-gem {
-  width: 170px;
-  height: 170px;
-  margin: -10px 0 -6px;
-  animation: float 8s ease-in-out infinite;
+.lp-cta-orbit {
+  width: min(100%, 560px);
+  aspect-ratio: 1 / 0.6;
+  margin: -24px 0 -8px;
+}
+.lp-cta-orbit .mo-core {
+  width: 34%;
+}
+.lp-cta-orbit .mo-slot .ico3d {
+  width: clamp(54px, 13vw, 112px);
 }
 
 .lp-footer {

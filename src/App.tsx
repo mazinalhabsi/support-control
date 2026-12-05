@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Layout } from './components/Layout';
 import { useCurrentLevel, useProgress } from './store/progress';
 import { MotionProvider } from './motion/MotionProvider';
 import { SparkLayer } from './components/fx/Celebrate';
 import { NotFound, RouteLoading } from './components/ui';
 
 // Route-level code splitting: each page downloads when first visited.
+const Layout = lazy(() => import('./components/Layout').then((m) => ({ default: m.Layout })));
 const Landing = lazy(() => import('./pages/Landing').then((m) => ({ default: m.Landing })));
 const Onboarding = lazy(() => import('./pages/Onboarding').then((m) => ({ default: m.Onboarding })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));

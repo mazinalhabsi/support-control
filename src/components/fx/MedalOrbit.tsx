@@ -13,7 +13,7 @@ const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
  * in front of it. The pointer tilts the orbit; scrolling spins it faster.
  * No WebGL, so it costs a few image decodes instead of a 3D engine.
  */
-export function MedalOrbit({ className }: { className?: string }) {
+export function MedalOrbit({ className, eager = false }: { className?: string; eager?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
 
@@ -92,11 +92,11 @@ export function MedalOrbit({ className }: { className?: string }) {
     <div ref={root} className={cx('medal-orbit', className)} aria-hidden="true">
       <div className="mo-ring" />
       <div className="mo-core">
-        <Icon3D name="xp" size={320} eager />
+        <Icon3D name="xp" size={320} eager={eager} />
       </div>
       {LEVELS.map((l) => (
         <div key={l} className="mo-slot">
-          <Icon3D name={`level-${l}`} size={160} eager />
+          <Icon3D name={`level-${l}`} size={160} eager={eager} />
         </div>
       ))}
     </div>

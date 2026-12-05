@@ -6,6 +6,7 @@ import type { StringKey } from '../i18n/strings';
 import { activeStreak, useCurrentLevel, useProgress } from '../store/progress';
 import { isDue } from '../lib/srs/fsrs';
 import { dateKey, cx } from '../lib/util';
+import { hideBoot } from '../lib/boot';
 import { achievementById } from '../lib/achievements';
 import { gsap, haptic } from '../motion/core';
 import { scrollToTop, useReducedMotion } from '../motion/MotionProvider';
@@ -331,6 +332,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 /* ------------------------------------------------------------------ shell */
 
 export function Layout() {
+  useEffect(hideBoot, []);
   const { t, num } = useT();
   const location = useLocation();
   const due = useDueCount();

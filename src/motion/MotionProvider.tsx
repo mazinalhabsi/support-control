@@ -1,9 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import Lenis from 'lenis';
-import { LazyMotion, MotionConfig, domMax } from 'motion/react';
+import { LazyMotion, MotionConfig } from 'motion/react';
 import 'lenis/dist/lenis.css';
 import { useProgress } from '../store/progress';
 import { gsap, ScrollTrigger, setMotionReduced, systemPrefersReducedMotion } from './core';
+
+// Springs and layout animation arrive in their own chunk, after the first paint.
+const loadFeatures = () => import('./features').then((m) => m.default);
 
 const MotionContext = createContext(false);
 
@@ -71,7 +74,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 
   return (
     <MotionContext.Provider value={reduced}>
-      <LazyMotion features={domMax} strict>
+      <LazyMotion features={loadFeatures} strict>
         <MotionConfig reducedMotion={reduced ? 'always' : 'never'} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
           {children}
         </MotionConfig>
