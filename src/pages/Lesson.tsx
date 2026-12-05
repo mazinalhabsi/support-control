@@ -11,6 +11,7 @@ import { Session, type SessionStats } from '../components/exercises/Session';
 import { SpeakPractice } from '../components/exercises/Exercises';
 import { Dialogue, GrammarCard, VocabCard } from '../components/LessonParts';
 import { En, LevelTag, NotFound } from '../components/ui';
+import { LogoMark } from '../components/Logo';
 import { CountUp } from '../components/fx/CountUp';
 import { confetti } from '../components/fx/Celebrate';
 import { scrollToElement, scrollToTop } from '../motion/MotionProvider';
@@ -36,6 +37,7 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
   const addXp = useProgress((s) => s.addXp);
   const recordAnswer = useProgress((s) => s.recordAnswer);
   const srs = useProgress((s) => s.srs);
+  const learner = useProgress((s) => s.profile?.name);
 
   const [step, setStep] = useState<Step>('learn');
   const [stats, setStats] = useState<SessionStats | null>(null);
@@ -274,12 +276,26 @@ function LessonFlow({ lessonId }: { lessonId: string }) {
       )}
 
       {step === 'done' && stats && (
-        <div className="card celebrate">
-          <div className="emoji">
-            <Icon3D name={score >= 0.9 ? 'trophy' : score >= 0.7 ? `level-${level.id}` : 'practice'} size={150} eager />
+        <div className={cx('card celebrate certificate', score >= 0.999 && 'is-perfect')} style={{ ['--tint' as string]: `var(--lvl-${level.id})` }}>
+          <div className="cert-top">
+            <span className="cert-issuer">
+              <LogoMark size={28} /> {t('certKicker')}
+            </span>
+            <span className="cert-no num">
+              <span dir="ltr">{lesson.id.toUpperCase()}</span> ·{' '}
+              {new Date().toLocaleDateString(lang === 'ar' ? 'ar' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+            </span>
+          </div>
+          <div className="emoji cert-seal">
+            <Icon3D name={score >= 0.7 ? `level-${level.id}` : 'practice'} size={150} eager />
           </div>
           <h1>{t('lessonComplete')}</h1>
-          <div className="muted">{rich(lesson.title)}</div>
+          <div className="cert-title display">{rich(lesson.title)}</div>
+          {learner && (
+            <div className="cert-awarded">
+              <span>{t('certAwarded')}</span> <b>{learner}</b>
+            </div>
+          )}
           <div className="result-stats">
             <div className="result-stat">
               <Icon3D name="accuracy" size={48} />

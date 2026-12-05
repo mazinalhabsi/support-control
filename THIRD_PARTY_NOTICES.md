@@ -44,8 +44,8 @@ Review scheduling implements the [FSRS-4.5](https://github.com/open-spaced-repet
 
 ## three.js
 
-[three.js](https://threejs.org) — MIT License, © 2010–2026 three.js authors. Used at runtime for the
-live gem orbit on the landing page, and offline (`scripts/render-3d/`) to render the 3D object set.
+[three.js](https://threejs.org) — MIT License, © 2010–2026 three.js authors. Used offline only
+(`scripts/render-3d/`) to render the 3D object set; it is not shipped in the app.
 
 ## Motion
 
@@ -57,12 +57,16 @@ transitions (rail, tab and segmented-control pills, bottom sheet, achievement is
 `scripts/render-3d/fetch-assets.sh` downloads, for rendering only:
 
 - HDR environment maps from the three.js examples, originally from [Poly Haven](https://polyhaven.com) — CC0 (kept for re-lighting experiments; the current renders light metals with a procedural light box).
-- Bodoni Moda and Kufam from Google Fonts — SIL Open Font License 1.1 — to extrude real letterforms.
+- Bodoni Moda, Kufam and Instrument Sans from Google Fonts — SIL Open Font License 1.1 — to extrude real letterforms.
 - [opentype.js](https://github.com/opentypejs/opentype.js) — MIT License.
 
 The rendered images in `src/assets/3d/` are original work of this project.
 
 ## Fonts
 
-Loaded from Google Fonts under the SIL Open Font License 1.1: Alexandria, Bricolage Grotesque,
-Geist Mono, Gentium Book Plus, Readex Pro.
+Loaded from Google Fonts under the SIL Open Font License 1.1: Instrument Sans, Geist Mono,
+Gentium Book Plus, Readex Pro.
+
+Bundled (`src/assets/fonts/beiruti-arabic.woff2`, the Arabic subset): Beiruti — Copyright 2024 The
+Beiruti Project Authors (https://github.com/googlefonts/beiruti), SIL Open Font License 1.1
+(https://openfontlicense.org). It is self-hosted so it can be optically scaled with `size-adjust`.

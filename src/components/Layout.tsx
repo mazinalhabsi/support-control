@@ -13,6 +13,7 @@ import { sparkAt } from './fx/Celebrate';
 import { CountUp } from './fx/CountUp';
 import { Dial, LevelTag, RouteLoading } from './ui';
 import { Icon3D, type IconName } from './Icon3D';
+import { Lockup } from './Logo';
 
 interface NavItem {
   to: string;
@@ -52,11 +53,7 @@ function Brand() {
   const { t } = useT();
   return (
     <Link to="/" className="brand" aria-label={t('appName')}>
-      <span className="brand-mark" aria-hidden="true">
-        ط
-      </span>
-      <span className="brand-word">طلاقة</span>
-      <span className="brand-latin en">Talaqa</span>
+      <Lockup />
     </Link>
   );
 }

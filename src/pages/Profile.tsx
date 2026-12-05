@@ -6,8 +6,12 @@ import { isMastered } from '../lib/srs/fsrs';
 import { englishVoices } from '../lib/speech';
 import { useSpeak } from '../hooks/useSpeech';
 import { useT } from '../i18n';
-import { exportData, useProgress, type MotionPref, type Theme } from '../store/progress';
-import { COURSE_STATS } from '../content';
+import { currentLevel, exportData, useProgress, type MotionPref, type Theme } from '../store/progress';
+import { COURSE_STATS, LEVELS } from '../content';
+import type { CEFR } from '../content/types';
+import type { StringKey } from '../i18n/strings';
+import { LogoMark } from '../components/Logo';
+import { useReducedMotion } from '../motion/MotionProvider';
 import { ConfirmButton, LevelTag, Segmented, Switch } from '../components/ui';
 import { cx } from '../lib/util';
 
@@ -66,19 +70,24 @@ export function Profile() {
     { label: t('totalReviews'), v: reviews, icon: 'review' },
   ];
 
+  const level = currentLevel(profile.startLevel, Object.keys(s.lessons));
+  const levelInfo = LEVELS.find((l) => l.id === level);
+  const issued = new Date(profile.createdAt).toLocaleDateString(lang === 'ar' ? 'ar' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
   return (
     <div className="page">
-      <section className="profile-hero">
-        <div className="profile-id">
-          <Icon3D name="profile" size={120} eager />
-          <div>
-            <h1>{profile.name}</h1>
-            <div className="muted small row row-wrap">
-              {t('memberSince')} {new Date(profile.createdAt).toLocaleDateString(lang === 'ar' ? 'ar' : 'en-GB')}
-              <LevelTag level={s.placement ? s.placement.level : profile.startLevel} />
-            </div>
-          </div>
-        </div>
+      <section className="profile-hero" style={{ ['--tint' as string]: `var(--lvl-${level})` }}>
+        <Passport
+          name={profile.name}
+          level={level}
+          levelTitle={levelInfo ? pick(levelInfo.title) : ''}
+          goal={t(`goal_${profile.goal}` as StringKey)}
+          issued={issued}
+          xp={s.totalXp}
+          streak={s.streak.longest}
+          lessons={Object.keys(s.lessons).length}
+          createdAt={profile.createdAt}
+        />
         <div className="profile-stats">
           {stats.map((x) => (
             <div key={x.label} className="profile-stat">
@@ -93,12 +102,18 @@ export function Profile() {
         </div>
       </section>
 
-      <div className="card">
-        <div className="card-title">
-          <Icon3D name="trophy" size={34} /> {t('achievements')}{' '}
-          <span className="badge neutral">
-            {num(Object.keys(s.achievements).length)}/{num(ACHIEVEMENTS.length)}
-          </span>
+      <div className="vitrine">
+        <div className="vitrine-head">
+          <div>
+            <h2>
+              {t('achievements')}{' '}
+              <span className="vitrine-count num">
+                {num(Object.keys(s.achievements).length)}/{num(ACHIEVEMENTS.length)}
+              </span>
+            </h2>
+            <p className="vitrine-sub">{t('vitrineSub')}</p>
+          </div>
+          <Icon3D name="trophy" size={84} />
         </div>
         <div className="ach-grid">
           {ACHIEVEMENTS.map((a) => {
@@ -292,6 +307,100 @@ export function Profile() {
         <Link to="/start" className="btn btn-soft btn-sm" style={{ marginTop: 12 }}>
           {t('aboutPage')}
         </Link>
+      </div>
+    </div>
+  );
+}
+
+/** A short, stable document number from the learner's start date. */
+function docNumber(createdAt: number): string {
+  return `TQ-${(createdAt % 1e7).toString(36).toUpperCase().padStart(5, '0').slice(-5)}`;
+}
+
+/** Machine-readable zone, the two lines at the foot of a real passport. */
+function mrz(name: string, level: CEFR, xp: number, streak: number, lessons: number): [string, string] {
+  const latin =
+    name
+      .toUpperCase()
+      .replace(/[^A-Z]+/g, '<')
+      .replace(/^<+|<+$/g, '') || 'LEARNER';
+  const fit = (line: string) => (line + '<'.repeat(40)).slice(0, 40);
+  return [
+    fit(`P<TLQ${latin}<<${level}`),
+    fit(`${String(xp).padStart(6, '0')}XP<${String(streak).padStart(3, '0')}D<${String(lessons).padStart(3, '0')}L<<ENG`),
+  ];
+}
+
+/**
+ * The profile as a document: a fluency passport. The level medallion is the
+ * portrait, the fields are the learner's own, and the machine-readable zone
+ * at the foot spells out their record. It tilts towards the pointer and a
+ * holographic band slides across it.
+ */
+function Passport(props: {
+  name: string;
+  level: CEFR;
+  levelTitle: string;
+  goal: string;
+  issued: string;
+  xp: number;
+  streak: number;
+  lessons: number;
+  createdAt: number;
+}) {
+  const { t } = useT();
+  const reduced = useReducedMotion();
+  const [l1, l2] = mrz(props.name, props.level, props.xp, props.streak, props.lessons);
+  const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (reduced || e.pointerType !== 'mouse') return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    e.currentTarget.style.setProperty('--rx', `${(x - 0.5) * 10}deg`);
+    e.currentTarget.style.setProperty('--ry', `${(0.5 - y) * 8}deg`);
+    e.currentTarget.style.setProperty('--holo', `${x * 100}%`);
+  };
+  const leave = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.style.setProperty('--rx', '0deg');
+    e.currentTarget.style.setProperty('--ry', '0deg');
+  };
+  return (
+    <div className="passport" onPointerMove={move} onPointerLeave={leave}>
+      <div className="pp-top">
+        <span className="pp-issuer">
+          <LogoMark size={30} />
+          <span>{t('passportTitle')}</span>
+        </span>
+        <span className="pp-no num">{docNumber(props.createdAt)}</span>
+      </div>
+      <div className="pp-main">
+        <div className="pp-portrait">
+          <Icon3D name={`level-${props.level}`} size={150} eager />
+        </div>
+        <dl className="pp-fields">
+          <div className="pp-wide">
+            <dt>{t('passportHolder')}</dt>
+            <dd className="pp-name">{props.name}</dd>
+          </div>
+          <div>
+            <dt>{t('passportLevel')}</dt>
+            <dd>
+              <LevelTag level={props.level} /> {props.levelTitle}
+            </dd>
+          </div>
+          <div>
+            <dt>{t('passportGoal')}</dt>
+            <dd>{props.goal}</dd>
+          </div>
+          <div>
+            <dt>{t('passportIssued')}</dt>
+            <dd>{props.issued}</dd>
+          </div>
+        </dl>
+      </div>
+      <div className="pp-mrz en" aria-hidden="true">
+        <span>{l1}</span>
+        <span>{l2}</span>
       </div>
     </div>
   );

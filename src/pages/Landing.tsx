@@ -1,7 +1,6 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { COURSE_STATS, LESSONS, LEVELS, lessonsOfLevel } from '../content';
-import { CEFR_LEVELS } from '../content/types';
 import { PRONUNCIATION } from '../content/pronunciation';
 import { READINGS } from '../content/readings';
 import { allItemsForLesson } from '../lib/practice';
@@ -17,13 +16,14 @@ import { CountUp } from '../components/fx/CountUp';
 import { Magnet, Reveal, SpotlightCard } from '../components/fx/Interactive';
 import { sparkAt } from '../components/fx/Celebrate';
 import { En, LevelTag } from '../components/ui';
+import { Lockup } from '../components/Logo';
+import { MedalOrbit } from '../components/fx/MedalOrbit';
 import { Icon3D, type IconName } from '../components/Icon3D';
 import { cx } from '../lib/util';
 import '../styles/landing.css';
 import { Forward, Glyph } from '../components/Glyph';
 
 // three.js only downloads for the landing hero, after first paint.
-const GemOrbit = lazy(() => import('../components/fx/GemOrbit'));
 
 type Copy = readonly [string, string];
 const C = {
@@ -36,7 +36,10 @@ const C = {
   proof1: ['دون حساب أو اشتراك', 'No account, no subscription'],
   proof2: ['يعمل دون إنترنت', 'Works offline'],
   proof3: ['واجهة عربية وإنجليزية', 'Arabic & English interface'],
-  orbitCaption: ['ستة مستويات، ستة أحجار. كلما ارتقيت ازدادت أوجه حجرك.', 'Six levels, six stones. The higher you climb, the more facets yours has.'],
+  orbitCaption: [
+    'ستة مستويات، ست ميداليات تدور حول الطلاقة: برونز ثم فضة ثم ذهب، ونقشٌ يزداد دقّة كلما ارتقيت.',
+    'Six levels, six medallions circling fluency: bronze, then silver, then gold, the engraving finer as you climb.',
+  ],
   tryLabel: ['جرّب سؤالًا الآن', 'Try a question now'],
   tryQ: ['اختر الكلمة الصحيحة', 'Choose the correct word'],
   tryOk: [
@@ -57,7 +60,7 @@ const C = {
     'يتبع المنهج الإطار الأوروبي المرجعي للغات (CEFR)، المعيار الدولي لقياس إتقان اللغة. كل مستوى يحدد بدقة ما ستستطيع فعله.',
     'The course follows the CEFR, the international standard for language ability. Each level states exactly what you will be able to do.',
   ],
-  facets: ['وجهًا', 'facets'],
+  medal: ['ميدالية', 'medal'],
   lessonsWord: ['درسًا', 'lessons'],
   hoursWord: ['ساعة تعلّم للوصول', 'guided hours to reach'],
   youWill: ['ستتمكن من:', "You'll be able to:"],
@@ -90,14 +93,14 @@ const GOALS: [string[], string[]] = [
   ['for travel', 'for work', 'for study', 'for IELTS', 'for yourself'],
 ];
 
-/** Faces on each level's stone: the five Platonic solids, then a brilliant cut. */
-const FACETS: Record<string, number> = {
-  A1: 4,
-  A2: 6,
-  B1: 8,
-  B2: 12,
-  C1: 20,
-  C2: 57,
+/** The metal of each level's medallion: bronze for A, silver for B, gold for C. */
+const METAL: Record<string, Copy> = {
+  A1: ['برونزية', 'Bronze'],
+  A2: ['برونزية', 'Bronze'],
+  B1: ['فضية', 'Silver'],
+  B2: ['فضية', 'Silver'],
+  C1: ['ذهبية', 'Gold'],
+  C2: ['ذهبية', 'Gold'],
 };
 
 const MISTAKES = [
@@ -170,17 +173,6 @@ const WAYS: { icon: IconName; label: Copy }[] = [
   { icon: 'placement', label: ['تحديد المستوى', 'Placement test'] },
 ];
 
-/** Static stand-in for the live orbit (loading, no WebGL, or reduced data). */
-function OrbitStill() {
-  return (
-    <div className="orbit-still" aria-hidden="true">
-      {CEFR_LEVELS.map((l, i) => (
-        <Icon3D key={l} name={`level-${l}`} size={120} eager className={`os os-${i}`} />
-      ))}
-    </div>
-  );
-}
-
 export function Landing() {
   const { lang, pick, num } = useT();
   const L = (c: Copy) => (lang === 'ar' ? c[0] : c[1]);
@@ -195,14 +187,6 @@ export function Landing() {
   const pin = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
-  const [live3d] = useState(() => {
-    try {
-      const c = document.createElement('canvas');
-      return !!(c.getContext('webgl2') || c.getContext('webgl'));
-    } catch {
-      return false;
-    }
-  });
 
   const exerciseTotal = useMemo(() => LESSONS.reduce((n, r) => n + allItemsForLesson(r.lesson).length, 0), []);
   const primaryTo = onboarded ? '/' : '/welcome';
@@ -262,9 +246,9 @@ export function Landing() {
             scrollTrigger: { ...st, pin: false, scrub: true },
           },
         );
-        // each stone turns as its card travels through the viewport
+        // each medallion rocks as its card travels through the viewport
         gsap.to('.lp-level .ico3d', {
-          rotate: 360,
+          rotate: -24,
           ease: 'none',
           scrollTrigger: { ...st, pin: false, scrub: 1.2 },
         });
@@ -345,9 +329,8 @@ export function Landing() {
     <div ref={root} className="lp">
       <header ref={header} className="lp-header">
         <div className="lp-wrap lp-header-row">
-          <Link to="/start" className="brand">
-            <span className="brand-word">طلاقة</span>
-            <span className="brand-latin en">Talaqa</span>
+          <Link to="/start" className="brand" aria-label="Talaqa">
+            <Lockup />
           </Link>
           <div className="row">
             <button className="btn btn-ghost btn-sm" onClick={() => setSettings({ uiLang: rtl ? 'en' : 'ar' })}>
@@ -390,13 +373,7 @@ export function Landing() {
             </ul>
           </div>
           <figure className="lp-orbit-wrap">
-            {live3d ? (
-              <Suspense fallback={<OrbitStill />}>
-                <GemOrbit className="lp-orbit" />
-              </Suspense>
-            ) : (
-              <OrbitStill />
-            )}
+            <MedalOrbit className="lp-orbit" />
             <figcaption className="lp-orbit-caption">{L(C.orbitCaption)}</figcaption>
           </figure>
         </div>
@@ -447,9 +424,9 @@ export function Landing() {
                   <article key={l.id} className="lp-level" style={{ '--lvl': `var(--lvl-${l.id})` } as React.CSSProperties}>
                     <div className="lp-level-top">
                       <Icon3D name={`level-${l.id}`} size={120} />
-                      <div className="lp-facets">
-                        <b className="num">{num(FACETS[l.id])}</b>
-                        <span>{L(C.facets)}</span>
+                      <div className={`lp-facets metal-${l.id[0]}`}>
+                        <span>{L(C.medal)}</span>
+                        <b>{L(METAL[l.id])}</b>
                       </div>
                     </div>
                     <div className="row spread">
@@ -576,8 +553,7 @@ export function Landing() {
       <footer className="lp-footer">
         <div className="lp-wrap lp-footer-row">
           <div className="brand">
-            <span className="brand-word">طلاقة</span>
-            <span className="brand-latin en">Talaqa</span>
+            <Lockup size={40} />
           </div>
           <p className="tiny faint" style={{ maxWidth: 620, margin: 0 }}>
             {L(C.credits)}

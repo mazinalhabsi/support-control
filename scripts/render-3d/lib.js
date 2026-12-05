@@ -51,6 +51,7 @@ export async function init() {
   for (const [name, file] of [
     ['bodoni', 'bodoni-700.ttf'],
     ['kufam', 'kufam-700.ttf'],
+    ['instrument', 'instrument-700.ttf'],
   ]) {
     const buf = await (await fetch(`./.cache/${file}`)).arrayBuffer();
     fonts[name] = opentype.parse(buf);
@@ -148,7 +149,103 @@ export const mat = {
     new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.04, transmission: 1, thickness: 0.12, ior: 1.5, ...o }),
   matte: (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o }),
   glow: (color, intensity = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity) }),
+  /** Polished metals for the medallions: rose bronze, platinum, gold. */
+  metal: (kind, o = {}) => {
+    if (kind === 'silver')
+      return new THREE.MeshPhysicalMaterial({ color: '#e4e6ea', metalness: 1, roughness: 0.2, roughnessMap: brushed, envMapIntensity: 1.25, ...o });
+    if (kind === 'bronze') return mat.brass({ color: '#d29372', envMapIntensity: 1.35, ...o });
+    return mat.brass(o);
+  },
+  /** Translucent enamel fired over an engine-turned (guilloché) plate. */
+  enamel: (color, { lines, lobes = 48, rays = false, metalness = 0.45, ...o } = {}) => {
+    const { map, bump } = guilloche(color, lines, lobes, rays);
+    return new THREE.MeshPhysicalMaterial({
+      color: '#ffffff',
+      map,
+      bumpMap: bump,
+      bumpScale: 2.4,
+      metalness,
+      roughness: 0.26,
+      clearcoat: 1,
+      clearcoatRoughness: 0.02,
+      ...o,
+    });
+  },
 };
+
+/**
+ * An engine-turned plate drawn on a canvas: a rose of overlapping circles
+ * and a finely ruled chapter ring, under a colour that deepens to the rim
+ * the way enamel pools at the edge of its cell. Returns the colour map and
+ * the matching bump map (the cut lines).
+ */
+function guilloche(color, lineColor, lobes, rays) {
+  const n = 1024;
+  const half = n / 2;
+  const draw = (ctx, bumpPass) => {
+    const base = new THREE.Color(color);
+    const hi = base.clone().lerp(new THREE.Color('#ffffff'), 0.22);
+    const lo = base.clone().multiplyScalar(0.42);
+    if (bumpPass) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, n, n);
+    } else {
+      const g = ctx.createRadialGradient(half * 0.8, half * 0.7, 0, half, half, half);
+      g.addColorStop(0, '#' + hi.getHexString());
+      g.addColorStop(0.62, '#' + base.getHexString());
+      g.addColorStop(1, '#' + lo.getHexString());
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, n, n);
+    }
+    const stroke = bumpPass ? 'rgba(255,255,255,0.9)' : lineColor ?? 'rgba(255,255,255,0.34)';
+    ctx.strokeStyle = stroke;
+    if (rays) {
+      // a sunburst from the centre: the mirror field of a proof coin
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 360; i++) {
+        const a = (i / 360) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(half + Math.cos(a) * 30, half + Math.sin(a) * 30);
+        ctx.lineTo(half + Math.cos(a) * 384, half + Math.sin(a) * 384);
+        ctx.stroke();
+      }
+    }
+    // the rose: `lobes` circles whose centres walk round a small orbit
+    ctx.lineWidth = 2;
+    for (let i = 0; i < lobes; i++) {
+      const a = (i / lobes) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(half + Math.cos(a) * 118, half + Math.sin(a) * 118, 262, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // the chapter ring: fine concentric rules near the rim
+    ctx.lineWidth = 1.3;
+    for (let r = 418; r < 500; r += 7) {
+      ctx.beginPath();
+      ctx.arc(half, half, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // sunburst between rose and ring
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 240; i++) {
+      const a = (i / 240) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(half + Math.cos(a) * 384, half + Math.sin(a) * 384);
+      ctx.lineTo(half + Math.cos(a) * 410, half + Math.sin(a) * 410);
+      ctx.stroke();
+    }
+  };
+  const make = (bumpPass) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    draw(c.getContext('2d'), bumpPass);
+    const t = new THREE.CanvasTexture(c);
+    if (!bumpPass) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  return { map: make(false), bump: make(true) };
+}
 
 /* ---------- geometry helpers ---------- */
 

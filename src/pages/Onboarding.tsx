@@ -7,6 +7,7 @@ import type { StringKey } from '../i18n/strings';
 import { useProgress, type Goal } from '../store/progress';
 import { LevelTag } from '../components/ui';
 import { cx } from '../lib/util';
+import { Lockup } from '../components/Logo';
 import { Icon3D, type IconName } from '../components/Icon3D';
 import { SplitText } from '../components/fx/SplitText';
 import { gsap } from '../motion/core';
@@ -68,8 +69,7 @@ export function Onboarding() {
       <div className="onboard-card">
         <div className="row spread" style={{ marginBottom: 16 }}>
           <div className="brand">
-            <span className="brand-word">طلاقة</span>
-            <span className="brand-latin en">Talaqa</span>
+            <Lockup />
           </div>
           <button className="btn btn-ghost btn-sm" onClick={() => setSettings({ uiLang: lang === 'ar' ? 'en' : 'ar' })}>
             <Icon3D name="ex-translate" size={26} eager /> {lang === 'ar' ? 'English' : 'العربية'}

@@ -16,6 +16,7 @@ font() { # $1 = css2 query, $2 = output file
 }
 font 'Bodoni+Moda:opsz,wght@96,700' bodoni-700.ttf
 font 'Kufam:wght@700' kufam-700.ttf
+font 'Instrument+Sans:wght@700' instrument-700.ttf
 if [ ! -f .cache/opentype.module.js ]; then
   curl -fsSL https://registry.npmjs.org/opentype.js/-/opentype.js-1.3.4.tgz | tar -xz -C .cache package/dist/opentype.module.js
   mv .cache/package/dist/opentype.module.js .cache/ && rm -rf .cache/package

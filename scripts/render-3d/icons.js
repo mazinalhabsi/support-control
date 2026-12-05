@@ -2,63 +2,117 @@
 // real glyph outlines, then rendered by lib.shoot() — nothing is traced
 // from stock art. Builders return { obj, view } where view tunes the shot.
 import { THREE, C, mat, mesh, group, rbox, lathe, smoothLathe, tube, roundedRect, extrude, text3d } from './lib.js';
+import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 
 const PI = Math.PI;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-/** Brass wire along every hard edge of `geo` — the cloisonné frame. */
-function wireEdges(geo, radius, material, threshold = 12) {
-  const edges = new THREE.EdgesGeometry(geo, threshold);
-  const pos = edges.attributes.position;
-  const parts = [];
-  const verts = new Map();
-  for (let i = 0; i < pos.count; i += 2) {
-    const a = V(0, 0, 0).fromBufferAttribute(pos, i);
-    const b = V(0, 0, 0).fromBufferAttribute(pos, i + 1);
-    const len = a.distanceTo(b);
-    if (len < 1e-4) continue;
-    const m = mesh(new THREE.CylinderGeometry(radius, radius, len, 12, 1, true), material);
-    m.position.copy(a).add(b).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
-    parts.push(m);
-    for (const v of [a, b]) verts.set(v.toArray().map((x) => x.toFixed(3)).join(), v);
+/* ---------------- the Talaqa mark, as solid shapes ---------------- */
+
+// The logo on its 64-unit grid: a qalam-cut stem, the bowl of ط drawn as a
+// speech bubble, and the counter inside it — the voice. Same path as
+// src/components/Logo.tsx.
+const MARK_BODY = 'M26 21 L32 15 L32 29 L44 29 A10 10 0 0 1 44 49 L12 49 Q20 48.5 26 43 Z';
+const MARK_VOICE = 'M32 35 L44 35 A4 4 0 0 1 44 43 L32 43 Z';
+
+/** SVG path → THREE shapes, centred on the mark's box and `size` units tall. */
+function markShapes(d, size, holes = []) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="${d} ${holes.join(' ')}"/></svg>`;
+  const k = size / 34; // the mark spans y 15..49, x 12..54
+  const fix = (pts) => pts.map((v) => new THREE.Vector2((v.x - 32) * k, (32 - v.y) * k));
+  return new SVGLoader()
+    .parse(svg)
+    .paths.flatMap((p) => SVGLoader.createShapes(p))
+    .map((sh) => {
+      const { shape, holes: hs } = sh.extractPoints(48);
+      const out = new THREE.Shape(fix(shape));
+      out.holes = hs.map((h) => new THREE.Path(fix(h)));
+      return out;
+    });
+}
+
+/* ---------------- level medallions: rank in metal, level in enamel ---------------- */
+
+// Rose bronze for the A levels, platinum for B, gold for C — the rank reads
+// in the metal at any size; the enamel carries the level's own colour and
+// the engine-turning grows finer as the level rises.
+const MEDAL = {
+  A1: { metal: 'bronze', enamel: '#08744f', lobes: 24 },
+  A2: { metal: 'bronze', enamel: '#086c66', lobes: 30 },
+  B1: { metal: 'silver', enamel: '#1f3cb8', lobes: 36 },
+  B2: { metal: 'silver', enamel: '#4a2db0', lobes: 44 },
+  C1: { metal: 'gold', enamel: '#a3183f', lobes: 52 },
+  C2: { metal: 'gold', enamel: '#0f0f12', lobes: 64, lines: 'rgba(226,189,106,0.55)', metalness: 0.15 },
+};
+const ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+function medalBody(metal, r = 1, reeded = false) {
+  const body = mesh(
+    smoothLathe(
+      [
+        [0, -0.11],
+        [r * 0.97, -0.11],
+        [r * 1.03, -0.085],
+        [r * 1.05, -0.03],
+        [r * 1.05, 0.04],
+        [r * 1.035, 0.085],
+        [r * 0.99, 0.105],
+        [r * 0.94, 0.1],
+        [r * 0.915, 0.07],
+        [r * 0.905, 0.05],
+        [0, 0.05],
+      ],
+      160,
+      90,
+    ),
+    metal,
+    { rot: [PI / 2, 0, 0] },
+  );
+  const parts = [body];
+  if (reeded) {
+    const n = 150;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * PI * 2;
+      parts.push(mesh(new THREE.BoxGeometry(0.022, 0.012, 0.15), metal, { pos: [Math.cos(a) * r * 1.052, Math.sin(a) * r * 1.052, -0.005], rot: [0, 0, a] }));
+    }
   }
-  for (const v of verts.values()) parts.push(mesh(new THREE.SphereGeometry(radius * 1.35, 16, 12), material, { pos: v.toArray() }));
   return parts;
 }
 
-/* ---------------- level gems: facets grow with the level ---------------- */
-
-function brilliant(r = 1, facets = 12) {
-  return lathe(
-    [
-      [0, -1.0 * r],
-      [0.98 * r, -0.12 * r],
-      [1.0 * r, 0],
-      [0.64 * r, 0.4 * r],
-      [0, 0.4 * r],
-    ],
-    facets,
-  );
+function levelMedal(level) {
+  const spec = MEDAL[level];
+  const metal = mat.metal(spec.metal);
+  const face = mesh(new THREE.CircleGeometry(0.905, 160), mat.enamel(spec.enamel, { lobes: spec.lobes, lines: spec.lines, metalness: spec.metalness }), { pos: [0, 0, 0.051] });
+  const bead = mesh(new THREE.TorusGeometry(0.58, 0.01, 12, 160), metal, { pos: [0, 0, 0.054] });
+  const code = text3d('instrument', level, 0.38, 0.045, mat.metal(spec.metal, { roughness: 0.1, envMapIntensity: 2.2 }), 0.012);
+  code.position.set(0, 0.05, 0.08);
+  // pips: one polished dome per level reached
+  const count = ORDER.indexOf(level) + 1;
+  const pips = Array.from({ length: count }, (_, i) => {
+    const x = (i - (count - 1) / 2) * 0.1;
+    return mesh(new THREE.SphereGeometry(0.03, 24, 16), metal, { pos: [x, -0.34, 0.06], scale: [1, 1, 0.6] });
+  });
+  const g = group(medalBody(metal), face, bead, code, pips);
+  g.rotation.set(-0.04, 0.2, 0.03);
+  return { obj: g, view: { az: -18, el: 8, fill: 0.78, shadow: 0.2 } };
 }
 
-const LEVELS = {
-  A1: () => new THREE.TetrahedronGeometry(1.1, 0),
-  A2: () => new THREE.BoxGeometry(1.1, 1.1, 1.1),
-  B1: () => new THREE.OctahedronGeometry(1.1, 0),
-  B2: () => new THREE.DodecahedronGeometry(1.0, 0),
-  C1: () => new THREE.IcosahedronGeometry(1.0, 0),
-  C2: () => brilliant(1.0, 12),
-};
-const LEVEL_COLOR = { A1: C.jade, A2: C.verdigris, B1: C.cobalt, B2: C.amethyst, C1: C.garnet, C2: '#22314f' };
-const LEVEL_ROT = { A1: [-0.5, 0.5, 0.25], A2: [0.55, 0.7, 0.1], B1: [0.15, 0.45, 0.12], B2: [0.45, 0.3, 0], C1: [0.3, 0.2, 0.15], C2: [0.12, 0.2, 0.08] };
+/* ---------------- the Talaqa coin (XP) ---------------- */
 
-function levelGem(level) {
-  const geo = LEVELS[level]();
-  const enamel = mat.lacquer(LEVEL_COLOR[level], { flatShading: true, roughness: 0.2, clearcoatRoughness: 0.03, sheen: 0.2 });
-  const g = group(mesh(geo, enamel), wireEdges(geo, level === 'C2' ? 0.022 : 0.03, mat.brass()));
-  g.rotation.set(...LEVEL_ROT[level]);
-  return { obj: g, view: { el: level === 'C2' ? 12 : 18, fill: 0.74, shadow: 0.2 } };
+function talaqaCoin() {
+  const gold = mat.metal('gold');
+  const polished = mat.metal('gold', { roughness: 0.1, envMapIntensity: 1.8 });
+  // two finishes: a matt sunburst field, the mark polished bright in relief
+  const field = mesh(
+    new THREE.CircleGeometry(0.905, 160),
+    mat.enamel('#8a6324', { lobes: 0, rays: true, lines: 'rgba(255,226,160,0.45)', metalness: 1, roughness: 0.42, clearcoat: 0, bumpScale: 1.2 }),
+    { pos: [0, 0, 0.051] },
+  );
+  const mark = mesh(extrude(markShapes(MARK_BODY, 0.98, [MARK_VOICE]), 0.06, 0.018), polished, { pos: [0.02, 0, 0.056] });
+  const voice = mesh(extrude(markShapes(MARK_VOICE, 0.98), 0.03, 0.006), mat.lacquer('#0e9f6e', { roughness: 0.16, clearcoatRoughness: 0.02 }), { pos: [0.02, 0, 0.056] });
+  const g = group(medalBody(gold, 1, true), field, mark, voice);
+  g.rotation.set(-0.06, 0.24, 0.05);
+  return { obj: g, view: { az: -18, el: 8, fill: 0.8, shadow: 0.2 } };
 }
 
 /* ---------------- sections ---------------- */
@@ -490,16 +544,6 @@ function flame() {
   return { obj: group(outer, halo, dish, foot), view: { el: 14, fill: 0.78 } };
 }
 
-function amberJewel() {
-  const geo = lathe([[0, -1.05], [0.42, -0.62], [0.6, -0.1], [0.5, 0.35], [0.22, 0.7], [0, 0.82]], 10);
-  const stone = mesh(geo, mat.lacquer(C.amber, { flatShading: true, roughness: 0.12, clearcoatRoughness: 0.02, emissive: C.amber, emissiveIntensity: 0.12 }));
-  const cap = mesh(smoothLathe([[0, 0.98], [0.2, 0.9], [0.24, 0.76], [0.2, 0.68], [0, 0.66]], 48), mat.brass());
-  const ring = mesh(new THREE.TorusGeometry(0.12, 0.035, 12, 32), mat.brass(), { pos: [0, 1.1, 0] });
-  const g = group(stone, cap, ring);
-  g.rotation.set(0, 0.2, 0.18);
-  return { obj: g, view: { el: 14 } };
-}
-
 function hourglass() {
   const brass = mat.brass();
   const plate = (y) => mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.12, 72), mat.lacquer(C.night), { pos: [0, y, 0] });
@@ -683,12 +727,12 @@ function pencil() {
 }
 
 export const ICONS = {
-  'level-A1': () => levelGem('A1'),
-  'level-A2': () => levelGem('A2'),
-  'level-B1': () => levelGem('B1'),
-  'level-B2': () => levelGem('B2'),
-  'level-C1': () => levelGem('C1'),
-  'level-C2': () => levelGem('C2'),
+  'level-A1': () => levelMedal('A1'),
+  'level-A2': () => levelMedal('A2'),
+  'level-B1': () => levelMedal('B1'),
+  'level-B2': () => levelMedal('B2'),
+  'level-C1': () => levelMedal('C1'),
+  'level-C2': () => levelMedal('C2'),
   today: astrolabe,
   learn: books,
   review: cards,
@@ -706,7 +750,7 @@ export const ICONS = {
   sprint: stopwatch,
   spelling: pen,
   streak: flame,
-  xp: amberJewel,
+  xp: talaqaCoin,
   goal: hourglass,
   accuracy: target,
   trophy,

@@ -23,18 +23,19 @@ Talaqa is a complete, offline-capable web app: a CEFR-aligned curriculum, a mode
 | **Motivation** | XP, daily goal, streaks, 14 achievements, weekly activity, per-skill accuracy |
 | **Platform** | bilingual UI (Arabic RTL / English LTR), light/dark themes, mobile-first, installable PWA with offline support, backup export/import |
 | **Studio** | five more ways to learn from your own material: **role-play** (take a part in a lesson dialogue, fading hints, spoken or typed), **shadowing** (echo each line), **hands-free listening** (word → recall pause → meaning, for commutes), **word sprint** (60-second right/wrong game with combos) and **spelling bee** |
-| **Landing page** | public front door at `#/start`: a live three.js orbit of the six level gems, a live mini-exercise, a pinned A1→C2 scroll journey, Arabic-speaker mistakes, method timeline, a marquee of every learning mode, feature bento |
-| **Design** | a "studio" identity: ink on a neutral sweep, an accent that takes the enamel colour of the learner's current level, lit rooms for every hero, 61 modelled 3D objects that replace every icon, Alexandria / Bricolage Grotesque display type with Readex Pro for reading, light and dark themes designed separately |
+| **Landing page** | public front door at `#/start`: an orbit of the six level medallions around the Talaqa coin, a live mini-exercise, a pinned A1→C2 scroll journey, Arabic-speaker mistakes, method timeline, a marquee of every learning mode, feature bento |
+| **Design** | a "studio" identity: ink on a neutral sweep, an accent that takes the enamel colour of the learner's current level, lit rooms for every hero, 61 modelled 3D objects that replace every icon, a logo drawn for the platform, Beiruti / Instrument Sans display type with Readex Pro for reading, one window material for every pane, light and dark themes designed separately |
 | **Motion** | GSAP for timelines and scroll (page & exercise transitions, flashcard flip, count-ups, confetti, sparks), Motion for springs and layout (sliding rail and tab pills, bottom sheet, achievement island), Lenis smooth scrolling synced to ScrollTrigger, haptics on phones — all switchable via *Profile → Motion* and the OS reduced-motion setting |
 
 ### Visual design · الهوية البصرية
 
 The look is built from the subject, not from a template:
 
-- **Palette**: ink and white on a quiet neutral sweep (near-black in dark mode). The only colours are the six level enamels (emerald, teal, cobalt, violet, ruby, gold), and the interface accent *is* the enamel of the level you are in: the whole app turns from emerald to gold as you climb from A1 to C2. Every hero is a dark "lit room" tinted by its level, with the level's gem standing under a spotlight.
-- **Levels as gems**: A1 is a tetrahedron (4 faces), then a cube, an octahedron, a dodecahedron and an icosahedron, up to a 57-facet brilliant cut for C2. The more you master, the more facets your stone has. They orbit live on the landing page and sit on a lit shelf on *Today*.
+- **Palette**: ink and white on a quiet neutral sweep (near-black in dark mode). The only colours are the six level enamels (emerald, teal, cobalt, violet, ruby, gold), and the interface accent *is* the enamel of the level you are in: the whole app turns from emerald to gold as you climb from A1 to C2. Every hero is a dark "lit room" tinted by its level, with the level's medallion standing under a spotlight.
+- **Logo**: the letter ط, the first of طلاقة, drawn as a speech bubble: a qalam-cut stem, the bowl as the bubble, a kashida sweep for its tail, and the counter inside it, the *voice*, cut out and filled with the colour of your level. It is in `src/components/Logo.tsx`, the favicon, and in relief on the gold Talaqa coin that stands for XP.
+- **Levels as medallions**: each level is an engine-turned enamel medal in its colour with its code in polished metal: rose bronze for A1–A2, platinum for B1–B2, gold for C1–C2 (C2 in black enamel). The guilloché grows finer and a pip is added at every level. They circle the Talaqa coin on the landing page and stand on a lit shelf on *Today*.
 - **3D objects, made here**: 61 objects are modelled in code and rendered offline with three.js (`scripts/render-3d/`): an astrolabe for *Today*, a metronome for practice, a wax seal with ط for your profile, a gramophone for audio, a turtle for slow playback, an ear trumpet for listening, a balance for true/false, a magnifier for error hunts, jade and garnet medallions for right and wrong, enamel cameos for dialogue speakers. Metals are lit in a jeweller's light box so brass reads gold on every face. No icon packs and no emoji: the few tiny controls (arrows, close, play) use Talaqa's own drawn glyphs.
-- **Type**: Alexandria for Arabic display, Bricolage Grotesque for English display and numerals, Readex Pro for everything people read (it extends Lexend, a family designed for reading ease, to Arabic, so Arabic and English share one reading face), Geist Mono for small labels, and Gentium for IPA, the way dictionaries set it. Latin display is set tight; Arabic is never letter-spaced.
+- **Type**: Beiruti for Arabic display (self-hosted, so it can be scaled to sit level with the Latin: its x-height is 0.41 against Instrument Sans' 0.51), Instrument Sans for English display and numerals, Readex Pro for everything people read (it extends Lexend, a family designed for reading ease, to Arabic, so Arabic and English share one reading face), Geist Mono for small labels, and Gentium for IPA, the way dictionaries set it. Latin display is set tight; Arabic is never letter-spaced.
 - **Layout**: a labelled side rail on desktop (every 3D icon has its name, grouped into the daily loop and the reference shelves, with streak, goal and XP at the foot); a status capsule, a floating tab bar and a spring bottom sheet on phones. Pages open on display-size headings, the Today page is a bento of large numerals, the course is a timeline of lessons under a lit room for the level, and the library has typographic book covers.
 
 ### Motion design · الحركة
@@ -91,7 +92,7 @@ src/
     speech.ts         # TTS + speech recognition wrappers
   store/progress.ts   # zustand store persisted to localStorage (crash-safe)
   components/         # UI kit, lesson parts, exercise engine (Exercises.tsx, Session.tsx), Icon3D
-    fx/               # GemOrbit (three.js), SplitText, ScrollReveal, CountUp, RotatingText, Spotlight/Magnet, sparks & confetti
+    fx/               # MedalOrbit, SplitText, ScrollReveal, CountUp, RotatingText, Spotlight/Magnet, sparks & confetti
   assets/3d/          # the rendered 3D objects (WebP)
   motion/             # GSAP registration, Lenis smooth scroll, reduced-motion switch, motion hooks
   pages/              # Landing, Dashboard, Course, Lesson, Review, Practice, Pronunciation, Library…
@@ -135,4 +136,4 @@ What this version deliberately does **not** do yet — and what would come next:
 - Spaced repetition: [FSRS](https://github.com/open-spaced-repetition/fsrs4anki) algorithm (v4.5 default parameters).
 - Animation: [GSAP](https://gsap.com), [Lenis](https://lenis.dev) and [Motion](https://motion.dev); effects adapted from [React Bits](https://reactbits.dev) (MIT + Commons Clause © David Haz). Details in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - 3D: original objects modelled and rendered with [three.js](https://threejs.org); small control glyphs drawn for this project.
-- Fonts: Alexandria, Bricolage Grotesque, Readex Pro, Geist Mono, Gentium Book Plus (interface); Bodoni Moda and Kufam (letterforms extruded in the 3D objects).
+- Fonts: Beiruti (self-hosted), Instrument Sans, Readex Pro, Geist Mono, Gentium Book Plus (interface); Bodoni Moda, Kufam and Instrument Sans (letterforms extruded in the 3D objects).
