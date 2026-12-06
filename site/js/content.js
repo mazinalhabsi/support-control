@@ -11,8 +11,11 @@ import { LEVEL_NOTES } from "../content/level-notes.js";
 export const C = { levels: [], lessons: [], byId: new Map(), units: new Map(), vocab: new Map(), readings: [], pron: [], cando: CANDO, ready: false };
 
 export async function loadContent() {
+  // The single-file build (tools/build-single.mjs) embeds the data in <script id="tq-data">.
+  const tag = document.getElementById("tq-data");
+  const embedded = tag ? JSON.parse(tag.textContent) : {};
   const [course, readings, pron] = await Promise.all(
-    ["data/course.json", "data/readings.json", "data/pronunciation.json"].map(u => fetch(u).then(r => {
+    ["data/course.json", "data/readings.json", "data/pronunciation.json"].map(u => embedded[u] || fetch(u).then(r => {
       if (!r.ok) throw new Error(u + " " + r.status);
       return r.json();
     }))

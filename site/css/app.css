@@ -177,5 +177,6 @@ textarea.field{min-height:120px;resize:vertical;line-height:1.6}
 details>summary{cursor:pointer;font-weight:600;min-height:32px}
 .skeleton{height:120px;border-radius:var(--r);background:linear-gradient(90deg,var(--sheet2),var(--sheet3),var(--sheet2));background-size:200% 100%;animation:sk 1.4s linear infinite}
 @keyframes sk{to{background-position:-200% 0}}
-@media(max-width:600px){.ladder{gap:5px}.rung small{font-size:11px}.item{padding:10px 12px}.match{gap:6px}.score{grid-template-columns:6.5em minmax(0,1fr) 2.2em}.btn{padding:0 16px}}
+@media(max-width:600px){.ladder{gap:5px}.rung small{font-size:10.5px;white-space:normal;line-height:1.2;min-height:2.4em;text-wrap:balance}.item{padding:10px 12px}.match{gap:6px}.score{grid-template-columns:6.5em minmax(0,1fr) 2.2em}.btn{padding:0 16px}}
+@media(max-width:360px){.rung small{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

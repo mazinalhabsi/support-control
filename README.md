@@ -6,6 +6,9 @@ Academic review of the Talaqa English platform (A1–C2, for Arabic speakers) an
 mastery gating, adaptive placement and level-exit tests on one IRT scale, spaced review, graded reading, a writing
 checker, an AI conversation partner and a pronunciation lab. Open `site/index.html` through any static server.
 
+**Single file:** `dist/talaqa.html` is the whole app in one HTML file (about 0.9 MB) for easy upload to any host,
+or to open straight from disk. It is generated: edit `site/`, then run `node tools/build-single.mjs`.
+
 ## Read first
 
 | Document | Contents |
@@ -49,6 +52,9 @@ tools/
   build-curriculum.js regenerate placement/curriculum.js
   build-site.js       copy shared data and the test engine into site/
   validate-content.mjs schema check of every lesson, exercise, reading and can-do statement in site/
+  build-single.mjs    join site/ into dist/talaqa.html (CSS, scripts, modules and data inlined)
+dist/
+  talaqa.html         generated single-file build of site/
 ```
 
 ## Commands (Node 18+)
@@ -60,6 +66,7 @@ node tools/simulate.js 3000
 node tools/audit-course.js
 node tools/build-site.js
 node tools/validate-content.mjs   # 80 lessons, 831 exercises, 16 readings, 48 can-do statements
+node tools/build-single.mjs       # writes dist/talaqa.html
 ```
 
 Open `placement/index.html` in a browser to take the standalone test (v2 includes the same test at `#test-placement`). Item difficulties are provisional expert estimates until the pilot calibration described in the spec is done; results are for choosing a starting point, not for certification.
