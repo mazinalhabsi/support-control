@@ -4400,7 +4400,7 @@ Pages.deptStock = async (ctx) => {
     if (!ctx.alive()) return;
     const units = list.reduce((s, d) => s + d.units, 0), deps = Data.list('departments');
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ title: 'عهدة الإدارات', sub: 'ما بحوزة كل إدارة من أجهزة وأصناف صُرفت من المخزن', illu: 'building', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary" data-move="issue">${UI.icon('upload')} صرف لإدارة</button><button class="btn btn-ok" data-act="dret">${UI.icon('undo')} إرجاع إلى المخزن</button><button class="btn" data-act="dtr">${UI.icon('swap')} نقل بين إدارتين</button>` : ''}<a class="btn btn-ghost" href="#/inventory/report">${UI.icon('chart')} تقرير شامل</a>` })}
+      ${UI.pageHead({ title: 'عهدة الإدارات', sub: 'ما بحوزة كل إدارة من أجهزة وأصناف صُرفت من المخزن', illu: 'building', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary cx-hb" data-move="issue">${UI.icon('cx-issue')} صرف لإدارة</button><button class="btn btn-ok cx-hb" data-act="dret">${UI.icon('cx-return')} إرجاع إلى المخزن</button><button class="btn cx-hb cx-t-xfer" data-act="dtr">${UI.icon('cx-transfer')} نقل بين إدارتين</button>` : ''}<a class="btn btn-ghost" href="#/inventory/report">${UI.icon('chart')} تقرير شامل</a>` })}
       ${cbar}
       <div class="kpis">
         ${UI.kpi({ label: 'إدارات لديها عهدة', icon: 'building', tone: 'violet', value: list.length })}
@@ -4413,7 +4413,7 @@ Pages.deptStock = async (ctx) => {
         ${UI.panel({ title: 'ملخص سريع', icon: 'info', body: html`<dl class="kv"><dt>${UI.icon('building')} أعلى إدارة</dt><dd>${Data.nameOf('departments', list[0].departmentId, '—')} (${arCount(list[0].units, AR.item)})</dd><dt>${UI.icon('layers')} متوسط لكل إدارة</dt><dd>${fmtNum(Math.round(units / list.length))}</dd><dt>${UI.icon('clipboard')} عهد أفراد</dt><dd>${fmtNum(loans.length)}</dd><dt>${UI.icon('alert')} إدارات بلا عهدة</dt><dd>${fmtNum(Math.max(0, deps.length - list.length))}</dd></dl>` })}
       </div>
       <div class="grid g-3 mt stagger">${list.map((d) => html`<a class="wh" href="#/inventory/departments/${d.departmentId}"><div class="wh-head">${UI.illu('box')}<div class="grow"><b>${Data.nameOf('departments', d.departmentId, 'غير محدد')}</b><div class="t-sub">${arCount(d.skus, AR.item)} بعهدتها</div></div></div><div class="row" style="justify-content:space-between"><span class="faint small">إجمالي الوحدات</span><b style="font-family:var(--f-display);font-size:20px">${fmtNum(d.units)}</b></div><div class="shelf tone-${TONES[0]}"><i style="width:${Math.max(3, (d.units / Math.max(1, list[0].units)) * 100).toFixed(1)}%"></i></div></a>`)}</div>`
-      : UI.empty({ illu: 'box', title: 'لا توجد عهد للإدارات بعد', text: 'عند صرف أي صنف من المخزن إلى إدارة تُسجَّل الكمية في عهدتها تلقائياً.', action: Auth.can('inventory.move') ? html`<button class="btn btn-primary" data-move="issue">${UI.icon('upload')} صرف لإدارة</button>` : '' })}`);
+      : UI.empty({ illu: 'box', title: 'لا توجد عهد للإدارات بعد', text: 'عند صرف أي صنف من المخزن إلى إدارة تُسجَّل الكمية في عهدتها تلقائياً.', action: Auth.can('inventory.move') ? html`<button class="btn btn-primary cx-hb" data-move="issue">${UI.icon('cx-issue')} صرف لإدارة</button>` : '' })}`);
     if (Pages.ctInject) await Pages.ctInject(ctx);
     UI.hydrate(ctx.view);
   };
@@ -5661,7 +5661,7 @@ Pages.deptDetail = async (ctx) => {
     const rowOf = new Map(rows.map((r) => [r.itemId, r])), DG = CMG.groups(rows.map((r) => [r.itemId, r.qty]), items), dk = (g) => `dd|${id}|${g.key}`;
     const itemLine = (r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف' }; return html`<div class="list-row unit-item" data-device="${r.itemId}" role="button" tabindex="0"><div class="grow ellipsis"><b dir="auto">${it.id ? DNM.model(it) : it.name}</b><div class="t-sub">${it.id ? DNM.brand(it) : ''}</div></div>${QSTEP.dept(id, r.itemId, r.qty, r.unitId || '')}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}" data-qunit="${esc(r.unitId)}"`) : ''}${UI.icon('eye')}${CACT.can() ? CACT.bar({ itemId: r.itemId, dep: id, at: `u:${r.unitId}` }) : ''}</div>`; };
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ crumbs: html`<a href="#/inventory/departments">عهدة الإدارات</a>${UI.icon('chevron-left')}<span>${name}</span>`, title: `عهدة ${name}`, sub: `${arCount(rows.length, AR.item)} بإجمالي ${fmtNum(units)} وحدة — ${fmtNum(tree.length)} قسم و${fmtNum(officeCount)} مكتب`, illu: 'building', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary" data-move="issue" data-dept="${id}">${UI.icon('upload')} صرف جديد</button><button class="btn btn-ok" data-act="dret">${UI.icon('undo')} إرجاع</button><button class="btn" data-act="dtr">${UI.icon('swap')} نقل لإدارة</button>` : ''}${OrgScope.covers(id) ? html`<button class="btn btn-soft" data-act="addunit">${UI.icon('plus')} أقسام ومكاتب</button>` : ''}<button class="btn btn-ghost" data-scanfor="lookup">${UI.icon('search')} بحث بالشفرة</button><button class="btn btn-ghost" data-act="print">${UI.icon('print')} كشف العهدة</button><button class="btn btn-ghost" data-act="xls">${UI.icon('download')} Excel</button>` })}
+      ${UI.pageHead({ crumbs: html`<a href="#/inventory/departments">عهدة الإدارات</a>${UI.icon('chevron-left')}<span>${name}</span>`, title: `عهدة ${name}`, sub: `${arCount(rows.length, AR.item)} بإجمالي ${fmtNum(units)} وحدة — ${fmtNum(tree.length)} قسم و${fmtNum(officeCount)} مكتب`, illu: 'building', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary cx-hb" data-move="issue" data-dept="${id}">${UI.icon('cx-issue')} صرف جديد</button><button class="btn btn-ok cx-hb" data-act="dret">${UI.icon('cx-return')} إرجاع إلى المخزن</button><button class="btn cx-hb cx-t-xfer" data-act="dtr">${UI.icon('cx-transfer')} نقل لإدارة</button>` : ''}${OrgScope.covers(id) ? html`<button class="btn btn-soft" data-act="addunit">${UI.icon('plus')} أقسام ومكاتب</button>` : ''}<button class="btn btn-ghost" data-scanfor="lookup">${UI.icon('search')} بحث بالشفرة</button><button class="btn btn-ghost" data-act="print">${UI.icon('print')} كشف العهدة</button><button class="btn btn-ghost" data-act="xls">${UI.icon('download')} Excel</button>` })}
       ${cbar}
       <div class="kpis">
         ${UI.kpi({ label: 'إجمالي الوحدات', icon: 'layers', tone: 'sky', value: units })}
@@ -5674,7 +5674,7 @@ Pages.deptDetail = async (ctx) => {
       <div class="grid g-side mt">
         <div class="stack">
           ${UI.panel({ title: 'التوزيع على الأقسام والمكاتب', icon: 'building', sub: 'اضغط القسم لعرض مكاتبه وما بداخلها', body: tree.length ? html`<div class="unit-tree">${tree.map((s) => { const secUnits = s.offices.reduce((a, o) => a + ((unitData.byUnit.get(o.id) || {}).units || 0), 0), open = st.open.has(s.id); return html`<div class="unit-sec ${open ? 'open' : ''}"><button type="button" class="unit-head" data-sec="${s.id}">${UI.icon(open ? 'chevron-down' : 'chevron-left')}<span class="icon3d unit-ic tone-${s.tone || (UNIT_TYPES[s.type] || UNIT_TYPES.section).tone}" style="width:38px;height:38px">${UI.icon(s.icon || (UNIT_TYPES[s.type] || UNIT_TYPES.section).icon)}</span><b>${s.name}</b><span class="faint small">${arCount(s.offices.length, AR.item).replace('صنف', 'مكتب').replace('أصناف', 'مكاتب')}</span><span class="unit-count">${fmtNum(secUnits)}</span></button>${open ? html`<div class="unit-offices">${s.offices.length ? s.offices.map((o) => { const u = unitData.byUnit.get(o.id) || { units: 0 }, list = unitRows(o.id); return html`<div class="unit-office"><div class="uo-head tone-${o.tone || (UNIT_TYPES[o.type] || UNIT_TYPES.office).tone}"><span class="uo-ic">${UI.icon(o.icon || (UNIT_TYPES[o.type] || UNIT_TYPES.office).icon)}</span><b>${o.name}</b><span class="unit-count">${fmtNum(u.units)}</span>${OrgScope.covers(id, o.id) ? html`<button class="icon-btn" style="width:28px;height:28px" data-editunit="${o.id}" aria-label="تعديل">${UI.icon('edit')}</button><button class="icon-btn" style="width:28px;height:28px" data-delunit="${o.id}" aria-label="حذف">${UI.icon('trash')}</button>` : ''}</div>${list.length ? html`<div class="list">${list.map(itemLine)}</div>` : html`<p class="faint small" style="padding:6px 10px">لا توجد عهدة في هذا المكتب</p>`}</div>`; }) : html`<p class="faint small" style="padding:8px 12px">لا توجد مكاتب في هذا القسم${OrgScope.covers(id, s.id) ? html` — <button class="btn btn-ghost btn-sm" data-addoffice="${s.id}">${UI.icon('plus')} إضافة مكاتب</button>` : ''}</p>`}${OrgScope.covers(id, s.id) ? html`<div class="row" style="padding:6px 10px"><button class="btn btn-ghost btn-sm" data-addoffice="${s.id}">${UI.icon('plus')} إضافة مكاتب</button><button class="btn btn-ghost btn-sm" data-editunit="${s.id}">${UI.icon('edit')} تعديل القسم</button><button class="btn btn-ghost btn-sm" data-delunit="${s.id}">${UI.icon('trash')} حذف القسم</button></div>` : ''}</div>` : ''}</div>`; })}</div>` : UI.empty({ illu: 'network', title: 'لم تُقسَّم هذه الإدارة بعد', text: 'أضف الأقسام الرئيسية ثم المكاتب داخل كل قسم لتوزيع العهدة عليها.', action: OrgScope.covers(id) ? html`<button class="btn btn-primary" data-act="addunit">${UI.icon('plus')} إضافة أقسام</button>` : '' }) })}
-          ${UI.panel({ title: 'كل أصناف الإدارة', icon: 'box', flush: st.view !== 'grid', tools: html`${Auth.can('inventory.move') ? html`<button class="btn btn-sm btn-soft" data-act="bulk">${UI.icon('swap')} نقل المحدد</button>` : ''}<div class="seg sm">${[['list', 'قائمة', 'menu'], ['grid', 'شبكة', 'grid']].map(([k, l, ic]) => html`<label><input type="radio" name="devview" value="${k}"${st.view === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>`, body: st.view === 'grid' ? (rows.length ? html`${CMG.nav(DG, dk)}<div class="cm-dgrps">${DG.map((g) => html`<section class="cm-dg${CMG.shut(dk(g)) ? ' shut' : ''}" data-cmg="${dk(g)}">${CMG.head(g, dk(g))}${(g.subs || [g]).map((x) => html`${g.subs ? CMG.subHead(x) : ''}<div class="dev-grid">${x.rows.map(([iid]) => rowOf.get(iid)).map((r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف', categoryId: '' }; return html`<div class="qe-host">${CACT.card(it, r.qty, { itemId: r.itemId, dep: id })}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}"`) : ''}</div>`; })}</div>`)}</section>`)}</div>` : UI.empty({ illu: 'box', title: 'لا توجد عهدة لهذه الإدارة', text: 'اصرف صنفاً من المخزن إلى هذه الإدارة.' })) : rows.length ? html`<div class="dd-nav">${CMG.nav(DG, dk)}</div><div class="table-wrap"><table class="table"><thead><tr><th style="width:36px"></th><th>الصنف</th><th>التصنيف</th><th>الكمية</th><th>الموزّع</th><th></th></tr></thead>${DG.map((g) => html`<tbody class="cm-dgb${CMG.shut(dk(g)) ? ' shut' : ''}" data-cmg="${dk(g)}"><tr class="cm-dgr"><td colspan="6">${CMG.head(g, dk(g))}</td></tr>${g.rows.map(([iid]) => rowOf.get(iid)).map((r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف', sku: '' }, dist = unitData.rows.filter((x) => x.itemId === r.itemId).reduce((a, x) => a + x.qty, 0); return html`<tr><td><input type="checkbox" data-sel="${r.itemId}" aria-label="تحديد"></td><td><button type="button" class="t-title link-title" data-device="${r.itemId}">${UI.illu(itemIllu(it))}<div><div dir="auto">${it.id ? DNM.model(it) : it.name}</div><div class="t-sub" style="text-align:start">${it.id ? DNM.brand(it) : ''}</div></div></button></td><td>${CMG.kindName(g, r.itemId, it) || '—'}</td><td>${QSTEP.dept(id, r.itemId, r.qty)}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}"`) : ''}</td><td>${dist >= r.qty ? UI.chip('teal', 'موزّع بالكامل') : UI.chip('amber', `${fmtNum(dist)} من ${fmtNum(r.qty)}`)}</td><td class="nowrap">${Auth.can('inventory.move') ? html`<button class="btn btn-ghost btn-sm" data-assign="${r.itemId}" data-name="${it.name}">${UI.icon('pin')} توزيع</button><button class="btn btn-ghost btn-sm" data-xfer="${r.itemId}">${UI.icon('swap')} نقل</button><button class="btn btn-ghost btn-sm" data-swap="${r.itemId}">${UI.icon('refresh')} استبدال</button><button class="btn btn-ghost btn-sm" data-maint="${r.itemId}">${UI.icon('tools')} صيانة</button><button class="btn btn-ghost btn-sm" data-ret="${r.itemId}">${UI.icon('undo')}</button>` : ''}</td></tr>`; })}</tbody>`)}</table></div>` : html`<div class="panel-body">${UI.empty({ illu: 'box', title: 'لا توجد عهدة لهذه الإدارة', text: 'اصرف صنفاً من المخزن إلى هذه الإدارة لتظهر هنا.' })}</div>` })}
+          ${UI.panel({ title: 'كل أصناف الإدارة', icon: 'box', flush: st.view !== 'grid', tools: html`${Auth.can('inventory.move') ? html`<button class="btn btn-sm btn-soft" data-act="bulk">${UI.icon('swap')} نقل المحدد</button>` : ''}<div class="seg sm">${[['list', 'قائمة', 'menu'], ['grid', 'شبكة', 'grid']].map(([k, l, ic]) => html`<label><input type="radio" name="devview" value="${k}"${st.view === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>`, body: st.view === 'grid' ? (rows.length ? html`${CMG.nav(DG, dk)}<div class="cm-dgrps">${DG.map((g) => html`<section class="cm-dg${CMG.shut(dk(g)) ? ' shut' : ''}" data-cmg="${dk(g)}">${CMG.head(g, dk(g))}${(g.subs || [g]).map((x) => html`${g.subs ? CMG.subHead(x) : ''}<div class="dev-grid">${x.rows.map(([iid]) => rowOf.get(iid)).map((r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف', categoryId: '' }; return html`<div class="qe-host">${CACT.card(it, r.qty, { itemId: r.itemId, dep: id })}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}"`) : ''}</div>`; })}</div>`)}</section>`)}</div>` : UI.empty({ illu: 'box', title: 'لا توجد عهدة لهذه الإدارة', text: 'اصرف صنفاً من المخزن إلى هذه الإدارة.' })) : rows.length ? html`<div class="dd-nav">${CMG.nav(DG, dk)}</div><div class="table-wrap"><table class="table"><thead><tr><th style="width:36px"></th><th>الصنف</th><th>التصنيف</th><th>الكمية</th><th>الموزّع</th><th></th></tr></thead>${DG.map((g) => html`<tbody class="cm-dgb${CMG.shut(dk(g)) ? ' shut' : ''}" data-cmg="${dk(g)}"><tr class="cm-dgr"><td colspan="6">${CMG.head(g, dk(g))}</td></tr>${g.rows.map(([iid]) => rowOf.get(iid)).map((r) => { const it = items.get(r.itemId) || { name: 'صنف محذوف', sku: '' }, dist = unitData.rows.filter((x) => x.itemId === r.itemId).reduce((a, x) => a + x.qty, 0); return html`<tr><td><input type="checkbox" data-sel="${r.itemId}" aria-label="تحديد"></td><td><button type="button" class="t-title link-title" data-device="${r.itemId}">${UI.illu(itemIllu(it))}<div><div dir="auto">${it.id ? DNM.model(it) : it.name}</div><div class="t-sub" style="text-align:start">${it.id ? DNM.brand(it) : ''}</div></div></button></td><td>${CMG.kindName(g, r.itemId, it) || '—'}</td><td>${QSTEP.dept(id, r.itemId, r.qty)}${QEDIT.canDept() ? QEDIT.pen(`data-qdept="${esc(r.itemId)}" data-qdep="${esc(id)}"`) : ''}</td><td>${dist >= r.qty ? UI.chip('teal', 'موزّع بالكامل') : UI.chip('amber', `${fmtNum(dist)} من ${fmtNum(r.qty)}`)}</td><td class="nowrap">${Auth.can('inventory.move') ? html`${CXI.rowActs(r.itemId, it.name)}` : ''}</td></tr>`; })}</tbody>`)}</table></div>` : html`<div class="panel-body">${UI.empty({ illu: 'box', title: 'لا توجد عهدة لهذه الإدارة', text: 'اصرف صنفاً من المخزن إلى هذه الإدارة لتظهر هنا.' })}</div>` })}
         </div>
         <div class="stack">
           ${await QFIX.deptPanel(id)}
@@ -21200,7 +21200,7 @@ Pages.custodyMap = async (ctx) => {
     if (!WS.canEdit()) return '';
     if (kind === 'ws') return html`<button type="button" class="btn btn-ghost btn-sm" data-wsunlink="${id}" title="يبقى في المكتب مشتركاً">${UI.icon('x')} فك الربط</button>`;
     if (kind === 'shared') { const ws = wsList.filter((w) => w.unitId === st.at.slice(2)); return ws.length ? html`<button type="button" class="btn btn-ghost btn-sm" data-wslink="${id}">${UI.icon('monitor')} ربط بمحطة</button>` : ''; }
-    if (kind === 'pool') return html`<button type="button" class="btn btn-ghost btn-sm" data-dllend="${id}">${UI.icon('clock')} استخدام مؤقت</button>`;
+    if (kind === 'pool') return html`<button type="button" class="btn btn-ghost btn-sm" data-dllend="${id}">${UI.icon('cx-temp')} استخدام مؤقت</button>`;
     return '';
   };
   const devs = (map, mode, kind) => {
@@ -26321,10 +26321,10 @@ const DNM = {
    الإرجاع من مكتب أو محطة يُنقص رصيدهما أيضاً حتى تبقى الأرقام متطابقة. */
 const CACT = {
   can: () => Auth.can('inventory.move'),
-  ACTS: [['ret', 'undo', 'إرجاع إلى المخزن'], ['xfer', 'swap', 'نقل إلى قسم أو إدارة أخرى'], ['swap', 'refresh', 'استبدال بجهاز آخر'], ['maint', 'tools', 'إرسال للصيانة']],
+  ACTS: [['ret', 'cx-return', 'إرجاع إلى المخزن'], ['xfer', 'cx-transfer', 'نقل إلى قسم أو إدارة أخرى'], ['swap', 'cx-replace', 'استبدال بجهاز آخر'], ['maint', 'cx-maint', 'إرسال للصيانة']],
   bar({ itemId, dep = '', at = '' }, inline = false) {
     if (!itemId) return '';
-    return html`<span class="cact${inline ? ' inl' : ''}" data-cact-item="${itemId}" data-cact-dep="${dep}" data-cact-at="${at || ''}">${CACT.ACTS.map(([k, ic, l]) => html`<button type="button" data-cact="${k}" title="${l}" aria-label="${l}">${UI.icon(ic)}</button>`)}</span>`;
+    return html`<span class="cact${inline ? ' inl' : ''}" data-cact-item="${itemId}" data-cact-dep="${dep}" data-cact-at="${at || ''}">${CACT.ACTS.map(([k, ic, l]) => html`<button type="button" class="cx-b cx-t-${k}" data-cact="${k}" title="${l}" aria-label="${l}">${UI.icon(ic)}${inline && k === 'ret' ? html`<span>إرجاع</span>` : ''}</button>`)}</span>`;
   },
   card(it, qty, ctx) { return html`<div class="cact-host">${UI.deviceCard(it.id ? { ...it, name: DNM.model(it), brand: DNM.brand(it), model: '', _ill: itemIllu(it) } : it, qty)}${CACT.can() ? CACT.bar(ctx) : ''}</div>`; },
   async where(at) {
@@ -36514,6 +36514,7 @@ const IRX = {
       actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'استعادة', kind: 'primary', icon: 'undo', submit: true, handler: async (form) => {
         const fv = UI.formValues(form), ret = calc(form); if (!ret) throw new AppError('حدد الأجهزة أو الكميات العائدة إلى المخزن');
         if (!Data.c.warehouses.get(fv.warehouseId)) throw new AppError('اختر المخزن المستلم');
+        if (!(await IRX.confirm(form, rows, departmentId))) return false;
         const status = fv.condition === 'يحتاج صيانة' ? 'maintenance' : fv.condition === 'تالف' ? 'retired' : 'in_store', lines = [];
         for (const [i, r] of rows.entries()) {
           const picks = [...form.querySelectorAll(`[data-rtu][data-row="${i}"]:checked`)].map((x) => x.dataset.rtu), qi = form.querySelector(`[data-rtq="${i}"]`);
@@ -36571,6 +36572,80 @@ const IRX = {
     }, 350);
     return pr;
   };
+}
+
+/* ══════════ الجولة 101: أيقونات عمليات العهدة بدلالتها وألوانها، والإرجاع إلى المخزن ظاهر وبتأكيد دائم ══════════
+   ١) لكل عملية أيقونة ترسم عملها ولون ثابت في كل مكان: الإرجاع إلى المخزن (مستودع يدخله سهم، أخضر)، والصرف لإدارة (صندوق ينزل
+      إلى مبنى، بنفسجي)، والنقل (مبنيان وسهمان، أزرق)، والاستبدال (جهاز بين سهمين دائريين، وردي)، والصيانة (مفتاح ربط، عنبري)،
+      والتوزيع على المكاتب (فرع يتفرع، فيروزي)، والإعارة (ساعة بسهم عودة)، والاستخدام المؤقت (ساعة رملية)، والاستلام في المخزن.
+      تظهر في أزرار صفحة الإدارة وأسطر أصنافها، وأشرطة أدوات الأجهزة في «عهدة الإدارات» و«توزيع العهدة»، وأنواع السندات،
+      ونوافذ التأكيد، وسجل الجهاز.
+   ٢) الإرجاع إلى المخزن زر أخضر واضح «إرجاع إلى المخزن» في كل سطر صنف، و«إرجاع» بأيقونته في شريط كل جهاز،
+      ولا يتم إلا بعد نافذة تأكيد تعرض من أين وإلى أين والكمية والأرقام والحالة، ولو أوقف المستخدم تأكيد العمليات الأخرى.
+   ٣) نوع الجهاز في «عهدة الإدارات» يتبع فئته إن لم تكن فئة حواسيب: «كابل طاقة للحاسب» كابل لا حاسب مكتبي. */
+const CX_IC = {
+  /* إرجاع إلى المخزن: مستودع يدخله سهم عائد */
+  'cx-return': '<path d="M3 9.6 12 4l9 5.6"/><path d="M5 8.4V20h14V8.4"/><path d="M8.5 20v-4.6h7V20" fill="currentColor" fill-opacity=".18"/><path d="M15.6 11.6H9.4"/><path d="M11.4 9.5 9.3 11.6l2.1 2.1"/>',
+  /* صرف لإدارة: مبنى ينزل إليه صندوق */
+  'cx-issue': '<path d="M3.5 20V10.5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1V20" fill="currentColor" fill-opacity=".16"/><path d="M2.5 20h19"/><path d="M6.5 12.5h1M9.5 12.5h1M6.5 15.5h1M9.5 15.5h1"/><path d="M15.5 13.5h5v6.5h-5z" fill="currentColor" fill-opacity=".3"/><path d="M18 3.5v6.2"/><path d="M15.8 7.6 18 9.8l2.2-2.2"/>',
+  /* نقل: مبنيان وسهمان متقابلان */
+  'cx-transfer': '<path d="M2.5 20V9.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V20" fill="currentColor" fill-opacity=".16"/><path d="M15.5 20V9.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V20" fill="currentColor" fill-opacity=".16"/><path d="M1.5 20h21"/><path d="M10 11.2h4.4"/><path d="M12.8 9.5l1.7 1.7-1.7 1.7"/><path d="M14 16.2H9.6"/><path d="M11.2 14.5 9.5 16.2l1.7 1.7"/>',
+  /* استبدال: جهاز بين سهمين دائريين */
+  'cx-replace': '<path d="M4.2 11a8 8 0 0 1 13.6-4.8"/><path d="M18.2 3.2v3.3h-3.3"/><path d="M19.8 13a8 8 0 0 1-13.6 4.8"/><path d="M5.8 20.8v-3.3h3.3"/><rect x="8.6" y="9.2" width="6.8" height="5" rx="1" fill="currentColor" fill-opacity=".25"/><path d="M11 15.8h2"/>',
+  /* صيانة: مفتاح ربط */
+  'cx-maint': '<path d="M14.8 3.6a4.6 4.6 0 0 0-5.3 6.1L3.6 15.6a2.1 2.1 0 0 0 3 3l5.9-5.9a4.6 4.6 0 0 0 6.1-5.3l-2.8 2.8-2.7-.6-.6-2.7z" fill="currentColor" fill-opacity=".18"/><circle cx="5.3" cy="17.3" r=".6" fill="currentColor"/>',
+  /* توزيع على المكاتب: فرع يتفرع إلى ثلاث وجهات */
+  'cx-distribute': '<rect x="9" y="2.8" width="6" height="4.6" rx="1.2" fill="currentColor" fill-opacity=".25"/><path d="M12 7.4v3.8M5.5 14.4v-3.2h13v3.2M12 11.2v3.2"/><circle cx="5.5" cy="17.6" r="2.4" fill="currentColor" fill-opacity=".18"/><circle cx="12" cy="17.6" r="2.4" fill="currentColor" fill-opacity=".18"/><circle cx="18.5" cy="17.6" r="2.4" fill="currentColor" fill-opacity=".18"/>',
+  /* إعارة: ساعة بسهم عودة */
+  'cx-loan': '<circle cx="12" cy="12.5" r="7.5" fill="currentColor" fill-opacity=".14"/><path d="M12 8.5v4.2l2.8 1.8"/><path d="M4.2 6.2A9.8 9.8 0 0 1 8 3.4"/><path d="M4.2 2.9v3.3h3.3"/>',
+  /* استخدام مؤقت: ساعة رملية */
+  'cx-temp': '<path d="M6.5 3h11M6.5 21h11"/><path d="M7.5 3c0 4.5 4.5 5.4 4.5 9s-4.5 4.5-4.5 9M16.5 3c0 4.5-4.5 5.4-4.5 9s4.5 4.5 4.5 9"/><path d="M9 19.5c.8-1.6 2-2.3 3-2.3s2.2.7 3 2.3z" fill="currentColor" fill-opacity=".35" stroke="none"/>',
+  /* استلام في المخزن: صينية يدخلها سهم */
+  'cx-receive': '<path d="M12 2.8v9.4"/><path d="M8.2 8.6 12 12.4l3.8-3.8"/><path d="M3 14.2v4.6A1.7 1.7 0 0 0 4.7 20.5h14.6a1.7 1.7 0 0 0 1.7-1.7v-4.6h-5.3l-1.3 2.2h-4.8L8.3 14.2z" fill="currentColor" fill-opacity=".18"/>',
+  /* تسليم لموظف */
+  'cx-assign': '<circle cx="9.5" cy="7.8" r="3.6" fill="currentColor" fill-opacity=".18"/><path d="M3 20.5c.7-4 3.3-6.2 6.5-6.2 1.9 0 3.6.8 4.8 2.2"/><path d="M15.4 17.4l2 2 3.8-4"/>',
+  /* إضافة مباشرة للعهدة */
+  'cx-direct': '<rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="currentColor" fill-opacity=".15"/><path d="M12 8v8M8 12h8"/>'
+};
+document.body.insertAdjacentHTML('beforeend', `<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">${Object.entries(CX_IC).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24" data-ic="1">${v}</symbol>`).join('')}</svg>`);
+const CXI = {
+  K: { dist: ['cx-distribute', 'توزيع', 'data-assign'], xfer: ['cx-transfer', 'نقل', 'data-xfer'], swap: ['cx-replace', 'استبدال', 'data-swap'], maint: ['cx-maint', 'صيانة', 'data-maint'], ret: ['cx-return', 'إرجاع للمخزن', 'data-ret'] },
+  TIPS: { dist: 'توزيع على قسم أو مكتب داخل الإدارة', xfer: 'نقل إلى إدارة أخرى', swap: 'استبدال بجهاز آخر من المخزن', maint: 'إرسال إلى الصيانة', ret: 'إرجاع إلى المخزن (بتأكيد قبل التنفيذ)' },
+  rowActs: (itemId, name) => html`<span class="cx-acts">${['dist', 'xfer', 'swap', 'maint', 'ret'].map((k) => { const [ic, l, attr] = CXI.K[k]; return html`<button type="button" class="cx-a cx-t-${k}" ${raw(`${attr}="${esc(itemId)}"`)}${k === 'dist' ? raw(` data-name="${esc(name || '')}"`) : ''} title="${CXI.TIPS[k]}">${UI.icon(ic)}<span>${l}</span></button>`; })}</span>`
+};
+/* السندات ونوافذ التأكيد وسجل الجهاز بالأيقونات نفسها */
+try {
+  Object.assign(VOUCHER_KIND.issue, { icon: 'cx-issue' }); Object.assign(VOUCHER_KIND.loan, { icon: 'cx-loan' }); Object.assign(VOUCHER_KIND.transfer, { icon: 'cx-transfer' }); Object.assign(VOUCHER_KIND.replace, { icon: 'cx-replace' }); if (VOUCHER_KIND.return) Object.assign(VOUCHER_KIND.return, { icon: 'cx-return' });
+  const ok = { issue: 'cx-issue', loan: 'cx-loan', transfer: 'cx-transfer', replace: 'cx-replace', return: 'cx-return', receive: 'cx-receive', custody: 'cx-distribute' };
+  Object.entries(ok).forEach(([k, ic]) => { if (OPC.KIND[k]) OPC.KIND[k][1] = ic; });
+  OPC.KIND.return[2] = 'green';
+  const ik = { issue: 'cx-issue', dept_opening: 'cx-direct', loan_out: 'cx-loan', loan_return: 'cx-return', dept_transfer: 'cx-transfer', dept_return: 'cx-return', templend: 'cx-temp' };
+  Object.entries(ik).forEach(([k, ic]) => { if (ISSUE_KIND[k]) ISSUE_KIND[k][1] = ic; });
+} catch (e) { console.warn('cx icons', e); }
+/* الإرجاع إلى المخزن يُؤكَّد دائماً، ولو أوقف المستخدم تأكيد العمليات */
+{
+  const r0 = OPC.ret.bind(OPC);
+  OPC.ret = async (o) => { const on0 = OPC.on; OPC.on = () => true; try { return await r0(o); } finally { OPC.on = on0; } };
+}
+/* الاستعادة من سند الصرف أو ملف الجهاز: نافذة التأكيد نفسها قبل التنفيذ */
+IRX.confirm = async (form, rows, departmentId) => {
+  const fv = UI.formValues(form), lines = [];
+  rows.forEach((r, i) => { const picks = [...form.querySelectorAll(`[data-rtu][data-row="${i}"]:checked`)].map((x) => x.dataset.rtu), qi = form.querySelector(`[data-rtq="${i}"]`), n = r.serial ? picks.length : clamp(Math.floor(Number(qi && qi.value) || 0), 0, r.max); if (n) lines.push({ it: r.it && r.it.id ? r.it : { name: r.l.name, categoryId: '' }, qty: n, serials: r.units.filter((a) => picks.includes(a.id)).map((a) => a.serial).filter(Boolean) }); });
+  if (!lines.length) return true;
+  const dep = Data.nameOf('departments', departmentId, ''), wh = Data.nameOf('warehouses', fv.warehouseId, '—'), n = lines.reduce((t, l) => t + l.qty, 0), on0 = OPC.on;
+  OPC.on = () => true;
+  try { return await OPC.ask({ kind: 'return', head: `إرجاع ${arCount(n, AR_DEVICE)} من عهدة ${dep} إلى المخزن`, from: { icon: 'building', label: dep, sub: `${arCount(lines.length, AR.item)}` }, to: { icon: 'warehouse', label: wh, sub: fv.condition || '' }, rows: [['حالة الأجهزة', fv.condition], ['سبب الإرجاع', fv.reason], ['المُسلِّم', fv.party], ['ملاحظات', fv.note]], lines: lines.map((l) => OPC.ln(l.it, l.qty, l.serials)), voucher: (VOUCHER_KIND.return || {}).title || 'سند إرجاع', noEdit: true }); } finally { OPC.on = on0; OPC.next = null; }
+};
+/* نوع الجهاز في «عهدة الإدارات»: الفئة قبل الاسم لما ليس حاسباً */
+{
+  const k0 = CTX2.kindOf.bind(CTX2);
+  CTX2.kindOf = (it) => {
+    const r = k0(it); if (!it || (r !== 'computer' && r !== 'laptop')) return r;
+    let ill = ''; try { ill = ((IC.chain(it.categoryId).reverse().find((c) => c.illustration && c.illustration !== 'box')) || {}).illustration || ''; } catch (_) { ill = ''; }
+    const ck = CTX2.ISO[ill] || (CTX2.KINDS.some((k) => k[0] === ill) ? ill : '');
+    return ck && !['computer', 'laptop', 'box'].includes(ck) ? ck : r;
+  };
+  if (CTX2.kmemo && CTX2.kmemo.clear) CTX2.kmemo.clear();
 }
 
 boot();
