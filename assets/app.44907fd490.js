@@ -6090,16 +6090,18 @@ Pages.invSearch = async (ctx) => {
   const st = { q: ctx.query.q || '', cat: '', brand: '', wh: '', stock: '', serial: '', port: '' };
   const draw = async () => {
     const qn = normalizeAr(st.q);
-    const [items, assets, deptRows, vouchers, loans] = await Promise.all([DB.getAll('items'), DB.getAll('assets'), DB.getAll('deptStock'), DB.getAll('vouchers'), DB.getAll('loans')]);
+    const [items, assets, deptRows, vouchers, loans, stockRows] = await Promise.all([DB.getAll('items'), DB.getAll('assets'), DB.getAll('deptStock'), DB.getAll('vouchers'), DB.getAll('loans'), DB.getAll('stock')]);
     if (!ctx.alive()) return;
     const matchItem = (i) => (!qn || SRCH.has([i.name, i.sku, i.brand, i.model, Object.values(i.specs || {}).join(' '), Data.nameOf('itemCategories', i.categoryId, '')].join(' '), qn))
       && (!st.cat || i.categoryId === st.cat) && (!st.brand || (i.brand || '') === st.brand)
       && (!st.stock || (st.stock === 'out' ? i.onHand <= 0 : st.stock === 'low' ? i.minQty > 0 && i.onHand > 0 && i.onHand <= i.minQty : i.onHand > 0))
       && (!st.serial || (st.serial === 'yes' ? isSerialItem(i) : !isSerialItem(i)))
       && (!st.port || normalizeAr(Object.values(i.specs || {}).join(' ')).includes(normalizeAr(st.port)));
-    const foundItems = items.filter(matchItem);
     const itemById = new Map(items.map((i) => [i.id, i]));
     const foundAssets = qn ? assets.filter((a) => SRCH.has(`${a.serial} ${a.tag || ''} ${a.host || ''} ${(itemById.get(a.itemId) || {}).name || ''}`, qn)).slice(0, 40) : [];
+    /* الجولة 100: البحث برقم تسلسلي يُظهر صنفه (الموديل) أيضاً، فتظهر أرصدته وعهد الإدارات منه */
+    const byText = items.filter(matchItem), textIds = new Set(byText.map((i) => i.id));
+    const foundItems = [...byText, ...[...new Set(foundAssets.map((a) => a.itemId))].filter((id) => !textIds.has(id)).map((id) => itemById.get(id)).filter(Boolean)];
     const ids = new Set(foundItems.map((i) => i.id));
     const foundDept = deptRows.filter((d) => d.qty > 0 && ids.has(d.itemId)).slice(0, 40);
     const foundDocs = qn ? [...vouchers.filter((v) => SRCH.has(`${v.number} ${v.holder} ${(v.lines || []).map((l) => l.name + ' ' + (l.serials || []).join(' ')).join(' ')}`, qn)).slice(0, 15).map((v) => ({ kind: (VOUCHER_KIND[v.type] || {}).label || 'سند', number: v.number, who: v.holder || Data.nameOf('departments', v.departmentId, ''), at: v.at, id: v.id })), ...loans.filter((l) => SRCH.has(`${l.number} ${l.borrower} ${l.itemName}`, qn)).slice(0, 10).map((l) => ({ kind: 'عهدة', number: l.number, who: l.borrower, at: l.issuedAt, id: l.id }))] : [];
@@ -6115,6 +6117,7 @@ Pages.invSearch = async (ctx) => {
       </div></section>
       <div class="grid g-main mt">
         <div class="stack">
+          ${qn ? SAME.panel({ hot: foundAssets.filter((a) => SRCH.has(`${a.serial || ''} ${a.tag || ''} ${a.host || ''}`, qn)), textItems: byText, itemById, assets, deptRows, stockRows }) : ''}
           ${UI.panel({ title: `الأصناف (${fmtNum(foundItems.length)})`, icon: 'box', flush: true, body: foundItems.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>الصنف</th><th>الفئة</th><th>الماركة والموديل</th><th>الرصيد</th><th></th></tr></thead><tbody>${foundItems.slice(0, 60).map((i) => html`<tr><td><button type="button" class="t-title link-title" data-device="${i.id}">${UI.illu(itemIllu(i))}<div><div>${i.name}</div><div class="t-sub ltr" style="text-align:start">${i.sku || ''}</div></div></button></td><td class="small">${Data.nameOf('itemCategories', i.categoryId)}</td><td class="small">${[i.brand, i.model].filter(Boolean).join(' ') || '—'}</td><td>${UI.meter(i)}</td><td class="nowrap"><a class="btn btn-ghost btn-sm" href="#/inventory/items/${i.id}">${UI.icon('eye')}</a>${Auth.can('inventory.move') ? UI.cartBtn(i.id, 'btn btn-ghost btn-sm') : ''}</td></tr>`)}</tbody></table></div>` : html`<div class="panel-body">${UI.noData('لا توجد أصناف مطابقة')}</div>` })}
           ${foundAssets.length ? UI.panel({ title: `الوحدات المسلسلة (${fmtNum(foundAssets.length)})`, icon: 'tag', flush: true, body: html`<div class="table-wrap"><table class="table"><thead><tr><th>الرقم التسلسلي</th><th>الصنف</th><th>الحالة</th><th>الموقع أو الحائز</th></tr></thead><tbody>${foundAssets.map((a) => { const it = itemById.get(a.itemId) || {}; return html`<tr><td class="t-num ltr">${a.serial}${a.tag ? html`<div class="t-sub ltr" style="text-align:start">أصل: ${a.tag}</div>` : ''}</td><td><button type="button" class="link-title" data-device="${a.itemId}">${it.name || '—'}</button></td><td>${UI.chip(ASSET_STATUS[a.status].tone, ASSET_STATUS[a.status].label, ASSET_STATUS[a.status].icon)}</td><td class="small">${a.status === 'in_store' ? Data.nameOf('warehouses', a.warehouseId) : a.status === 'issued' ? Data.nameOf('departments', a.departmentId, a.holder || '—') : a.holder || '—'}</td></tr>`; })}</tbody></table></div>` }) : ''}
         </div>
@@ -32237,6 +32240,43 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-tkgo]'); if (!b) return;
   const t = document.querySelector(`#scopes [data-scope="${b.dataset.tkgo}"]`); if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
+
+/* ══════════ الجولة 100: البحث في المخزن يُظهر الموديل نفسه في كل مكان ══════════
+   كان البحث برقم تسلسلي يُظهر الجهاز وحده: لا صنفه، ولا رصيده، ولا أين توجد بقية أجهزة الموديل نفسه.
+   صار أعلى النتائج «الموديل نفسه في كل مكان» لكل موديل وُجد (الجهاز المبحوث عنه أولاً):
+   - أعلاه مجاميعه: في المخازن، لدى الإدارات، معار، في الصيانة.
+   - ثم أماكنه سطراً سطراً: المخازن، ثم إدارة الجهاز المبحوث عنه بعلامة «الإدارة نفسها»، ثم الإدارات الأخرى، ثم المعار لكل مستعير، ثم الصيانة.
+   - في كل سطر أرقام أجهزته التسلسلية (يُبرز المبحوث عنه)، وتفتح ملف الجهاز بالضغط، ومكتبه عند المرور. والإدارة تفتح صفحة عهدتها. */
+const SAME = {
+  MAX: 4,
+  panel({ hot, textItems, itemById, assets, deptRows, stockRows }) {
+    const ids = [...new Set([...hot.map((a) => a.itemId), ...(textItems.length <= 3 ? textItems.map((i) => i.id) : [])])].filter((id) => itemById.get(id)).slice(0, SAME.MAX);
+    if (!ids.length) return '';
+    const hotIds = new Set(hot.map((a) => a.id));
+    const chips = (list, n) => { const L = list.slice().sort((a, b) => (hotIds.has(b.id) - hotIds.has(a.id)) || SP2.cmp(a, b)); return L.length ? html`<div class="same-sns">${L.slice(0, 8).map((a) => { const sn = String(a.serial || a.tag || '—'), pre = SP2.pre(sn), tl = pre ? sn.slice(pre.length) : sn; return html`<button type="button" class="same-sn${hotIds.has(a.id) ? ' hot' : ''}" data-sameas="${a.id}" title="${[a.serial, a.tag && a.tag !== a.serial ? `تاج ${a.tag}` : '', a.unitId ? Data.nameOf('deptUnits', a.unitId, '') : '', a.holder || ''].filter(Boolean).join(' · ')}" dir="ltr">${pre ? html`<span>${pre}</span>` : ''}<b>${tl}</b></button>`; })}${L.length > 8 ? html`<em>+${fmtNum(L.length - 8)}</em>` : ''}${n > L.length ? html`<small>و${fmtNum(n - L.length)} بلا رقم مسجل</small>` : ''}</div>` : ''; };
+    const card = (id) => {
+      const it = itemById.get(id), U = assets.filter((a) => a.itemId === id), mine = hot.filter((a) => a.itemId === id), myDeps = new Set(mine.map((a) => a.departmentId).filter(Boolean));
+      const st = stockRows.filter((r) => r.itemId === id && r.qty > 0).sort((a, b) => b.qty - a.qty);
+      const ds = deptRows.filter((r) => r.itemId === id && r.qty > 0).sort((a, b) => (myDeps.has(b.departmentId) - myDeps.has(a.departmentId)) || b.qty - a.qty);
+      const lent = U.filter((a) => a.status === 'loaned'), byHolder = new Map(); lent.forEach((a) => { const k = a.holder || 'مستعير'; if (!byHolder.has(k)) byHolder.set(k, []); byHolder.get(k).push(a); });
+      const mt = U.filter((a) => a.status === 'maintenance');
+      const nSt = st.reduce((t, r) => t + r.qty, 0), nDs = ds.reduce((t, r) => t + r.qty, 0);
+      const rows = [
+        ...st.map((r) => ({ ic: 'warehouse', tone: 'teal', label: Data.nameOf('warehouses', r.warehouseId, 'مخزن'), sub: 'متاح للصرف', n: r.qty, units: U.filter((a) => a.status === 'in_store' && a.warehouseId === r.warehouseId) })),
+        ...ds.map((r) => ({ ic: 'building', tone: 'violet', label: Data.nameOf('departments', r.departmentId, 'إدارة'), same: myDeps.has(r.departmentId), href: `#/inventory/departments/${r.departmentId}`, n: r.qty, units: U.filter((a) => a.status === 'issued' && a.departmentId === r.departmentId) })),
+        ...[...byHolder].map(([h, L]) => ({ ic: 'clock', tone: 'amber', label: `معار لـ${h}`, sub: Data.nameOf('departments', L[0].departmentId, ''), n: L.length, units: L })),
+        ...(mt.length ? [{ ic: 'tools', tone: 'red', label: 'في الصيانة', n: mt.length, units: mt }] : [])
+      ];
+      return html`<article class="same-card">
+        <header>${UI.illu(itemIllu(it))}<div class="grow"><b>${it.name}</b><small>${[it.brand, it.model, it.sku].filter(Boolean).join(' · ')}</small></div>${mine.length ? html`<span class="same-hit">${UI.icon('search')} ${mine.length === 1 ? `الجهاز ${mine[0].serial}` : `${fmtNum(mine.length)} أجهزة مطابقة`}</span>` : ''}</header>
+        <div class="same-tot"><span class="tone-teal"><b>${fmtNum(nSt)}</b>في المخازن</span><span class="tone-violet"><b>${fmtNum(nDs)}</b>لدى الإدارات</span><span class="tone-amber"><b>${fmtNum(lent.length)}</b>معار</span><span class="tone-red"><b>${fmtNum(mt.length)}</b>في الصيانة</span></div>
+        ${rows.length ? html`<div class="same-rows">${rows.map((r) => html`<div class="same-row tone-${r.tone}${r.same ? ' is-same' : ''}"><span class="same-ic">${UI.icon(r.ic)}</span><div class="grow"><div class="same-l">${r.href ? html`<a href="${r.href}">${r.label}</a>` : html`<b>${r.label}</b>`}${r.same ? html`<i class="same-b">${UI.icon('pin')} الإدارة نفسها</i>` : ''}${r.sub ? html`<small>${r.sub}</small>` : ''}</div>${chips(r.units, r.n)}</div><span class="same-n">${fmtNum(r.n)}</span></div>`)}</div>` : html`<p class="faint small">لا توجد وحدات أخرى من هذا الموديل.</p>`}
+      </article>`;
+    };
+    return UI.panel({ title: 'الموديل نفسه في كل مكان', icon: 'layers', sub: hot.length ? 'أين توجد بقية أجهزة موديل ما بحثت عنه: المخازن، والإدارة نفسها، والإدارات الأخرى، والمعار والصيانة' : 'أماكن هذا الصنف كلها', cls: 'same-panel', body: html`<div class="same">${ids.map(card)}</div>` });
+  }
+};
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-sameas]'); if (!b) return; e.preventDefault(); Pages.assetDetail(b.dataset.sameas); });
 
 /* ══════════ الجولة 95: محادثة البلاغ كالدردشة ══════════
    - كل رد فقاعة بصورة كاتبه (أو حرفه الأول بلونه) وشارة دوره على الصورة: الفني بمفتاح، وصاحب البلاغ بشخص.
