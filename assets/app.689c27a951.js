@@ -11282,7 +11282,7 @@ Pages.monitor = async (ctx) => {
     if (!ctx.alive()) return;
     const team = Data.list('users').filter((u) => u.active && ['technician', 'support_manager'].includes(u.role) && here.has(u.id));
     const th = $v('[data-teamh]'); if (th) th.textContent = team.length ? `الفريق المتواجد (${fmtNum(team.length)})` : 'الفريق المتواجد';
-    $v('[data-team]').innerHTML = team.length ? String(html`${team.slice(0, 8).map((u) => { const n = open.filter((x) => x.assigneeId === u.id).length; const cls = n >= 6 ? 'busy' : n >= 3 ? 'mid' : 'free'; return html`<div class="tv2-mate ${cls}">${UI.avatar(u, 'av-sm')}<b>${u.name}</b><span>${n ? `${fmtNum(n)} مفتوح` : 'متاح'}</span><i class="tv2-load"><i style="width:${Math.min(100, Math.max(n ? 12 : 0, (n / 6) * 100)).toFixed(0)}%"></i></i></div>`; })}`) : String(html`<p class="tv2-none">${UI.icon('users')} لا يوجد فني متصل الآن</p>`);
+    $v('[data-team]').innerHTML = team.length ? String(html`${team.slice(0, 8).map((u) => { const n = open.filter((x) => x.assigneeId === u.id).length; const cls = n >= 6 ? 'busy' : n >= 3 ? 'mid' : 'free'; return html`<div class="tv2-mate ${cls}">${UI.avatar(u, 'av-sm')}<b>${u.name}</b><span>${n ? html`عدد البلاغات المستلمة: <em class="tv2-mn">${fmtNum(n)}</em>` : 'متاح'}</span><i class="tv2-load"><i style="width:${Math.min(100, Math.max(n ? 12 : 0, (n / 6) * 100)).toFixed(0)}%"></i></i></div>`; })}`) : String(html`<p class="tv2-none">${UI.icon('users')} لا يوجد فني متصل الآن</p>`);
     /* شريط المستجدات: كل خبر بأيقونته ولونه بدل الرموز التعبيرية */
     const H2 = 2 * HOUR, ev = [];
     const cart = (x) => UI.illu(catIllu(x.categoryId || 'other'), 'mini');

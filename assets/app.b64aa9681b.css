@@ -9207,3 +9207,6 @@ button.cartm-issue{background:linear-gradient(135deg,#3ee08f,#159c52)!important;
 .rtx-last{flex-basis:100%;font-weight:700;color:rgb(var(--green));font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .rtx-last.off{color:var(--ink-3)}
 .rtx-scan .search-box input{height:38px}
+/* شاشة العرض: «عدد البلاغات المستلمة» للفني */
+.tv2-mate span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv2-mn{font-style:normal;font-weight:800;font-size:13px}
