@@ -36648,5 +36648,111 @@ IRX.confirm = async (form, rows, departmentId) => {
   if (CTX2.kmemo && CTX2.kmemo.clear) CTX2.kmemo.clear();
 }
 
+/* ══════════ الجولة 102: أيقونات عمليات العهدة ثلاثية الأبعاد بجودة صور فئات البلاغات ══════════
+   الأيقونات الخطية التي أضيفت للعمليات صارت مجسمة واقعية بالأسلوب نفسه (إضاءة وتدرج ولمعة وشارة لونية):
+   الإرجاع إلى المخزن (مستودع وشارة خضراء بسهم عائد)، والصرف (مبنى وصندوق وشارة بنفسجية بسهم نازل)، والنقل (مبنيان وسهمان أزرقان)،
+   والاستبدال (شاشة بين سهمين دائريين ورديين)، والصيانة (عدة)، والتوزيع (صندوق يتفرع إلى ثلاثة مكاتب)، والإعارة (حاسب وساعة)،
+   والاستخدام المؤقت (ساعة رملية)، والاستلام في المخزن، والتسليم لموظف، والإضافة المباشرة.
+   تُرسم مرة واحدة في ملف رموز مشترك (لا تتكرر في كل سطر فتثقل الصفحة)، وتظهر في كل مكان كانت فيه الأيقونات الخطية،
+   وتظهر أيضاً في منتقي صور الفئات بكلمات بحثها. */
+const R3W = (() => {
+  const SH = '<radialGradient id="r3sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0b1220" stop-opacity=".5"/><stop offset=".55" stop-color="#0b1220" stop-opacity=".18"/><stop offset="1" stop-color="#0b1220" stop-opacity="0"/></radialGradient>';
+  const lg = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`;
+  const rg = (id, stops, cx = 0.35, cy = 0.3, r = 0.8) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</radialGradient>`;
+  const sh = (cx, cy, rx, ry) => `<ellipse class="r3-sh" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#r3sh)"/>`;
+  /* شارة دائرية لامعة بلون العملية */
+  const badge = (id, cx, cy, r, c1, c2, c3, inner) => `${rg(id, [[0, c1], [0.6, c2], [1, c3]], 0.35, 0.3, 0.85)}`;
+  const B = (id, cx, cy, r, dark, inner) => `<circle cx="${cx + 1.5}" cy="${cy + 3}" r="${r}" fill="${dark}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id})"/><ellipse cx="${cx - r * 0.25}" cy="${cy - r * 0.45}" rx="${r * 0.55}" ry="${r * 0.28}" fill="#fff" opacity=".32"/><circle cx="${cx}" cy="${cy}" r="${r - 1.2}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>${inner}`;
+  /* مستودع: سقف داكن وجدران فاتحة وباب لفاف */
+  const warehouse = (x, y, w, h) => `<path d="M${x - 6} ${y + 26}L${x + w / 2} ${y}L${x + w + 6} ${y + 26}z" fill="url(#r3wr)"/><rect x="${x}" y="${y + 22}" width="${w}" height="${h - 22}" rx="3" fill="url(#r3ww)"/><rect x="${x + w * 0.22}" y="${y + 44}" width="${w * 0.56}" height="${h - 44}" rx="2" fill="url(#r3wd)"/>${Array.from({ length: 6 }, (_, i) => `<rect x="${x + w * 0.22}" y="${y + 50 + i * ((h - 52) / 6)}" width="${w * 0.56}" height="2" fill="#000" opacity=".18"/>`).join('')}<rect x="${x}" y="${y + 22}" width="${w}" height="6" fill="#000" opacity=".12"/>`;
+  const WDEF = `${lg('r3wr', [[0, '#5b6370'], [1, '#2b3038']])}${lg('r3ww', [[0, '#f4f6f9'], [1, '#cdd4dc']])}${lg('r3wd', [[0, '#9aa4b1'], [1, '#6b7480']])}`;
+  /* مبنى إداري زجاجي */
+  const office = (x, y, w, h, g) => `<rect x="${x + 5}" y="${y + 4}" width="${w}" height="${h}" rx="5" fill="#0f2d57" opacity=".85"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="url(#${g})"/>${Array.from({ length: Math.floor((h - 20) / 18) }, (_, r) => [0, 1].map((c) => `<rect x="${x + 8 + c * (w / 2 - 4)}" y="${y + 10 + r * 18}" width="${w / 2 - 12}" height="10" rx="2" fill="#dff0ff" opacity="${(r + c) % 3 ? 0.88 : 0.5}"/>`).join('')).join('')}<rect x="${x}" y="${y}" width="${w}" height="7" rx="3.5" fill="#fff" opacity=".2"/>`;
+  const box3 = (x, y, s) => `<path d="M${x} ${y + s * 0.25}l${s * 0.5}-${s * 0.2} ${s * 0.5} ${s * 0.2}-${s * 0.5} ${s * 0.2}z" fill="url(#r3bt)"/><path d="M${x} ${y + s * 0.25}l${s * 0.5} ${s * 0.2}v${s * 0.6}l-${s * 0.5}-${s * 0.2}z" fill="url(#r3bf)"/><path d="M${x + s} ${y + s * 0.25}l-${s * 0.5} ${s * 0.2}v${s * 0.6}l${s * 0.5}-${s * 0.2}z" fill="url(#r3bs)"/><path d="M${x + s * 0.25} ${y + s * 0.15}l${s * 0.5} ${s * 0.2}v${s * 0.12}l-${s * 0.5}-${s * 0.2}z" fill="#fff" opacity=".35"/>`;
+  const BXDEF = `${lg('r3bt', [[0, '#f7ddb0'], [1, '#e2b877']])}${lg('r3bf', [[0, '#d9a55b'], [1, '#a8742e']])}${lg('r3bs', [[0, '#b98140'], [1, '#7f5421']])}`;
+  const D = {
+    /* إرجاع إلى المخزن: مستودع وشارة خضراء بسهم عائد */
+    'cx-return': () => `<defs>${SH}${WDEF}${badge('r3rb', 0, 0, 0, '#7af0b2', '#23b866', '#0f7a41')}</defs>
+      ${sh(100, 182, 84, 9)}${warehouse(24, 52, 128, 124)}
+      ${B('r3rb', 140, 62, 44, '#0a5a2f', `<path d="M162 70H132a14 14 0 0 1 0-28h4" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M144 56l-14 14 14 14" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" transform="translate(-6 0)"/>`)}`,
+
+    /* صرف لإدارة: مبنى وصندوق وشارة بنفسجية بسهم نازل */
+    'cx-issue': () => `<defs>${SH}${BXDEF}${lg('r3og', [[0, '#7aa9e6'], [1, '#2a5aa0']], 1, 1)}${badge('r3ib', 0, 0, 0, '#c9b8ff', '#7d5cf2', '#4a2db3')}</defs>
+      ${sh(100, 182, 86, 9)}${office(96, 46, 70, 130, 'r3og')}${box3(18, 104, 82)}
+      ${B('r3ib', 58, 58, 40, '#2e1a7a', `<path d="M58 36v38M42 60l16 16 16-16" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`)}`,
+
+    /* نقل: مبنيان وشريط سهمين متقابلين أزرق */
+    'cx-transfer': () => `<defs>${SH}${lg('r3t1', [[0, '#7aa9e6'], [1, '#2a5aa0']], 1, 1)}${lg('r3t2', [[0, '#6fe0cf'], [1, '#128a7c']], 1, 1)}${lg('r3ta', [[0, '#8cc4ff'], [1, '#1f6fe5']])}</defs>
+      ${sh(100, 182, 90, 9)}${office(12, 92, 56, 84, 'r3t1')}${office(132, 92, 56, 84, 'r3t2')}
+      <path d="M46 28h86l-14-14 8-8 28 28-28 28-8-8 14-14H46z" fill="#0f3d91" transform="translate(2 4)"/><path d="M46 28h86l-14-14 8-8 28 28-28 28-8-8 14-14H46z" fill="url(#r3ta)"/>
+      <path d="M154 78H68l14 14-8 8-28-28 28-28 8 8-14 14h86z" fill="#0f3d91" transform="translate(2 4)"/><path d="M154 78H68l14 14-8 8-28-28 28-28 8 8-14 14h86z" fill="url(#r3ta)"/>
+      <path d="M50 26h76M74 76h76" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>`,
+
+    /* استبدال: شاشة بين سهمين دائريين ورديين */
+    'cx-replace': () => `<defs>${SH}${lg('r3pf', [[0, '#454b54'], [1, '#0b0c0f']])}${lg('r3ps', [[0, '#3b8beb'], [1, '#6a5cff']], 1, 1)}${lg('r3pa', [[0, '#ff9ccb'], [1, '#d6457c']], 1, 1)}</defs>
+      ${sh(100, 182, 76, 9)}
+      <path d="M100 150v18M78 172h44" stroke="#5b6370" stroke-width="9" stroke-linecap="round"/>
+      <rect x="54" y="72" width="92" height="72" rx="8" fill="url(#r3pf)"/><rect x="60" y="78" width="80" height="58" rx="3" fill="url(#r3ps)"/><rect x="66" y="86" width="34" height="18" rx="3" fill="#fff" opacity=".9"/><rect x="66" y="112" width="56" height="4" rx="2" fill="#fff" opacity=".5"/>
+      <path d="M36 92a66 66 0 0 1 108-52" fill="none" stroke="#9e2a5a" stroke-width="16" stroke-linecap="round" transform="translate(2 4)"/><path d="M36 92a66 66 0 0 1 108-52" fill="none" stroke="url(#r3pa)" stroke-width="16" stroke-linecap="round"/><path d="M128 18l34 20-34 18z" fill="#d6457c"/>
+      <path d="M164 108a66 66 0 0 1-108 52" fill="none" stroke="#9e2a5a" stroke-width="16" stroke-linecap="round" transform="translate(2 4)"/><path d="M164 108a66 66 0 0 1-108 52" fill="none" stroke="url(#r3pa)" stroke-width="16" stroke-linecap="round"/><path d="M72 182l-34-20 34-18z" fill="#d6457c"/>
+      <path d="M42 80a60 60 0 0 1 30-36" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>`,
+
+    /* توزيع على المكاتب: صندوق يتفرع إلى ثلاثة مكاتب */
+    'cx-distribute': () => `<defs>${SH}${BXDEF}${lg('r3d1', [[0, '#6fe0cf'], [1, '#128a7c']], 1, 1)}${lg('r3d2', [[0, '#8cc4ff'], [1, '#1f6fe5']], 1, 1)}${lg('r3d3', [[0, '#c9b8ff'], [1, '#6a4be0']], 1, 1)}</defs>
+      ${sh(100, 182, 92, 9)}
+      <path d="M100 76v28M30 132v-28h140v28M100 104v28" fill="none" stroke="#5b6370" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      ${box3(66, 14, 68)}
+      ${[[30, 'r3d1'], [100, 'r3d2'], [170, 'r3d3']].map(([x, g]) => `<rect x="${x - 21}" y="136" width="46" height="38" rx="8" fill="#0b1f3a" opacity=".8"/><rect x="${x - 24}" y="132" width="46" height="38" rx="8" fill="url(#${g})"/><rect x="${x - 16}" y="140" width="30" height="8" rx="3" fill="#fff" opacity=".85"/><rect x="${x - 16}" y="153" width="20" height="5" rx="2.5" fill="#fff" opacity=".55"/><rect x="${x - 24}" y="132" width="46" height="8" rx="4" fill="#fff" opacity=".22"/>`).join('')}`,
+
+    /* استخدام مؤقت: ساعة رملية زجاجية */
+    'cx-temp': () => `<defs>${SH}${lg('r3hw', [[0, '#c98a4a'], [0.5, '#8a5524'], [1, '#5e3714']])}${lg('r3hg', [[0, '#ffffff', 0.55], [1, '#cfe3f5', 0.25]], 1, 0)}${lg('r3hs', [[0, '#ffd27a'], [1, '#e08a0b']])}</defs>
+      ${sh(100, 182, 58, 9)}
+      <path d="M60 30c0 40 34 48 34 70s-34 30-34 70h80c0-40-34-48-34-70s34-30 34-70z" fill="url(#r3hg)" stroke="#a9c4dd" stroke-width="3"/>
+      <path d="M70 40c4 22 22 32 30 40 8-8 26-18 30-40z" fill="url(#r3hs)"/><path d="M100 102v40" stroke="#f3b33a" stroke-width="4" stroke-dasharray="3 5"/><path d="M68 166c6-18 20-26 32-26s26 8 32 26z" fill="url(#r3hs)"/>
+      <path d="M68 44c4 26 18 38 26 50" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>
+      <rect x="44" y="16" width="112" height="18" rx="7" fill="url(#r3hw)"/><rect x="44" y="166" width="112" height="18" rx="7" fill="url(#r3hw)"/>
+      <rect x="50" y="34" width="8" height="132" rx="4" fill="url(#r3hw)"/><rect x="142" y="34" width="8" height="132" rx="4" fill="url(#r3hw)"/><rect x="48" y="18" width="104" height="5" rx="2.5" fill="#fff" opacity=".25"/>`,
+
+    /* استلام في المخزن: صينية وسهم فيروزي نازل */
+    'cx-receive': () => `<defs>${SH}${BXDEF}${lg('r3rt', [[0, '#e9edf2'], [1, '#a9b2bd']])}${lg('r3ra', [[0, '#6fe0cf'], [1, '#128a7c']])}</defs>
+      ${sh(100, 182, 86, 9)}
+      <path d="M22 128h46l10 16h44l10-16h46v34q0 12-12 12H34q-12 0-12-12z" fill="#6b7480" transform="translate(2 5)"/><path d="M22 128h46l10 16h44l10-16h46v34q0 12-12 12H34q-12 0-12-12z" fill="url(#r3rt)"/><path d="M22 128h46l10 16h44l10-16h46" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>
+      ${box3(64, 86, 72)}
+      <path d="M86 14h28v44h22l-36 40-36-40h22z" fill="#0a5f55" transform="translate(3 4)"/><path d="M86 14h28v44h22l-36 40-36-40h22z" fill="url(#r3ra)"/><path d="M92 18h6v40" stroke="#fff" stroke-opacity=".45" stroke-width="3"/>`,
+
+    /* تسليم لموظف: بطاقة شخص وشارة تحقق */
+    'cx-assign': () => `<defs>${SH}${lg('r3ac', [[0, '#ffffff'], [1, '#e3e8ee']])}${lg('r3ap', [[0, '#8cc4ff'], [1, '#2a70b8']])}${badge('r3ab', 0, 0, 0, '#7af0b2', '#23b866', '#0f7a41')}</defs>
+      ${sh(96, 180, 74, 9)}
+      <rect x="30" y="40" width="112" height="132" rx="18" fill="#a3acb7"/><rect x="24" y="34" width="112" height="132" rx="18" fill="url(#r3ac)"/>
+      <circle cx="80" cy="84" r="24" fill="url(#r3ap)"/><path d="M40 150c4-26 20-38 40-38s36 12 40 38z" fill="url(#r3ap)"/>
+      ${B('r3ab', 146, 128, 34, '#0a5a2f', `<path d="M130 128l11 11 21-22" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`)}`,
+
+    /* إضافة مباشرة: صندوق وشارة ذهبية بعلامة زائد */
+    'cx-direct': () => `<defs>${SH}${BXDEF}${badge('r3db', 0, 0, 0, '#ffe49a', '#f3b33a', '#b5760c')}</defs>
+      ${sh(96, 182, 76, 9)}${box3(16, 62, 124)}
+      ${B('r3db', 148, 66, 36, '#7a4c06', `<path d="M148 48v36M130 66h36" stroke="#fff" stroke-width="10" stroke-linecap="round"/>`)}`
+  };
+  return { D };
+})();
+Object.assign(R3X.KW, { 'cx-return': 'إرجاع إلى المخزن مستودع عودة', 'cx-issue': 'صرف عهدة إدارة', 'cx-transfer': 'نقل عهدة بين إدارات', 'cx-replace': 'استبدال جهاز', 'cx-distribute': 'توزيع على المكاتب هيكل', 'cx-temp': 'استخدام مؤقت ساعة رملية', 'cx-receive': 'استلام في المخزن توريد', 'cx-assign': 'تسليم لموظف حائز', 'cx-direct': 'إضافة مباشرة' });
+Object.assign(R3X.GLOW, { 'cx-return': '35,184,102', 'cx-issue': '125,92,242', 'cx-transfer': '45,127,240', 'cx-replace': '214,69,124', 'cx-distribute': '31,181,164', 'cx-temp': '224,138,11', 'cx-receive': '18,138,124', 'cx-assign': '35,184,102', 'cx-direct': '243,179,58' });
+Object.entries(R3W.D).forEach(([k, f]) => { R3X.D[k] = f; if (!R3D.names.includes(k)) R3D.names.push(k); R3D.GLOW[k] = R3X.GLOW[k]; });
+const CX3 = {
+  SRC: { 'cx-maint': 'tools', 'cx-loan': 'loanback' },
+  names: ['cx-return', 'cx-issue', 'cx-transfer', 'cx-replace', 'cx-maint', 'cx-distribute', 'cx-loan', 'cx-temp', 'cx-receive', 'cx-assign', 'cx-direct'],
+  /* رمز واحد لكل أيقونة بمعرّفات تدرج خاصة به، بلا الظل الأرضي (يكفيه ظل خفيف من التنسيق) */
+  symbol(n) {
+    const f = R3X.D[CX3.SRC[n] || n]; if (!f) return '';
+    let b = f(); const m = b.indexOf('class="r3-sh"'); if (m >= 0) { const st = b.lastIndexOf('<', m), en = b.indexOf('/>', m) + 2; b = b.slice(0, st) + b.slice(en); }
+    b = b.replace(/(id="|url\(#|href="#)r3/g, `$1r3c${n.replace(/[^a-z]/g, '')}_`);
+    return `<symbol id="i3-${n}" viewBox="8 6 186 178">${b}</symbol>`;
+  }
+};
+document.body.insertAdjacentHTML('beforeend', `<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">${CX3.names.map(CX3.symbol).join('')}</svg>`);
+{
+  const i0 = UI.icon, has = new Set(CX3.names);
+  UI.icon = (n, cls = '') => (has.has(n) ? raw(`<svg class="ic3d ${cls}" aria-hidden="true" focusable="false"><use href="#i3-${n}"/></svg>`) : i0(n, cls));
+}
+
 boot();
 })();
