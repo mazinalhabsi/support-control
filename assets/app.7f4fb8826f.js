@@ -31565,7 +31565,7 @@ const CIMP = {
       if (g2.length) warn.unshift({ kind: 'absent', line: 0, msg: `شاشات موسومة بعدم وجودها فلم تُسجَّل: ${g2.slice(0, 10).map((r) => `السطر ${fmtNum(r.line)} (${r.gone.link})`).join('، ')}${g2.length > 10 ? '…' : ''}` });
     }
     const noId = devs.filter((d) => d.idNote && /تسلسلي/.test(d.idNote));
-    if (noId.length) warn.push({ kind: 'nosn', line: 0, msg: `${arCount(noId.length, AR_DEVICE)} بلا رقم تسلسلي (منها ${fmtNum(noId.filter((d) => CIMP.kindOf(`${d.type} ${CIMP.itemText(d)}`) === 'monitor').length)} شاشة)؛ تُضاف وعليها ملاحظة بذلك` });
+    if (noId.length) warn.push({ kind: 'nosn', line: 0, msg: `${arCount(noId.length, AR_DEVICE)} بلا رقم تسلسلي${(() => { const m = noId.filter((d) => CIMP.kindOf(`${d.type} ${CIMP.itemText(d)}`) === 'monitor').length; return m ? ` (منها ${fmtNum(m)} شاشة)` : ''; })()}؛ تُضاف وعليها ملاحظة بذلك` });
     if (badHost) warn.push({ kind: 'host', line: 0, msg: `${fmtNum(badHost)} خانة في «اسم الجهاز» ليست اسماً في المجال (مثل «لا يوجد الاسم على الشبكة»)؛ سُجّل الجهاز دون اسم` });
     return { devs, warn, rows: recs.length, recs, gone: gone.length };
   },
@@ -31717,9 +31717,9 @@ const CIMP = {
   /* ما سيُستورد فعلاً بحسب الاختيارات الحالية */
   plan(A) {
     const WSM = new Map((A.WSL || []).map((w) => [w.id, w])), wpick = (d) => (d.wsPick && (d.wsPick === '@none' || WSM.has(d.wsPick)) ? d.wsPick : '');
-    const base = (d) => { const wp = wpick(d); if (wp && wp !== '@none') return WSM.get(wp).unitId; return d.locPick !== undefined ? d.locPick : A.LOC.get(d.lk).pick || ''; }, again = (d) => !d.serial && !d.tag && A.prevQ && A.prevQ.has(`${base(d)}|${A.MOD.get(d.mk).pick}`);
+    const base = (d) => { const wp = wpick(d); if (wp && wp !== '@none') return WSM.get(wp).unitId; return d.locPick !== undefined ? d.locPick : A.LOC.get(d.lk).pick || ''; }, cov0 = { m: null }, cov = () => cov0.m || (cov0.m = CIMP.cover ? CIMP.cover(A, base, isOff) : new Map()), again = (d) => (cov().get(d.id) || [0])[0] > 0, q = (d) => d.qty - Math.min(d.qty, (cov().get(d.id) || [0])[0]);
     const isOff = (d) => !!(d.off || d.dupe || A.LOC.get(d.lk).off);
-    const inc = (d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick !== 'skip' && (A.addAgain || !again(d));
+    const inc = (d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick !== 'skip' && q(d) > 0;
     const ds = A.B.devs.filter(inc), seen = new Set(), comps = [];
     ds.forEach((d) => {
       if (seen.has(d.id) || !d.links.size) return;
@@ -31752,9 +31752,10 @@ const CIMP = {
     ds.filter((d) => !inComp.has(d.id)).forEach((d) => { const p = wpick(d); if (p && p !== '@none') addInto(p, d); });
     ws.splice(0, ws.length, ...wsKeep);
     { const intoIds = new Set([...into.values()].flat().map((d) => d.id)); const mv = moved.filter((x) => !intoIds.has(x.id)); moved.splice(0, moved.length, ...mv); }
-    const sum = (list) => list.reduce((t, d) => t + d.qty, 0);
+    const sum = (list) => list.reduce((t, d) => t + q(d), 0);
     const gen = ds.filter((d) => !unitOf(d)), placed = ds.filter((d) => unitOf(d));
-    return { ds, comps, ws, solo, moved, into, unitOf, kindOf, gen, placed, total: sum(ds), genQ: sum(gen), placedQ: sum(placed), exists: A.B.devs.filter((d) => d.exists), off: A.B.devs.filter((d) => !d.exists && isOff(d)), skip: A.B.devs.filter((d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick === 'skip'), again: A.B.devs.filter((d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick !== 'skip' && again(d)), shared: ds.filter((d) => kindOf(d) !== 'pc' && ds.filter((x) => d.links.has(x.id)).length > 1).length, units: new Set(placed.map(unitOf)).size };
+    A.q = q; A.cov = cov();
+    return { q, cov: A.cov, ds, comps, ws, solo, moved, into, unitOf, kindOf, gen, placed, total: sum(ds), genQ: sum(gen), placedQ: sum(placed), exists: A.B.devs.filter((d) => d.exists), off: A.B.devs.filter((d) => !d.exists && isOff(d)), skip: A.B.devs.filter((d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick === 'skip'), again: A.B.devs.filter((d) => !d.exists && !isOff(d) && A.MOD.get(d.mk).pick !== 'skip' && again(d)), shared: ds.filter((d) => kindOf(d) !== 'pc' && ds.filter((x) => d.links.has(x.id)).length > 1).length, units: new Set(placed.map(unitOf)).size };
   },
   cat(type, text) {
     let best = null, bs = 0;
@@ -31779,7 +31780,7 @@ const CIMP = {
       const it = itemOf(d); if (!it) return;
       const u = P.unitOf(d), k = `${u}|${it}|${d.holderId || ''}`;
       let g = G.get(k); if (!g) G.set(k, (g = { unitId: u, itemId: it, holderId: d.holderId || '', qty: 0, pairs: [], devs: [] }));
-      g.qty += d.qty; g.devs.push(d); if (d.serial || d.tag) g.pairs.push({ serial: d.serial, tag: d.tag, host: d.host });
+      g.qty += P.q(d); g.devs.push(d); if (d.serial || d.tag) g.pairs.push({ serial: d.serial, tag: d.tag, host: d.host });
     });
     let i = 0;
     const done = new Set();
@@ -31792,7 +31793,7 @@ const CIMP = {
         /* الجولة 87: لا تسقط المجموعة كلها بسبب رقم واحد: كل جهاز وحده، وما رُفض رقمه يُضاف دون الرقم بملاحظة */
         if (/مغلقة|صلاحية/.test(String(e.message || e))) { fails.push(`${iName(g)} (${fmtNum(g.qty)}): ${e.message || e}`); continue; }
         for (const d of g.devs) {
-          const one = (pairs, note) => Data.dept.addDirect({ departmentId: A.dep, itemId: g.itemId, qty: d.qty, unitId: g.unitId, serials: pairs, holderId: g.holderId, note });
+          const one = (pairs, note) => Data.dept.addDirect({ departmentId: A.dep, itemId: g.itemId, qty: P.q(d), unitId: g.unitId, serials: pairs, holderId: g.holderId, note });
           try { await one(d.serial || d.tag ? [{ serial: d.serial, tag: d.tag, host: d.host }] : [], gNote([d])); done.add(d.id); }
           catch (e2) {
             const id = d.serial || d.tag;
@@ -31822,7 +31823,7 @@ const CIMP = {
       if (!comp.every((d) => done.has(d.id))) continue;
       step(`محطات العمل ${fmtNum(wsN + 1)} من ${fmtNum(P.ws.length + P.solo.length)}`);
       const u = comp.unit, lines = new Map();
-      comp.forEach((d) => { const it = itemOf(d); if (it) lines.set(it, (lines.get(it) || 0) + d.qty); });
+      comp.forEach((d) => { const it = itemOf(d); if (it) lines.set(it, (lines.get(it) || 0) + P.q(d)); });
       const pcs = comp.filter((d) => kd(d) === 'pc'), name = ((pcs.find((d) => d.host) || comp.find((d) => d.host)) || {}).host || '', hs = [...new Set(comp.map((d) => d.holderId).filter(Boolean))];
       try {
         const pairs = [];
@@ -31842,14 +31843,15 @@ const CIMP = {
       step(`إضافة الأجهزة إلى المحطات القائمة ${fmtNum(wsN + 1)}`);
       try { await CIMP.wsInto(wid, ok2, A, itemOf, kd); wsN++; } catch (e) { fails.push(`محطة قائمة: ${e.message || e}`); }
     }
-    const gen = new Map(); P.gen.forEach((d) => { if (!done.has(d.id) || A.LOC.get(d.lk).auto.status === 'dept') return; const it = itemOf(d); if (it) gen.set(it, (gen.get(it) || 0) + d.qty); });
-    const okQ = P.ds.filter((d) => done.has(d.id)).reduce((s, d) => s + d.qty, 0), pendQ = [...gen.values()].reduce((s, q) => s + q, 0), genQ = P.gen.filter((d) => done.has(d.id)).reduce((s, d) => s + d.qty, 0);
-    const qlines = P.ds.filter((d) => done.has(d.id) && !d.serial && !d.tag).map((d) => ({ unitId: P.unitOf(d), itemId: itemOf(d), qty: d.qty })).filter((q) => q.itemId);
+    const gen = new Map(); P.gen.forEach((d) => { if (!done.has(d.id) || A.LOC.get(d.lk).auto.status === 'dept') return; const it = itemOf(d); if (it) gen.set(it, (gen.get(it) || 0) + P.q(d)); });
+    const okQ = P.ds.filter((d) => done.has(d.id)).reduce((s, d) => s + P.q(d), 0), pendQ = [...gen.values()].reduce((s, q) => s + q, 0), genQ = P.gen.filter((d) => done.has(d.id)).reduce((s, d) => s + P.q(d), 0);
+    const qlines = P.ds.filter((d) => done.has(d.id) && !d.serial && !d.tag).map((d) => ({ unitId: P.unitOf(d), itemId: itemOf(d), qty: P.q(d) })).filter((q) => q.itemId);
     const value = { id: bid, departmentId: A.dep, file: A.file, at, by: Auth.user.id, qlines, n: okQ, placed: okQ - genQ, genQ, pendQ, gen: [...gen].map(([itemId, qty]) => ({ itemId, qty })), ws: wsN, units: P.units, exists: P.exists.length, skipped: P.skip.length, newItems: newIds.size, fails: fails.length };
     await DB.put('meta', { key: `cimp:b:${bid}`, value });
     try { await CIMP.remember(A, newIds); } catch (e) { console.warn(e); }
     await Data.log('create', 'inventory', bid, `استيراد عهدة ${Data.nameOf('departments', A.dep)} من Excel: ${fmtNum(okQ)} جهاز في ${fmtNum(P.units)} موقع${genQ ? `، و${fmtNum(genQ)} في عام الإدارة${pendQ ? ` (${fmtNum(pendQ)} قيد الفرز)` : ''}` : ''}${wsN ? `، و${fmtNum(wsN)} محطة عمل` : ''}`);
     Bus.emit('inventory', {});
+    A.done = done;
     return { ...value, failList: fails };
   },
   async wsPut({ unitId, name, holderId, lines, pairs, sets, note }) {
@@ -31941,7 +31943,7 @@ Pages.custodyImport = async (ctx) => {
   };
   const hintOf = (d) => (d.locPick !== undefined ? d.locPick : (st.A.LOC.get(d.lk) || {}).pick || '');
   const wsCell = (d) => {
-    if (d.off || d.exists) return '';
+    if (d.off || d.exists || CIMP.fullCov(st.A, d)) return '';
     const cur = d.wsPick || '', ok = !cur || cur === '@none' || (st.A.WSL || []).some((w) => w.id === cur);
     return html`<select class="input input-sm cimp-ws${cur && cur !== '@none' ? ' on' : ''}" data-cimp-dws="${d.id}" title="محطة العمل التي يوضع فيها الجهاز"><option value=""${!cur || !ok ? raw(' selected') : ''}>تلقائي</option><option value="@none"${cur === '@none' ? raw(' selected') : ''}>بلا محطة (مشترك للمكتب)</option>${wsOptsH(cur, hintOf(d))}</select>`;
   };
@@ -31949,11 +31951,11 @@ Pages.custodyImport = async (ctx) => {
     const sel = st.sel || (st.sel = new Set()), mine = ds.filter((d) => sel.has(d.id));
     return html`<div class="cimp-devs"><div class="cimp-bulk">${mine.length ? html`<b>${fmtNum(mine.length)} محدد</b><select class="input input-sm" data-cimp-bulkloc="${L.i}">${devLocOpts(null, L)}</select><select class="input input-sm cimp-ws" data-cimp-bulkws="${L.i}"><option value="@x">محطة العمل للمحدد…</option><option value="">تلقائي</option><option value="@none">بلا محطة (مشترك للمكتب)</option>${wsOptsH('', L.pick)}</select><button type="button" class="btn btn-sm btn-ghost" data-cimp-bulkoff="${L.i}">${UI.icon('trash')} حذف المحدد من الاستيراد</button>` : html`<span class="faint small">غيّر موقع أي جهاز وحده، أو حدّد عدة أجهزة لنقلها أو حذفها معاً. الحذف هنا من الاستيراد فقط.</span>`}</div>
       <div class="table-wrap"><table class="table cimp-dtbl"><thead><tr><th><input type="checkbox" data-cimp-selall="${L.i}"${ds.length && mine.length === ds.length ? raw(' checked') : ''}></th><th>السطر</th><th>الجهاز</th><th>الأرقام واسم الجهاز</th><th>الملاحظة</th><th>الموقع</th><th>محطة العمل</th><th></th></tr></thead><tbody>
-      ${ds.map((d) => html`<tr class="${d.off || d.exists ? 'cimp-off' : ''}"><td><input type="checkbox" data-cimp-dsel="${d.id}"${sel.has(d.id) ? raw(' checked') : ''}></td><td>${fmtNum(d.line)}</td><td><b dir="auto">${CIMP.itemText(d) || '—'}</b>${d.virt ? html` <span class="chip tone-sky">مرتبط</span>` : ''}${d.exists ? html` <span class="chip tone-slate">مسجّل مسبقاً</span>` : ''}${d.dupe ? html` <span class="chip tone-red">رقم مكرر</span>` : ''}</td><td dir="ltr" class="cimp-nums">${[d.serial, d.tag, d.host].filter(Boolean).join(' · ') || '—'}</td><td dir="auto" class="cimp-note">${d.note || ''}</td><td>${d.off ? html`<span class="chip tone-slate">محذوف من الاستيراد</span>` : html`<select class="input input-sm" data-cimp-dloc="${d.id}">${devLocOpts(d, L)}</select>`}</td><td>${wsCell(d)}</td><td class="cimp-acts2"><button type="button" class="btn btn-ghost btn-sm" data-cimp-dedit="${d.id}" title="تعديل التفاصيل">${UI.icon('edit')}</button><button type="button" class="btn btn-ghost btn-sm" data-cimp-doff="${d.id}" title="${d.off ? 'استعادة' : 'حذف من الاستيراد'}">${UI.icon(d.off ? 'undo' : 'trash')}</button></td></tr>`)}</tbody></table></div></div>`;
+      ${ds.map((d) => html`<tr class="${d.off ? 'cimp-off' : d.exists || CIMP.fullCov(st.A, d) ? 'cimp-was' : ''}"><td><input type="checkbox" data-cimp-dsel="${d.id}"${sel.has(d.id) ? raw(' checked') : ''}></td><td>${fmtNum(d.line)}</td><td><b dir="auto">${CIMP.itemText(d) || '—'}</b>${d.virt ? html` <span class="chip tone-sky">مرتبط</span>` : ''}${CIMP.wasChip(d, st.A)}${d.dupe ? html` <span class="chip tone-red">رقم مكرر</span>` : ''}</td><td dir="ltr" class="cimp-nums">${[d.serial, d.tag, d.host].filter(Boolean).join(' · ') || '—'}</td><td dir="auto" class="cimp-note">${d.note || ''}</td><td>${d.off ? html`<span class="chip tone-slate">محذوف من الاستيراد</span>` : d.exists ? CIMP.wasWhere(d, st.A) : html`<select class="input input-sm" data-cimp-dloc="${d.id}">${devLocOpts(d, L)}</select>`}</td><td>${wsCell(d)}</td><td class="cimp-acts2"><button type="button" class="btn btn-ghost btn-sm" data-cimp-dedit="${d.id}" title="تعديل التفاصيل">${UI.icon('edit')}</button><button type="button" class="btn btn-ghost btn-sm" data-cimp-doff="${d.id}" title="${d.off ? 'استعادة' : 'حذف من الاستيراد'}">${UI.icon(d.off ? 'undo' : 'trash')}</button></td></tr>`)}</tbody></table></div></div>`;
   };
   const locRow = (L, chip) => {
-    const ds = st.A.B.devs.filter((d) => d.lk === L.key), act = ds.filter((d) => !d.off && !d.exists).reduce((t, d) => t + d.qty, 0);
-    return html`<tr class="${L.off ? 'cimp-off' : L.pick ? '' : 'cimp-gen'}"><td><b dir="auto">${L.key || '—'}</b></td><td>${fmtNum(act)}${act !== L.n ? html`<small class="faint"> من ${fmtNum(L.n)}</small>` : ''}</td><td>${L.off ? html`<span class="chip tone-slate">محذوف من الاستيراد</span>` : (L.pick || '') !== (L.def || '') ? html`<span class="chip tone-sky">اختيارك</span>` : html`${chip(CIMP.ST, L.auto.status)}${L.auto.note ? html`<small class="faint cimp-why">${L.auto.note}</small>` : ''}`}</td><td>${L.off ? '' : locOpts(L)}</td><td class="cimp-acts2"><button type="button" class="btn btn-ghost btn-sm${L.open ? ' on' : ''}" data-cimp-lx="${L.i}">${UI.icon('list')} الأجهزة (${fmtNum(ds.length)})</button><button type="button" class="btn btn-ghost btn-sm" data-cimp-loff="${L.i}" title="${L.off ? 'استعادة الموقع وأجهزته' : 'حذف الموقع وكل أجهزته من الاستيراد'}">${UI.icon(L.off ? 'undo' : 'trash')}${L.off ? ' استعادة' : ''}</button></td></tr>${L.open && !L.off ? html`<tr class="cimp-subrow"><td colspan="5">${devTable(L, ds)}</td></tr>` : ''}`;
+    const ds = st.A.B.devs.filter((d) => d.lk === L.key), act = ds.filter((d) => !d.off && !d.exists).reduce((t, d) => t + (st.A.q ? st.A.q(d) : d.qty), 0), hv = CIMP.hereIn(st.A, ds);
+    return html`<tr class="${L.off ? 'cimp-off' : L.pick ? '' : 'cimp-gen'}"><td><b dir="auto">${L.key || '—'}</b></td><td>${fmtNum(act)}${act !== L.n ? html`<small class="faint"> من ${fmtNum(L.n)}</small>` : ''}${hv ? html`<span class="cimp-hv" title="موجود مسبقاً في عهدة الإدارة — لن يتكرر">${UI.icon('check')} ${fmtNum(hv)} موجود</span>` : ''}</td><td>${L.off ? html`<span class="chip tone-slate">محذوف من الاستيراد</span>` : (L.pick || '') !== (L.def || '') ? html`<span class="chip tone-sky">اختيارك</span>` : html`${chip(CIMP.ST, L.auto.status)}${L.auto.note ? html`<small class="faint cimp-why">${L.auto.note}</small>` : ''}`}</td><td>${L.off ? '' : locOpts(L)}</td><td class="cimp-acts2"><button type="button" class="btn btn-ghost btn-sm${L.open ? ' on' : ''}" data-cimp-lx="${L.i}">${UI.icon('list')} الأجهزة (${fmtNum(ds.length)})</button><button type="button" class="btn btn-ghost btn-sm" data-cimp-loff="${L.i}" title="${L.off ? 'استعادة الموقع وأجهزته' : 'حذف الموقع وكل أجهزته من الاستيراد'}">${UI.icon(L.off ? 'undo' : 'trash')}${L.off ? ' استعادة' : ''}</button></td></tr>${L.open && !L.off ? html`<tr class="cimp-subrow"><td colspan="5">${devTable(L, ds)}</td></tr>` : ''}`;
   };
   const modOpts = (M) => {
     const A = st.A, sug = [...new Set([M.auto.itemId, ...(M.auto.cands || [])].filter(Boolean))], nm = (i) => `${i.name}${MDL.sub(i) && !normalizeAr(i.name).includes(normalizeAr(MDL.sub(i))) ? ` — ${MDL.sub(i)}` : ''}`;
@@ -31966,16 +31968,17 @@ Pages.custodyImport = async (ctx) => {
     Ls.forEach((L, i) => { L.i = i; }); Ms.forEach((M, i) => { M.i = i; });
     const chip = (T, s) => { const [tn, tx] = T[s] || ['slate', s]; return html`<span class="chip tone-${tn}">${tx}</span>`; };
     const card = (n, l, tone, ic, sub = '') => html`<div class="cimp-card tone-${tone}">${UI.icon(ic)}<b>${fmtNum(n)}</b><span>${l}</span>${sub ? html`<small>${sub}</small>` : ''}</div>`;
-    const W = A.warn, ex = P.exists, pv = A.prev && A.prev[0], agQ = P.again.reduce((s, d) => s + d.qty, 0);
+    const W = A.warn, C = CIMP.cmp(A, P), ex = C.away, pv = A.prev && A.prev[0], agQ = C.covQ;
     const nq = (l) => l.reduce((s, d) => s + d.qty, 0), withN = P.ds.filter((d) => d.note), nNotes = withN.length, pendQ = nq(P.gen.filter((d) => A.LOC.get(d.lk).auto.status !== 'dept'));
     return html`<div class="cimp-sum">
-        ${(() => { const K = CIMP.kinds(P), noSn = P.ds.filter((d) => d.idNote && /تسلسلي/.test(d.idNote)).length; return card(P.total, 'جهاز سيُسجَّل', 'violet', 'box', [`${fmtNum(K.pc)} حاسوب · ${fmtNum(K.monitor)} شاشة${K.other ? ` · ${fmtNum(K.other)} غيرها` : ''}`, `من ${fmtNum(A.B.rows)} سطر`, noSn ? `${fmtNum(noSn)} بلا رقم تسلسلي` : '', A.B.gone ? `${fmtNum(A.B.gone)} موسوم «غير موجود»` : ''].filter(Boolean).join(' · ')); })()}
-        ${card(P.placedQ, 'في أماكنها', 'green', 'pin', `${fmtNum(P.units)} موقع`)}
+        ${(() => { const K = CIMP.kinds(P), noSn = P.ds.filter((d) => d.idNote && /تسلسلي/.test(d.idNote)).length; return card(P.total, C.hereQ ? 'جديد سيُضاف' : 'جهاز سيُسجَّل', 'violet', 'box', [[K.pc ? `${fmtNum(K.pc)} حاسوب` : '', K.monitor ? `${fmtNum(K.monitor)} شاشة` : '', K.other ? `${fmtNum(K.other)} غيرها` : ''].filter(Boolean).join(' · '), `من ${fmtNum(A.B.rows)} سطر`, noSn ? `${fmtNum(noSn)} بلا رقم تسلسلي` : '', A.B.gone ? `${fmtNum(A.B.gone)} موسوم «غير موجود»` : ''].filter(Boolean).join(' · ')); })()}
+        ${P.total || !C.hereQ ? html`        ${card(P.placedQ, 'في أماكنها', 'green', 'pin', `${fmtNum(P.units)} موقع`)}
         ${card(P.genQ, 'إلى عام الإدارة', P.genQ ? 'amber' : 'slate', 'inbox', pendQ ? `${fmtNum(pendQ)} قيد الفرز` : P.genQ ? 'عهدة الإدارة العامة' : '')}
-        ${card(P.ws.length + P.solo.length + P.into.size, 'محطة عمل', 'sky', 'monitor', [P.into.size ? `${fmtNum([...P.into.values()].reduce((t, l) => t + l.length, 0))} جهاز إلى ${fmtNum(P.into.size)} محطة قائمة` : '', P.ws.length ? `${fmtNum(P.ws.length)} بشاشاتها` : '', P.shared ? `${fmtNum(P.shared)} شاشة مشتركة` : '', P.solo.length ? `${fmtNum(P.solo.length)} حاسوب منفرد` : ''].filter(Boolean).join(' · '))}
-        ${card(nq(ex) + nq(P.skip) + nq(P.off) + (A.addAgain ? 0 : nq(P.again)), 'لن يُستورد', nq(ex) + nq(P.skip) + nq(P.off) + (A.addAgain ? 0 : nq(P.again)) ? 'red' : 'slate', 'x', ex.length ? `${fmtNum(ex.length)} مسجّل مسبقاً` : '')}
+        ${card(P.ws.length + P.solo.length + P.into.size, 'محطة عمل', 'sky', 'monitor', [P.into.size ? `${fmtNum([...P.into.values()].reduce((t, l) => t + l.length, 0))} جهاز إلى ${fmtNum(P.into.size)} محطة قائمة` : '', P.ws.length ? `${fmtNum(P.ws.length)} بشاشاتها` : '', P.shared ? `${fmtNum(P.shared)} شاشة مشتركة` : '', P.solo.length ? `${fmtNum(P.solo.length)} حاسوب منفرد` : ''].filter(Boolean).join(' · '))}` : ''}
+        ${C.hereQ ? card(C.hereQ, 'موجود مسبقاً', 'teal', 'check', 'في عهدة الإدارة — لن يتكرر') : ''}
+        ${card(C.notQ, 'لن يُستورد', C.notQ ? 'red' : 'slate', 'x', [C.awayQ ? `${fmtNum(C.awayQ)} خارج الإدارة` : '', C.skipQ ? `${fmtNum(C.skipQ)} بلا موديل` : '', C.offQ ? `${fmtNum(C.offQ)} محذوف` : ''].filter(Boolean).join(' · '))}
       </div>
-      ${pv ? html`<div class="live-bar tone-sky cimp-prev">${UI.icon('info')}<div class="grow"><b>سبق استيراد عهدة لهذه الإدارة: «${pv.file || 'ملف'}» في ${fmtDate(pv.at)}${A.prev.length > 1 ? ` (و${fmtNum(A.prev.length - 1)} قبله)` : ''}</b><span>الأجهزة ذات الأرقام التسلسلية لا تتكرر. ${agQ ? `أما الأصناف بلا أرقام (${fmtNum(agQ)}) التي سبق تسجيلها في المكان نفسه فلا تُضاف ثانية إلا إن اخترت.` : ''}</span></div>${agQ ? html`<label class="row" style="gap:6px"><input type="checkbox" data-cimp-again-q${A.addAgain ? raw(' checked') : ''}> أضفها مرة أخرى</label>` : ''}${CDEL.can() ? html`<button type="button" class="btn btn-ghost btn-sm danger" data-cdel="${st.dep}|excel">${UI.icon('trash')} حذف ما استُورد</button>` : ''}</div>` : ''}
+      ${CIMP.cmpView(A, P)}
       <label class="cimp-opt"><input type="checkbox" data-cimp-solo${A.soloWs === false ? '' : raw(' checked')}> <span><b>كل حاسوب محطة عمل في مكانه</b> — ولو لم تُذكر له شاشة. الحاسوب مع شاشته (أو مع شاشة مشتركة) محطة واحدة دائماً.</span></label>
       ${P.moved.length ? html`<div class="live-bar tone-sky cimp-moved">${UI.icon('monitor')}<div class="grow"><b>أجهزة مرتبطة بشاشة واحدة كُتبت في أكثر من موقع: ${arCount(P.moved.length, AR_DEVICE)}</b><span>الشاشة المشتركة تعني مكتباً واحداً، فتُسجَّل أجهزتها معاً في محطة واحدة: ${P.ws.filter((c) => c.some((x) => P.moved.includes(x))).slice(0, 4).map((c) => `«${A.X.byId.get(c.unit).label}» (السطور ${c.map((x) => fmtNum(x.line)).filter((v, i, a) => a.indexOf(v) === i).join('، ')})`).join('؛ ')}. لتغيير ذلك صحّح موقع السطر في جدول المواقع.</span></div></div>` : ''}
       ${UI.panel({ title: `المواقع (${fmtNum(Ls.length)})`, icon: 'building', sub: 'ما اختلف اسمه قليلاً يُوزَّع على أقرب مكتب أو قسم (أقرب موقع). صحّح أي موقع مرة واحدة فيسري على كل أسطره ويُحفظ للملفات القادمة.', flush: true, body: html`<div class="table-wrap"><table class="table cimp-tbl"><thead><tr><th>الموقع في الملف</th><th>الأجهزة</th><th>النتيجة</th><th>يُسجَّل في</th><th></th></tr></thead><tbody>
@@ -31984,11 +31987,12 @@ Pages.custodyImport = async (ctx) => {
         ${Ms.filter((M) => M.n > 0).slice().sort((a, b) => rank[a.auto.status] - rank[b.auto.status] || b.n - a.n).map((M) => html`<tr class="${M.pick === 'skip' ? 'cimp-skip' : ''}"><td><b dir="auto">${M.text || '—'}</b>${M.type && M.type !== M.text ? html`<small class="faint"> ${M.type}</small>` : ''}</td><td>${fmtNum(M.n)}</td><td>${M.pick !== M.def ? html`<span class="chip tone-sky">اختيارك</span>` : chip(CIMP.MST, M.auto.status)}</td><td>${modOpts(M)}</td></tr>`)}</tbody></table></div>` })}
       ${nNotes ? UI.panel({ title: `ملاحظات الأجهزة (${fmtNum(nNotes)})`, icon: 'sticky', sub: 'تُحفظ في سجل كل جهاز (ملاحظات الوحدة)، وفي ملاحظة محطة العمل.', tools: nNotes > 8 ? html`<button type="button" class="btn btn-ghost btn-sm" data-cimp-n>${st.showN ? 'إخفاء' : 'عرض الكل'}</button>` : '', flush: true, body: html`<div class="table-wrap"><table class="table cimp-tbl cimp-notes"><thead><tr><th>السطر</th><th>الجهاز</th><th>الملاحظة</th></tr></thead><tbody>${(st.showN ? withN : withN.slice(0, 8)).map((d) => html`<tr><td>${fmtNum(d.line)}</td><td><b dir="auto">${CIMP.itemText(d)}</b>${d.serial || d.tag ? html` <code dir="ltr">${d.serial || d.tag}</code>` : ''}</td><td dir="auto">${d.note}</td></tr>`)}</tbody></table></div>` }) : ''}
       ${W.length || ex.length ? UI.panel({ title: `ملاحظات على الملف (${fmtNum(W.length + (ex.length ? 1 : 0))})`, icon: 'alert', tools: html`<button type="button" class="btn btn-ghost btn-sm" data-cimp-w>${st.showW ? 'إخفاء' : 'عرض الكل'}</button>`, body: html`<ul class="cimp-warn">
-        ${ex.length ? html`<li class="tone-sky">${UI.icon('info')} ${arCount(ex.length, AR_DEVICE)} مسجّل في المنصة مسبقاً برقمه، فلن يتكرر: <code dir="ltr">${ex.slice(0, 6).map((d) => d.serial || d.tag).join('، ')}${ex.length > 6 ? '…' : ''}</code></li>` : ''}
+        ${ex.length ? html`<li class="tone-amber">${UI.icon('alert')} مسجّل برقمه خارج عهدة الإدارة (إدارة أخرى أو المخزن أو خارج الخدمة) فلا يُضاف هنا: ${arCount(ex.length, AR_DEVICE)} — <code dir="ltr">${ex.slice(0, 6).map((d) => d.serial || d.tag).join('، ')}${ex.length > 6 ? '…' : ''}</code></li>` : ''}
         ${(st.showW ? W : W.slice(0, 6)).map((w) => html`<li>${w.line ? html`<em>سطر ${fmtNum(w.line)}</em> ` : ''}${w.msg}</li>`)}${!st.showW && W.length > 6 ? html`<li class="faint">و${fmtNum(W.length - 6)} غيرها…</li>` : ''}</ul>` }) : ''}
-      <div class="row cimp-acts"><button type="button" class="btn btn-ghost" data-cimp-go="2">رجوع</button><span class="grow"></span><span class="faint small">إلى عهدة «${depName()}» — لا يُخصم من المخزن</span><button type="button" class="btn btn-primary" data-cimp-run${!st.open || !P.total ? raw(' disabled') : ''}>${UI.icon('check')} تسجيل ${arCount(P.total, AR_DEVICE)}</button></div>`;
+      <div class="row cimp-acts"><button type="button" class="btn btn-ghost" data-cimp-go="2">رجوع</button><span class="grow"></span><span class="faint small">إلى عهدة «${depName()}» — لا يُخصم من المخزن</span><button type="button" class="btn btn-primary" data-cimp-run${!st.open || !P.total ? raw(' disabled') : ''}>${UI.icon('check')} ${!P.total ? (C.hereQ ? 'كل الأجهزة موجودة — لا ناقص' : 'لا جديد للإضافة') : C.hereQ ? `إضافة الناقص (${arCount(P.total, AR_DEVICE)})` : `تسجيل ${arCount(P.total, AR_DEVICE)}`}</button></div>`;
   };
   const view4 = () => {
+    if (st.res && st.res.cmp) return CIMP.doneView(st, depName());
     const r = st.res;
     return html`${UI.panel({ title: 'تم تسجيل العهدة', icon: 'check', body: html`<div class="cimp-sum">
         <div class="cimp-card tone-green">${UI.icon('box')}<b>${fmtNum(r.n)}</b><span>جهاز في عهدة «${depName()}»</span></div>
@@ -32002,6 +32006,7 @@ Pages.custodyImport = async (ctx) => {
     if (!ctx.alive()) return;
     const y = window.scrollY;
     ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'استيراد عهدة إدارة من Excel', sub: 'تُسجَّل أجهزة الإدارة في عهدتها مباشرة دون الخصم من المخزن، وتتوزع على أقسامها ووحداتها ومكاتبها حسب الملف، وما لا يُعرف مكانه يذهب إلى العام «قيد الفرز» لتنقله بعدها بالسحب.', illu: 'sheet' })}${steps()}${closed()}${st.step === 1 ? view1() : st.step === 2 ? view2() : st.step === 3 ? view3() : view4()}`);
+    if (st.step === 1 && CIMP.hint) CIMP.hint(ctx.view, st).catch(() => {});
     if (st.step === 3) window.scrollTo(0, y);
   };
   const load = async (file) => {
@@ -32058,7 +32063,7 @@ Pages.custodyImport = async (ctx) => {
   UI.on(v, 'click', '[data-cimp-again]', () => { Object.assign(st, { step: 1, file: null, sheets: null, A: null, res: null, sel: new Set() }); draw(); });
   UI.on(v, 'click', '[data-cimp-run]', async (e, b) => {
     const P = CIMP.plan(st.A);
-    const ok = await UI.confirm(`تسجيل ${arCount(P.total, AR_DEVICE)} في عهدة «${depName()}»: ${fmtNum(P.placedQ)} في ${fmtNum(P.units)} موقع${P.genQ ? `، و${fmtNum(P.genQ)} في العام «قيد الفرز»` : ''}${P.ws.length + P.solo.length ? `، و${fmtNum(P.ws.length + P.solo.length)} محطة عمل جديدة` : ''}${P.into.size ? `، وإضافة أجهزة إلى ${fmtNum(P.into.size)} محطة قائمة` : ''}. لا يُخصم شيء من المخزن.`, { title: 'تأكيد الاستيراد', ok: 'تسجيل', icon: 'upload' });
+    const ok = await UI.confirm(`تسجيل ${arCount(P.total, AR_DEVICE)} في عهدة «${depName()}»: ${fmtNum(P.placedQ)} في ${fmtNum(P.units)} موقع${P.genQ ? `، و${fmtNum(P.genQ)} في العام «قيد الفرز»` : ''}${P.ws.length + P.solo.length ? `، و${fmtNum(P.ws.length + P.solo.length)} محطة عمل جديدة` : ''}${P.into.size ? `، وإضافة أجهزة إلى ${fmtNum(P.into.size)} محطة قائمة` : ''}.${(() => { const C = CIMP.cmp(st.A, P); return C.hereQ ? ` أما الموجود مسبقاً (${arCount(C.hereQ, AR_DEVICE)}) فلن يتكرر.` : ''; })()} لا يُخصم شيء من المخزن.`, { title: 'تأكيد الاستيراد', ok: 'تسجيل', icon: 'upload' });
     if (!ok) return;
     UI.busy(b, true); const t0 = b.innerHTML;
     try { st.res = await CIMP.commit(st.A, (m) => { b.textContent = m; }); st.step = 4; window.scrollTo(0, 0); draw(); UI.toast(`سُجّل ${arCount(st.res.n, AR_DEVICE)} في عهدة ${depName()}`); }
@@ -32078,11 +32083,12 @@ Router.add('/custody-import', 'custody.direct', Pages.custodyImport, 'استير
     let extra = '';
     try {
       const s = await Custody.state(), P = dep ? await CIMP.pending(dep) : null;
-      const imp = s.open ? html`<a class="btn btn-sm btn-soft" href="#/custody-import${dep ? `?dep=${dep}` : ''}">${UI.icon('upload')} استيراد العهدة من Excel</a>` : '';
+      const hp = dep && s.open ? (await DB.getAll('meta')).some((r) => String(r.key || '').startsWith('cimp:b:') && r.value && r.value.departmentId === dep && !r.value.removed) : false;
+      const imp = s.open ? html`<a class="btn btn-sm btn-soft" href="#/custody-import${dep ? `?dep=${dep}` : ''}"${hp ? raw(' title="ارفع الملف من جديد: يُضاف الناقص فقط ويظهر الموجود للتأكيد"') : ''}>${UI.icon(hp ? 'refresh' : 'upload')} ${hp ? 'استكمال العهدة من Excel' : 'استيراد العهدة من Excel'}</a>` : '';
       if (P && P.n) {
         const its = new Map((await Promise.all(P.rows.map((r) => DB.get('items', r.itemId)))).filter(Boolean).map((i) => [i.id, i]));
         extra = html`<div class="live-bar tone-amber cimp-pend">${UI.icon('inbox')}<div class="grow"><b>قيد الفرز: ${arCount(P.n, AR_DEVICE)} من الاستيراد في عام الإدارة</b><span>${P.rows.slice(0, 5).map((r) => `${(its.get(r.itemId) || {}).name || 'صنف'} (${fmtNum(r.qty)})`).join('، ')}${P.rows.length > 5 ? '…' : ''}</span></div><a class="btn btn-sm btn-primary" href="#/inventory/distribute?dep=${dep}">${UI.icon('swap')} وزّعها</a>${imp}<button type="button" class="btn btn-sm btn-ghost" data-cimp-done="${dep}" title="إخفاء التنبيه وإبقاء الأجهزة في العام">انتهى الفرز</button></div>`;
-      } else if (imp && dep) extra = html`<div class="cimp-cta">${imp}<span class="faint small">سجّل عهدة الإدارة كاملة من ملف Excel: تتوزع على أقسامها ومكاتبها تلقائياً</span></div>`;
+      } else if (imp && dep) extra = html`<div class="cimp-cta">${imp}<span class="faint small">${hp ? 'نقص شيء من الاستيراد السابق؟ ارفع الملف من جديد: يُضاف الناقص فقط ويظهر الموجود للتأكيد' : 'سجّل عهدة الإدارة كاملة من ملف Excel: تتوزع على أقسامها ومكاتبها تلقائياً'}</span></div>`;
     } catch (e) { console.warn(e); }
     return html`${h}${extra}`;
   };
@@ -33354,7 +33360,7 @@ Object.assign(CIMP, {
     return { nAuto, odd };
   },
   /* أنواع ما سيُسجَّل للعرض في الملخص */
-  kinds(P) { const c = { pc: 0, monitor: 0, other: 0 }; P.ds.forEach((d) => { const k = P.kindOf(d); c[k === 'pc' || k === 'monitor' ? k : 'other'] += d.qty; }); return c; }
+  kinds(P) { const c = { pc: 0, monitor: 0, other: 0 }; P.ds.forEach((d) => { const k = P.kindOf(d); c[k === 'pc' || k === 'monitor' ? k : 'other'] += P.q ? P.q(d) : d.qty; }); return c; }
 });
 
 /* ── الجولة 87: التوزيع على أقرب مكتب — لا يُوضع جهاز في مكتب المدير أو الرئيس تخميناً ──
@@ -35288,7 +35294,7 @@ CIMP.wsInto = async (wid, ds, A, itemOf, kd) => {
   WS.guard();
   const w = await DB.get('workstations', wid); if (!w) throw new AppError('المحطة لم تعد موجودة');
   const lines = new Map((w.lines || []).map((l) => [l.itemId, Number(l.qty) || 0]));
-  ds.forEach((d) => { const it = itemOf(d); if (it) lines.set(it, (lines.get(it) || 0) + d.qty); });
+  ds.forEach((d) => { const it = itemOf(d); if (it) lines.set(it, (lines.get(it) || 0) + (A.q ? A.q(d) : d.qty)); });
   const sets = JSON.parse(JSON.stringify(WSS.sets(w)));
   sets.splice(0, sets.length, ...CIMP.setsOf(ds, A, itemOf, kd, sets));
   const notes = [...new Set([String(w.note || '').trim(), ...ds.map((d) => String(d.note || '').trim())].filter(Boolean))].join('؛ ').slice(0, 300);
@@ -37022,6 +37028,266 @@ const NAV3 = {
   Shell.mount = function (...args) { const r = m0.apply(this, args); try { NAV3.paint(); } catch (e) { console.warn('nav3', e); } return r; };
   if (Shell.mounted) NAV3.paint();
 }
+
+/* ══════════ الجولة 106: إعادة رفع ملف العهدة — يُضاف الناقص فقط، ويظهر الموجود للتأكيد ══════════
+   بدل حذف عهدة الإدارة واستيرادها من جديد حين لا تُضاف كل أجهزتها: يُرفع الملف نفسه (أو نسخته المحدّثة) مرة أخرى.
+   ١) كل جهاز في الملف يُقارن بما في المنصة:
+      - ذو الرقم التسلسلي أو رقم التاج: برقمه. الموجود في عهدة الإدارة «موجود مسبقاً» بمكانه المسجّل (ومكانه في الملف إن اختلف)،
+        والمسجّل في إدارة أخرى أو في المخزن أو خارج الخدمة لا يُضاف هنا ويظهر أين هو.
+        والجهاز الذي أُضيف سابقاً دون رقمه (لتعذر حفظ رقمه) يُعرف من ملاحظة إضافته فلا يتكرر.
+      - ما بلا أرقام: بعدده. يُطابق أولاً بما في مكانه، ثم بما في عام الإدارة، ثم بما في مواقعها الأخرى، فيُضاف الفرق فقط
+        (في الملف 5 لوحات مفاتيح، وفي المكان 2 منها: تُضاف 3). ويمكن تجاوز ذلك بـ«أضف ما بلا أرقام كاملاً».
+   ٢) الجهاز الجديد المرتبط بجهاز موجود (شاشة لم تُضف مع حاسوبها) يذهب إلى محطة عمل ذلك الجهاز ويُربط معه في طقم واحد.
+   ٣) المراجعة: شريط مقارنة (موجود / جديد / خارج الإدارة / لن يُستورد)، وقائمة الموجود مسبقاً للتأكيد مجمعة حسب المكان مع بحث،
+      وعدد الموجود بجانب الجديد في كل موقع، وعلامة لكل جهاز موجود. وإن لم يبق ناقص يُقال ذلك صراحة ويتوقف زر التسجيل.
+   ٤) بعد الإضافة ملخص: كم أُضيف + كم كان موجوداً = المجموع من الملف، وعهدة الإدارة قبل وبعد، والتفصيل حسب الموقع،
+      وما لم يُستورد وسببه، وكشف المقارنة Excel لكل سطر في الملف.
+   ٥) عند اختيار إدارة سبق استيراد عهدتها: تنبيه بأن رفع الملف نفسه يضيف الناقص فقط، وزر صفحة الإدارة «استكمال العهدة من Excel». */
+Object.assign(CIMP, {
+  /* الموجود في الإدارة بلا أرقام من كل صنف: في كل موقع، وفي عامها، وفيها كلها (الرصيد ناقص الوحدات المسلسلة) */
+  async cmpIndex(A) {
+    const dep = A.dep, N = Data.assets.norm;
+    const [ds, us, as, mv] = await Promise.all([Data.dept.of(dep), DB.getAll('unitStock'), DB.getAll('assets', 'departmentId', KR(dep)), DB.getAll('movements', 'type', KR('dept_opening')).catch(() => [])]);
+    const sU = new Map(), sT = new Map();
+    as.filter((a) => a.status === 'issued').forEach((a) => { const k = `${a.unitId || ''}|${a.itemId}`; sU.set(k, (sU.get(k) || 0) + 1); sT.set(a.itemId, (sT.get(a.itemId) || 0) + 1); });
+    const U = new Map(), sumU = new Map(), T = new Map(), G = new Map();
+    us.filter((r) => r.departmentId === dep && r.qty > 0).forEach((r) => { const k = `${r.unitId}|${r.itemId}`, q = Math.max(0, r.qty - (sU.get(k) || 0)); if (q) { U.set(k, q); sumU.set(r.itemId, (sumU.get(r.itemId) || 0) + q); } });
+    ds.forEach((r) => { const q = Math.max(0, r.qty - (sT.get(r.itemId) || 0)); if (q) { T.set(r.itemId, q); G.set(r.itemId, Math.max(0, q - (sumU.get(r.itemId) || 0))); } });
+    const noid = new Set();
+    mv.filter((m) => m.departmentId === dep).forEach((m) => { String(m.note || '').replace(/تعذر حفظ رقمه «([^»]+)»/g, (_, s) => { const k = N(s); if (k) noid.add(k); return ''; }); });
+    return { U, G, T, noid, before: ds.reduce((s, r) => s + (Number(r.qty) || 0), 0) };
+  },
+  unitLabel(A, u) { if (!u) return 'عام الإدارة'; const t = A.X.byId.get(u); return t ? t.label : orgLabel(A.dep, u, Data.list('deptUnits')) || 'موقع في الإدارة'; },
+  wasOf(a, A) {
+    if (!a) return { k: 'other', t: 'مسجّل في المنصة' };
+    if (a.status === 'retired') return { k: 'retired', t: 'مسجّل خارج الخدمة' };
+    if (a.departmentId === A.dep) return { k: 'here', t: CIMP.unitLabel(A, a.unitId), u: a.unitId || '' };
+    if (a.status === 'in_store') return { k: 'store', t: `في المخزن${a.warehouseId ? ` «${Data.nameOf('warehouses', a.warehouseId, '')}»` : ''}` };
+    if (a.departmentId) return { k: 'other', t: `في عهدة «${Data.nameOf('departments', a.departmentId, 'إدارة أخرى')}»` };
+    return { k: 'other', t: (ASSET_STATUS[a.status] || {}).label || 'مسجّل في المنصة' };
+  },
+  /* ما بلا أرقام: كم من كل سطر موجود (مكانه، ثم العام، ثم مواقع الإدارة الأخرى). النتيجة: رقم الجهاز ← [العدد، من أين، العدد من كل مكان] */
+  cover(A, base, isOff) {
+    const out = new Map(), C = A.CMP; if (!C || A.addAgain) return out;
+    const U = new Map(C.U), G = new Map(C.G), T = new Map(C.T);
+    const itOf = (d) => { const p = (A.MOD.get(d.mk) || {}).pick; return p && p !== 'skip' && p !== 'new' ? p : ''; };
+    const rows = A.B.devs.filter((d) => !d.exists && !d.serial && !d.tag && !isOff(d)).map((d) => ({ d, u: base(d) || '', it: itOf(d) })).filter((r) => r.it).sort((a, b) => a.d.line - b.d.line || a.d.id - b.d.id);
+    const need = (r) => r.d.qty - (out.get(r.d.id) || [0])[0];
+    const take = (r, n, from) => { const t = T.get(r.it) || 0, k = Math.min(n, t, need(r)); if (k <= 0) return 0; T.set(r.it, t - k); const c = out.get(r.d.id) || [0, [], {}]; c[0] += k; if (!c[1].includes(from)) c[1].push(from); c[2][from] = (c[2][from] || 0) + k; out.set(r.d.id, c); return k; };
+    rows.forEach((r) => { if (r.u) { const k = `${r.u}|${r.it}`, h = U.get(k) || 0; U.set(k, h - take(r, h, 'same')); } else { const h = G.get(r.it) || 0; G.set(r.it, h - take(r, h, 'same')); } });
+    rows.forEach((r) => { if (!r.u || need(r) <= 0) return; const h = G.get(r.it) || 0; G.set(r.it, h - take(r, h, '')); });
+    rows.forEach((r) => { for (const [k, h] of U) { if (need(r) <= 0) break; if (h > 0 && k.endsWith(`|${r.it}`)) U.set(k, h - take(r, h, k.split('|')[0])); } });
+    return out;
+  },
+  isHere: (d) => !!d.exists && (d.was === 'here' || d.was === 'noid'),
+  covOf: (A, d) => ((A.cov && A.cov.get(d.id)) || [0])[0],
+  fullCov: (A, d) => !d.exists && CIMP.covOf(A, d) >= (Number(d.qty) || 1),
+  cmp(A, P) {
+    const all = A.B.devs, q = (d) => Number(d.qty) || 1, sum = (l) => l.reduce((s, d) => s + q(d), 0);
+    const here = all.filter(CIMP.isHere), away = all.filter((d) => d.exists && !CIMP.isHere(d));
+    let covQ = 0; (P.cov || new Map()).forEach((c) => { covQ += c[0]; });
+    const fileQ = sum(all), hereS = sum(here), hereQ = hereS + covQ, awayQ = sum(away), newQ = P.total, skipQ = sum(P.skip || []), offQ = sum(P.off || []);
+    return { fileQ, here, hereS, covQ, hereQ, away, awayQ, newQ, skipQ, offQ, notQ: Math.max(0, fileQ - hereQ - newQ) };
+  },
+  /* مصير كل سطر: [المفتاح، النتيجة، التفصيل] */
+  fate(A, P, d, done) {
+    if (d.exists) return CIMP.isHere(d) ? ['here', 'موجود مسبقاً', d.was === 'noid' ? 'أُضيف سابقاً دون رقمه' : `في «${d.wasT}»`] : ['away', 'مسجّل خارج الإدارة', d.wasT || ''];
+    if (d.dupe) return ['off', 'مكرر في الملف', ''];
+    if (d.off || (A.LOC.get(d.lk) || {}).off) return ['off', 'حُذف من الاستيراد', ''];
+    const M = A.MOD.get(d.mk); if (M && M.pick === 'skip') return ['skip', 'لم يُستورد موديله', M.text || 'بلا موديل'];
+    const q = Number(d.qty) || 1, c = Math.min(q, CIMP.covOf(A, d)), n = q - c;
+    if (n <= 0) return ['here', 'موجود مسبقاً', `بلا رقم — مطابق بالعدد${q > 1 ? ` (${fmtNum(q)})` : ''}`];
+    if (done && !done.has(d.id)) return ['fail', 'تعذّرت إضافته', ''];
+    const pw = d.wsAuto != null ? A.B.devs[d.wsAuto] : null;
+    return ['new', done ? 'أُضيف' : 'سيُضاف', c ? `${fmtNum(n)} جديد و${fmtNum(c)} موجود مسبقاً` : pw ? `مع جهازه الموجود ${pw.serial || pw.tag || ''} في محطته` : P.unitOf ? CIMP.unitLabel(A, P.unitOf(d)) : ''];
+  },
+  wasChip(d, A) {
+    if (d.exists) {
+      const h = CIMP.isHere(d), k = h ? 'teal' : d.was === 'store' ? 'sky' : d.was === 'retired' ? 'red' : 'amber';
+      return html` <span class="chip tone-${k} cimx-chip" title="${d.wasT || ''}">${UI.icon(h ? 'check' : 'alert')} ${h ? 'موجود مسبقاً' : d.was === 'store' ? 'في المخزن' : d.was === 'retired' ? 'خارج الخدمة' : 'في إدارة أخرى'}</span>`;
+    }
+    const c = CIMP.covOf(A, d), q = Number(d.qty) || 1;
+    if (c) return html` <span class="chip tone-teal cimx-chip" title="ما بلا رقم يُطابق بعدده في عهدة الإدارة">${UI.icon('check')} ${c >= q ? 'موجود مسبقاً' : `${fmtNum(c)} موجود · ${fmtNum(q - c)} جديد`}</span>`;
+    if (d.wsAuto != null) return html` <span class="chip tone-violet cimx-chip" title="جهازه المرتبط موجود مسبقاً، فيُضاف إلى محطته ويُربط معه">${UI.icon('monitor')} إلى محطة جهازه الموجود</span>`;
+    return '';
+  },
+  wasWhere(d, A) {
+    const h = CIMP.isHere(d), L = A.LOC.get(d.lk) || {}, fu = d.locPick !== undefined ? d.locPick : L.pick || '', diff = d.was === 'here' && d.loc.length && fu !== (d.wasU || '');
+    return html`<span class="cimx-where ${h ? 'h' : 'a'}" title="${h ? 'مكانه المسجّل في عهدة الإدارة' : 'مكانه المسجّل في المنصة'}">${UI.icon(h ? 'pin' : 'alert')} ${d.wasT || ''}</span>${diff ? html`<small class="cimx-diff">في الملف: ${CIMP.unitLabel(A, fu)}</small>` : ''}`;
+  },
+  hereIn: (A, ds) => ds.reduce((s, d) => s + (CIMP.isHere(d) ? Number(d.qty) || 1 : d.exists ? 0 : CIMP.covOf(A, d)), 0),
+  rowQ: (d) => normalizeAr([CIMP.itemText(d), d.type, d.serial, d.tag, d.host, d.wasT, d.loc.join(' '), d.line].filter(Boolean).join(' ')).toLowerCase(),
+  /* قائمة الموجود مسبقاً للتأكيد: مجمعة حسب مكانه في عهدة الإدارة */
+  hereList(A, C, covRows) {
+    const fileU = (d) => (d.locPick !== undefined ? d.locPick : (A.LOC.get(d.lk) || {}).pick || ''), groups = new Map();
+    const add = (u, d) => { if (!groups.has(u)) groups.set(u, []); groups.get(u).push(d); };
+    C.here.forEach((d) => add(d.was === 'here' ? d.wasU || '' : fileU(d), d)); covRows.forEach((d) => add(fileU(d), d));
+    const from = (d) => { const c = (A.cov.get(d.id) || [0, []])[1].filter((x) => x !== 'same'); return c.length ? ` · ${c.map((x) => (x ? `في «${CIMP.unitLabel(A, x)}»` : 'في عام الإدارة')).join('، ')}` : ''; };
+    const row = (d) => {
+      const c = CIMP.covOf(A, d), q = Number(d.qty) || 1, fu = fileU(d), diff = d.was === 'here' && d.loc.length && fu !== (d.wasU || '');
+      return html`<li class="cimx-row" data-q="${CIMP.rowQ(d)}"><span class="cimx-ok">${UI.icon('check')}</span><b dir="auto">${CIMP.itemText(d) || d.type || '—'}</b>${d.serial || d.tag || d.host ? html`<code dir="ltr">${[d.serial, d.tag, d.host].filter(Boolean).join(' · ')}</code>` : html`<em>${c >= q ? `بلا رقم${q > 1 ? ` × ${fmtNum(q)}` : ''} — مطابق بالعدد` : `${fmtNum(c)} من ${fmtNum(q)} موجود`}</em>`}<small>السطر ${fmtNum(d.line)}${d.was === 'noid' ? ' · أُضيف سابقاً دون رقمه' : ''}${d.exists ? '' : from(d)}${diff ? ` · في الملف: «${d.loc.join(' / ')}»` : ''}</small></li>`;
+    };
+    const gs = [...groups].sort((a, b) => (!a[0]) - (!b[0]) || AR_COLL.compare(CIMP.unitLabel(A, a[0]), CIMP.unitLabel(A, b[0])));
+    const nOf = (rows) => rows.reduce((s, d) => s + (d.exists ? Number(d.qty) || 1 : CIMP.covOf(A, d)), 0);
+    return html`<details class="cimx-list"${C.newQ ? '' : raw(' open')}><summary>${UI.icon('check')} <span>الموجود مسبقاً في عهدة الإدارة</span> <b>${fmtNum(C.hereQ)}</b><small>للتأكيد فقط — لن يُضاف ثانية</small>${UI.icon('chevron-down')}</summary>
+      <div class="cimx-search">${UI.icon('search')}<input class="input input-sm" type="search" placeholder="ابحث برقم تسلسلي أو موديل أو موقع أو رقم سطر…" data-cimx-q></div>
+      <div class="cimx-groups">${gs.map(([u, rows]) => html`<div class="cimx-g"><h5>${UI.icon(u ? 'pin' : 'inbox')} ${CIMP.unitLabel(A, u)} <span>${fmtNum(nOf(rows))}</span></h5><ul>${rows.slice().sort((a, b) => a.line - b.line || a.id - b.id).map(row)}</ul></div>`)}</div></details>`;
+  },
+  awayList(A, C) {
+    return html`<details class="cimx-list away" open><summary>${UI.icon('alert')} <span>مسجّل برقمه خارج عهدة الإدارة</span> <b>${fmtNum(C.awayQ)}</b><small>لا يُضاف هنا</small>${UI.icon('chevron-down')}</summary>
+      <p class="cimx-note">رقمه مسجّل في مكان آخر في المنصة. إن كان الجهاز فعلاً لدى الإدارة فانقله من مكانه (صرف من المخزن أو نقل بين الإدارات) بدل تسجيله مرة ثانية.</p>
+      <ul>${C.away.map((d) => html`<li class="cimx-row a" data-q="${CIMP.rowQ(d)}"><span class="cimx-ok a">${UI.icon('alert')}</span><b dir="auto">${CIMP.itemText(d) || d.type || '—'}</b><code dir="ltr">${d.serial || d.tag}</code><small>السطر ${fmtNum(d.line)} · ${d.wasT}</small>${Auth.can('inventory.read') ? html`<a class="btn btn-ghost btn-sm" href="#/inventory/search?q=${encodeURIComponent(d.serial || d.tag)}">${UI.icon('search')} أين هو</a>` : ''}</li>`)}</ul></details>`;
+  },
+  /* شريط المقارنة في المراجعة */
+  cmpView(A, P) {
+    const C = CIMP.cmp(A, P), pv = A.prev && A.prev[0];
+    if (!C.hereQ && !C.awayQ && !pv && !A.addAgain) return '';
+    const dn = Data.nameOf('departments', A.dep, 'الإدارة'), bf = A.CMP ? A.CMP.before : 0;
+    const seg = (n, k, t) => (n ? html`<i class="cimx-s ${k}" style="flex:${n}" title="${t}: ${fmtNum(n)}"></i>` : '');
+    const leg = (n, k, t) => (n ? html`<span class="cimx-l ${k}"><i></i>${t} <b>${fmtNum(n)}</b></span>` : '');
+    const covRows = A.B.devs.filter((d) => !d.exists && CIMP.covOf(A, d) > 0);
+    const head = !C.newQ ? (C.hereQ ? `كل أجهزة الملف موجودة في عهدة «${dn}» — لا شيء ناقص` : 'لا جديد للإضافة من هذا الملف')
+      : C.hereQ ? `الناقص ${arCount(C.newQ, AR_DEVICE)} سيُضاف، والموجود مسبقاً ${arCount(C.hereQ, AR_DEVICE)} لن يتكرر` : `كل الأجهزة جديدة (${arCount(C.newQ, AR_DEVICE)}) — لا شيء منها مسجّل في عهدة «${dn}» من قبل`;
+    return html`<section class="cimx${C.newQ ? '' : ' full'}">
+      <div class="cimx-head"><span class="cimx-ic">${UI.icon(C.newQ ? 'refresh' : 'check')}</span>
+        <div class="grow"><b>${head}</b><span>${pv ? `آخر استيراد لهذه الإدارة: «${pv.file || 'ملف'}» في ${fmtDate(pv.at)}${A.prev.length > 1 ? ` (و${fmtNum(A.prev.length - 1)} قبله)` : ''}. ` : ''}ذو الرقم يُطابق برقمه، وما بلا رقم بعدده: في مكانه، ثم في عام الإدارة، ثم في مواقعها الأخرى.</span></div>
+        <div class="cimx-tools">${C.covQ || A.addAgain ? html`<label class="cimx-again" title="لا تقارن ما بلا أرقام بالموجود، وأضفه كاملاً"><input type="checkbox" data-cimp-again-q${A.addAgain ? raw(' checked') : ''}> أضف ما بلا أرقام كاملاً</label>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-cimx-xl title="كل سطر في الملف ونتيجته">${UI.icon('download')} كشف المقارنة</button>${pv && CDEL.can() ? html`<button type="button" class="btn btn-ghost btn-sm danger" data-cdel="${A.dep}|excel">${UI.icon('trash')} حذف ما استُورد</button>` : ''}</div></div>
+      <div class="cimx-bar">${seg(C.hereQ, 'h', 'موجود مسبقاً')}${seg(C.newQ, 'n', 'جديد سيُضاف')}${seg(C.awayQ, 'a', 'مسجّل خارج الإدارة')}${seg(C.skipQ + C.offQ, 's', 'لن يُستورد')}</div>
+      <div class="cimx-legs"><span class="cimx-l t">في الملف <b>${fmtNum(C.fileQ)}</b></span>${leg(C.hereQ, 'h', 'موجود مسبقاً')}${leg(C.newQ, 'n', 'جديد سيُضاف')}${leg(C.awayQ, 'a', 'خارج الإدارة')}${leg(C.skipQ + C.offQ, 's', 'لن يُستورد')}<span class="cimx-l f">عهدة الإدارة <b>${fmtNum(bf)}</b>${C.newQ ? html`${UI.icon('chevron-left')}<b class="up">${fmtNum(bf + C.newQ)}</b>` : ''}</span></div>
+      ${C.here.length || covRows.length ? CIMP.hereList(A, C, covRows) : ''}
+      ${C.away.length ? CIMP.awayList(A, C) : ''}
+    </section>`;
+  },
+  deptTotal: async (dep) => (await Data.dept.of(dep)).reduce((s, r) => s + (Number(r.qty) || 0), 0),
+  /* الجهاز الجديد المرتبط بجهاز موجود: يُربط معه في طقم داخل محطته */
+  async pairJoin(A, P) {
+    const N = Data.assets.norm, by = new Map(), done = A.done || new Set();
+    P.ds.forEach((d) => { if (d.wsAuto == null || !d.assetId || !done.has(d.id)) return; const p = A.B.devs[d.wsAuto]; if (!p || !p.wasWs || !p.wasA || d.wsPick !== p.wasWs) return; if (!by.has(p.wasWs)) by.set(p.wasWs, []); by.get(p.wasWs).push([d, p]); });
+    let n = 0;
+    for (const [wid, list] of by) {
+      const w = await DB.get('workstations', wid); if (!w) continue;
+      const sets = JSON.parse(JSON.stringify(WSS.sets(w))), mem = (x) => ({ id: uid('wm'), itemId: x.itemId, sn: x.serial || '', tag: x.tag || '', host: x.host || '' });
+      for (const [d, p] of list) {
+        const [a, pa] = await Promise.all([DB.get('assets', d.assetId), DB.get('assets', p.wasA)]); if (!a || !pa) continue;
+        const has = (s, x) => (s.members || []).some((m) => N(m.sn) && (N(m.sn) === N(x.serial) || (x.tag && N(m.sn) === N(x.tag))));
+        if (sets.some((s) => has(s, a))) continue;
+        const s = sets.find((x) => has(x, pa));
+        if (s) s.members.push(mem(a)); else sets.push({ id: uid('wst'), name: '', color: WSS.nextColor(sets), members: [mem(pa), mem(a)], at: now() });
+        n++;
+      }
+      const out = { ...w, sets: sets.filter((x) => (x.members || []).length > 1), updatedAt: now() }; delete out.pairs;
+      await DB.put('workstations', out);
+    }
+    return n;
+  },
+  /* ملخص ما بعد الإضافة */
+  doneView(st, dn) {
+    const r = st.res, A = st.A, m = r.cmp;
+    if (!m) return '';
+    const reg = m.addQ + m.hereQ, pc = m.fileQ ? Math.round((reg / m.fileQ) * 100) : 100;
+    const tile = (k, ic, n, l, sub) => html`<div class="cimd-t ${k}"><span class="cimd-i">${UI.icon(ic)}</span><b>${fmtNum(n)}</b><span>${l}</span>${sub ? html`<small>${sub}</small>` : ''}</div>`;
+    const seg = (n, k, t) => (n ? html`<i class="cimx-s ${k}" style="flex:${n}" title="${t}: ${fmtNum(n)}"></i>` : '');
+    const K = m.kinds || {}, kt = (o) => [o.pc ? `${fmtNum(o.pc)} حاسوب` : '', o.monitor ? `${fmtNum(o.monitor)} شاشة` : '', o.other ? `${fmtNum(o.other)} غيرها` : ''].filter(Boolean).join(' · ');
+    const locs = m.locs || [], why = m.why || [];
+    return html`${UI.panel({ title: m.hereQ ? 'تمت إضافة الناقص' : 'تم تسجيل العهدة', icon: 'check', sub: `ملف «${A.file}» — عهدة «${dn}»`, body: html`
+      <div class="cimd-eq">
+        ${tile('n', 'plus', m.addQ, 'أُضيف الآن', kt(K.add || {}) || (m.addQ ? '' : 'لا شيء ناقص'))}<span class="cimd-op">+</span>
+        ${tile('h', 'check', m.hereQ, 'كان موجوداً مسبقاً', m.hereQ ? `لم يتكرر${kt(K.here || {}) ? ` · ${kt(K.here || {})}` : ''}` : 'أول استيراد لهذه الأجهزة')}<span class="cimd-op">=</span>
+        ${tile('t', 'box', reg, 'المجموع من الملف في العهدة', `${fmtNum(pc)}٪ من ${fmtNum(m.fileQ)} في الملف`)}
+      </div>
+      <div class="cimd-dep">${UI.icon('building')}<span>عهدة «${dn}» كلها</span><b>${fmtNum(m.before)}</b>${UI.icon('chevron-left')}<b class="up">${fmtNum(m.after)}</b><small>جهاز${m.after > m.before ? html` (<bdi dir="ltr">+${fmtNum(m.after - m.before)}</bdi>)` : ''}</small></div>
+      <div class="cimx-bar big">${seg(m.hereQ, 'h', 'كان موجوداً')}${seg(m.addQ, 'n', 'أُضيف الآن')}${seg(m.notQ, m.awayQ ? 'a' : 's', 'لم يُضف')}</div>
+      <div class="cimx-legs"><span class="cimx-l h"><i></i>كان موجوداً <b>${fmtNum(m.hereQ)}</b></span><span class="cimx-l n"><i></i>أُضيف الآن <b>${fmtNum(m.addQ)}</b></span>${m.notQ ? html`<span class="cimx-l a"><i></i>لم يُضف <b>${fmtNum(m.notQ)}</b></span>` : ''}${m.joined ? html`<span class="cimx-l t">${UI.icon('monitor')} رُبط بجهازه الموجود في محطته: ${arCount(m.joined, AR_DEVICE)}</span>` : ''}</div>
+      ${why.length ? html`<ul class="cimp-warn cimd-why">${why.map(([n, t, tone]) => html`<li class="tone-${tone}">${UI.icon('alert')} ${t}: <b>${arCount(n, AR_DEVICE)}</b></li>`)}</ul>` : ''}
+      ${locs.length ? html`<details class="cimx-list cimd-locs"${locs.length <= 10 ? raw(' open') : ''}><summary>${UI.icon('pin')} <span>حسب الموقع</span> <b>${fmtNum(locs.length)}</b><small>كان موجوداً + أُضيف = المجموع</small>${UI.icon('chevron-down')}</summary>
+        <div class="table-wrap"><table class="table cimd-tbl"><thead><tr><th>الموقع</th><th>كان موجوداً</th><th>أُضيف</th><th>المجموع</th></tr></thead><tbody>
+        ${locs.map((x) => html`<tr><td><b>${x.l}</b></td><td>${x.h ? fmtNum(x.h) : '—'}</td><td>${x.n ? html`<bdi class="cimd-plus" dir="ltr">+${fmtNum(x.n)}</bdi>` : '—'}</td><td><b>${fmtNum(x.h + x.n)}</b></td></tr>`)}</tbody></table></div></details>` : ''}
+      ${r.failList.length ? html`<ul class="cimp-warn mt">${r.failList.map((f) => html`<li class="tone-red">${UI.icon('alert')} ${f}</li>`)}</ul>` : ''}
+      <div class="row mt cimd-acts">${r.pendQ ? html`<a class="btn btn-primary" href="#/inventory/distribute?dep=${st.dep}">${UI.icon('swap')} وزّع ما في العام الآن</a>` : ''}<a class="btn btn-soft" href="#/inventory/departments/${st.dep}">${UI.icon('building')} عهدة الإدارة</a><button type="button" class="btn btn-soft" data-cimx-xl>${UI.icon('download')} كشف المقارنة Excel</button>${CDEL.can() && r.id && r.n ? html`<button type="button" class="btn btn-ghost danger" data-cdel="${st.dep}|excel|${r.id}">${UI.icon('undo')} التراجع عن هذه الإضافة</button>` : ''}<span class="grow"></span><button type="button" class="btn btn-ghost" data-cimp-again>${UI.icon('upload')} رفع ملف آخر</button></div>` })}`;
+  },
+  /* كشف المقارنة: كل سطر في الملف ونتيجته */
+  xl(A, res) {
+    const P = (res && res.P) || CIMP.plan(A), done = res ? A.done || new Set() : null, C = CIMP.cmp(A, P);
+    const H = ['السطر', 'نوع الجهاز', 'الموديل', 'الرقم التسلسلي', 'رقم التاج', 'اسم الجهاز', 'الكمية', 'الموقع في الملف', 'النتيجة', 'التفصيل'];
+    const rows = A.B.devs.slice().sort((a, b) => a.line - b.line || a.id - b.id).map((d) => { const f = CIMP.fate(A, P, d, done); return [d.line, d.type || '', CIMP.itemText(d), d.serial || '', d.tag || '', d.host || '', Number(d.qty) || 1, d.loc.join(' / '), f[1], f[2]]; });
+    const m = res && res.cmp;
+    const sum = [['البند', 'العدد'], ['أجهزة الملف', C.fileQ], ['موجود مسبقاً في عهدة الإدارة', C.hereQ], [res ? 'أُضيف' : 'سيُضاف', res ? m.addQ : C.newQ], ['مسجّل خارج الإدارة', C.awayQ], ['لن يُستورد (محذوف أو بلا موديل)', C.skipQ + C.offQ], ...(m ? [['عهدة الإدارة قبل', m.before], ['عهدة الإدارة بعد', m.after]] : [['عهدة الإدارة الآن', A.CMP ? A.CMP.before : 0]])];
+    const blob = XL.write([{ name: 'المقارنة', widths: [8, 16, 30, 20, 14, 18, 8, 40, 18, 40], rows: [H, ...rows] }, { name: 'الملخص', widths: [34, 12], rows: sum }]);
+    downloadBlob(blob, `مقارنة-عهدة-${Data.nameOf('departments', A.dep, 'إدارة')}.xlsx`);
+  },
+  /* اختيار إدارة سبق استيراد عهدتها */
+  async hint(view, st) {
+    const dep = st.dep, drop = view.querySelector('.cimp-drop'); if (!dep || !drop) return;
+    const bs = (await DB.getAll('meta')).filter((r) => String(r.key || '').startsWith('cimp:b:') && r.value && r.value.departmentId === dep && !r.value.removed).map((r) => r.value).sort((a, b) => b.at - a.at);
+    if (!bs.length) return;
+    const tot = await CIMP.deptTotal(dep);
+    if (st.dep !== dep || !drop.isConnected || view.querySelector('.cimx-hint')) return;
+    const b = bs[0], t = drop.querySelector('b'); if (t) t.textContent = `ارفع ملف «${Data.nameOf('departments', dep, '')}» من جديد`;
+    drop.insertAdjacentHTML('afterend', String(html`<div class="cimx-hint">${UI.icon('refresh')}<div><b>سبق استيراد عهدة هذه الإدارة${bs.length > 1 ? ` ${arCount(bs.length, ['مرة واحدة', 'مرتين', 'مرات', 'مرة', 'مرة'])}` : ''} — آخرها «${b.file || 'ملف'}» في ${fmtDate(b.at)}</b><span>في عهدتها الآن ${arCount(tot, AR_DEVICE)}. ارفع الملف نفسه أو نسخته المحدّثة: يُضاف الناقص فقط، ويظهر الموجود مسبقاً للتأكيد دون تكرار، ثم ملخص بما أُضيف وما كان موجوداً.</span></div></div>`));
+  }
+});
+/* التحليل: أين كل جهاز مسجّل، والجهاز الجديد مع جهازه الموجود */
+{
+  const an1 = CIMP.analyze;
+  CIMP.analyze = async function (st) {
+    const A = await an1.call(this, st); if (!A) return A;
+    try {
+      const N = Data.assets.norm; A.CMP = await CIMP.cmpIndex(A);
+      A.B.devs.forEach((d) => {
+        const ks = [d.serial, d.tag].map(N).filter(Boolean);
+        if (d.exists) { const a = ks.map((k) => A.idx.ids.get(k)).find(Boolean), w = CIMP.wasOf(a, A); Object.assign(d, { was: w.k, wasT: w.t, wasU: w.u || '', wasA: a ? a.id : '', wasWs: a && a.wsId ? a.wsId : '' }); return; }
+        if (ks.some((k) => A.CMP.noid.has(k))) Object.assign(d, { exists: true, was: 'noid', wasT: 'أُضيف سابقاً دون رقمه', wasU: '', wasA: '', wasWs: '' });
+      });
+      const WSL = new Set((A.WSL || []).map((w) => w.id));
+      A.B.devs.forEach((d) => {
+        if (d.exists || d.wsPick || !d.links || !d.links.size) return;
+        const p = [...d.links].map((j) => A.B.devs[j]).find((x) => x && x.was === 'here' && x.wasWs && WSL.has(x.wasWs));
+        if (p) { CIMP.setWs(A, d, p.wasWs); d.wsAuto = p.id; }
+      });
+    } catch (e) { console.warn('cimp-cmp', e); }
+    CIMP.lastA = A; CIMP.lastRes = null;
+    return A;
+  };
+}
+/* التسجيل: عهدة الإدارة قبل وبعد، والربط بالأجهزة الموجودة، والملخص */
+{
+  const cm1 = CIMP.commit;
+  CIMP.commit = async function (A, step = () => {}) {
+    const before = await CIMP.deptTotal(A.dep), P = CIMP.plan(A), C = CIMP.cmp(A, P);
+    const res = await cm1.call(this, A, step);
+    let joined = 0; try { step('ربط الأجهزة بأجهزتها الموجودة'); joined = await CIMP.pairJoin(A, P); } catch (e) { console.warn('cimp-join', e); }
+    const after = await CIMP.deptTotal(A.dep), done = A.done || new Set(), q = (d) => Number(d.qty) || 1;
+    const kinds = { add: { pc: 0, monitor: 0, other: 0 }, here: { pc: 0, monitor: 0, other: 0 } }, kk = (d) => { const k = P.kindOf(d); return k === 'pc' || k === 'monitor' ? k : 'other'; };
+    const L = new Map(), put = (u, k, n) => { if (!n) return; const x = L.get(u) || { u, h: 0, n: 0 }; x[k] += n; L.set(u, x); };
+    const fileU = (d) => (d.locPick !== undefined ? d.locPick : (A.LOC.get(d.lk) || {}).pick || '');
+    A.B.devs.forEach((d) => {
+      if (CIMP.isHere(d)) { put(d.was === 'here' ? d.wasU || '' : fileU(d), 'h', q(d)); kinds.here[kk(d)] += q(d); return; }
+      if (d.exists) return;
+      const cv = (P.cov && P.cov.get(d.id)) || [0, [], {}], c = Math.min(q(d), cv[0]); if (c) { Object.entries(cv[2] || {}).forEach(([f, n]) => put(f === 'same' ? P.unitOf(d) : f, 'h', n)); kinds.here[kk(d)] += c; }
+      if (done.has(d.id)) { const n = P.q ? P.q(d) : q(d); put(P.unitOf(d), 'n', n); kinds.add[kk(d)] += n; }
+    });
+    const locs = [...L.values()].map((x) => ({ ...x, l: CIMP.unitLabel(A, x.u) })).sort((a, b) => b.h + b.n - (a.h + a.n) || AR_COLL.compare(a.l, b.l));
+    const failQ = P.ds.filter((d) => !done.has(d.id)).reduce((s, d) => s + (P.q ? P.q(d) : q(d)), 0);
+    const why = [[C.awayQ, 'لم يُضف لأن رقمه مسجّل خارج عهدة الإدارة (إدارة أخرى أو المخزن أو خارج الخدمة)', 'amber'], [C.skipQ, 'لم يُستورد لأن موديله تُرك «لا تستورد»', 'slate'], [C.offQ, 'حذفته من الاستيراد أو مكرر في الملف', 'slate'], [failQ, 'تعذّرت إضافته — عالج السبب المذكور أدناه ثم ارفع الملف مرة أخرى فيُضاف وحده', 'red']].filter((x) => x[0] > 0);
+    const cmp = { before, after, fileQ: C.fileQ, hereQ: C.hereQ, hereS: C.hereS, covQ: C.covQ, awayQ: C.awayQ, addQ: res.n, notQ: Math.max(0, C.fileQ - C.hereQ - res.n), joined, kinds, locs: locs.slice(0, 60), why };
+    try { const k = `cimp:b:${res.id}`, r0 = await DB.get('meta', k); if (r0 && r0.value) await DB.put('meta', { key: k, value: { ...r0.value, cmp: { before, after, fileQ: C.fileQ, hereQ: C.hereQ, addQ: res.n, awayQ: C.awayQ, notQ: cmp.notQ } } }); } catch (_) { /* تجاهل */ }
+    const out = { ...res, cmp, P };
+    CIMP.lastRes = { A, res: out };
+    return out;
+  };
+}
+document.addEventListener('input', (e) => {
+  const i = e.target && e.target.closest && e.target.closest('[data-cimx-q]'); if (!i) return;
+  const q = normalizeAr(i.value || '').toLowerCase().trim(), box = i.closest('.cimx-list');
+  box.querySelectorAll('.cimx-row').forEach((li) => { li.hidden = !!q && !String(li.dataset.q || '').includes(q); });
+  box.querySelectorAll('.cimx-g').forEach((g) => { g.hidden = ![...g.querySelectorAll('.cimx-row')].some((li) => !li.hidden); });
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-cimx-xl]'); if (!b) return;
+  e.preventDefault();
+  const A = CIMP.lastA; if (!A) return;
+  try { CIMP.xl(A, CIMP.lastRes && CIMP.lastRes.A === A ? CIMP.lastRes.res : null); UI.toast('نُزّل كشف المقارنة'); } catch (er) { UI.error(er); }
+});
 
 boot();
 })();
