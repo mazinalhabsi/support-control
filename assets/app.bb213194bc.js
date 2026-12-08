@@ -36754,5 +36754,110 @@ document.body.insertAdjacentHTML('beforeend', `<svg xmlns="http://www.w3.org/200
   UI.icon = (n, cls = '') => (has.has(n) ? raw(`<svg class="ic3d ${cls}" aria-hidden="true" focusable="false"><use href="#i3-${n}"/></svg>`) : i0(n, cls));
 }
 
+/* ══════════ الجولة 103: بلاغ «إعادة تعيين كلمة المرور» يشدّ الفني إلى بياناته ══════════
+   - للفني والبلاغ مفتوح: بطاقة بارزة أعلى البلاغ بعرض الصفحة بدل اللوحة الجانبية الصغيرة، فيها الحسابات المطلوبة،
+     ولكل شخص اسمه بخط كبير، ورقمه العسكري في لوحة أرقام داكنة واضحة، وزر نسخ لكل منهما، ورتبته من حسابه المسجل.
+   - مطابقة فورية مع الحسابات المسجلة: «مطابق»، أو تنبيه إن كان الرقم مسجلاً باسم آخر أو الاسم مسجلاً برقم آخر،
+     وزر إعادة تعيين حساب «نظام البلاغات» يظهر للمطابق فقط.
+   - تنبض البطاقة ما دام البلاغ جديداً لم يُستلم، وتهدأ بعد الاستلام، وبعد الإغلاق تعود لوحة جانبية هادئة كما كانت.
+   - تنبيه وصول البلاغ للفنيين يعرض الأسماء والأرقام العسكرية مباشرة. */
+const PWX = {
+  STOP: new Set(['بن', 'بنت', 'ابن', 'ال']),
+  tok: (s) => normalizeAr(s).replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter((w) => w && !PWX.STOP.has(w)),
+  /* الاسم المكتوب يكفي أن تكون كلماته كلها من الاسم المسجل («ناصر السعدي» يطابق «ناصر بن حمود السعدي») */
+  nameOk(typed, reg) { const a = PWX.tok(typed), b = new Set(PWX.tok(reg)); return !a.length || a.every((w) => b.has(w)); },
+  people(t) {
+    const all = ((t && t.extra) || {}).fields || [], defs = new Map(Forms.def(PWR.ID).map((f) => [f.k, f])), out = [];
+    all.filter((f) => Array.isArray(f.rows) && f.rows.length).forEach((f) => {
+      const c = PWR.cols(defs.get(f.key) || { o: f.cols }), cols = f.cols && f.cols.length ? f.cols : c.cs.map((x) => x.l);
+      const at = (re, d) => { const i = cols.findIndex((l) => re.test(l)); return i >= 0 ? i : d; };
+      const ni = at(/^الاسم/, c.ni >= 0 ? c.ni : 0), mi = at(/الرقم العسكري/, c.mi), ri = at(/الرتبة/, c.ri);
+      f.rows.forEach((r) => {
+        const name = String(r[ni] || '').trim(), no = mi >= 0 ? PWR.digits(r[mi]) : '';
+        if (!name && !no) return;
+        out.push({ name, no, rank: ri >= 0 ? String(r[ri] || '').trim() : '', rest: cols.map((l, j) => [l, String(r[j] || '').trim()]).filter(([, v], j) => v && j !== ni && j !== mi && j !== ri) });
+      });
+    });
+    return out;
+  },
+  check(p) {
+    const byNo = p.no ? PWR.byNo(p.no) : null, byName = p.name ? PWR.byName(p.name) : null;
+    if (byNo) return PWX.nameOk(p.name, byNo.name) ? { k: 'ok', u: byNo, txt: 'مطابق لحساب مسجل' } : { k: 'warn', u: byNo, txt: `هذا الرقم مسجل باسم «${byNo.name}»` };
+    if (byName && byName.militaryNo && PWR.digits(byName.militaryNo) !== p.no) return { k: 'warn', u: byName, txt: `الرقم المسجل لهذا الاسم ${PWR.digits(byName.militaryNo)}` };
+    if (byName) return { k: 'ok', u: byName, txt: 'مسجل بالاسم في نظام البلاغات' };
+    return { k: 'none', u: null, txt: 'لا حساب له في نظام البلاغات' };
+  },
+  sys(t) { return String((((t.extra || {}).fields || []).find((f) => f.key === 'systems') || {}).value || '').split('، ').map((x) => x.trim()).filter(Boolean); },
+  copyBtn: (v, what) => html`<button type="button" class="pwx-cp" data-pwxcopy="${v}" data-pwxwhat="${what}" title="نسخ ${what}" aria-label="نسخ ${what}">${UI.icon('copy')}</button>`,
+  card(p, i, t, canPw, open) {
+    const c = PWX.check(p), u = c.u, mine = c.k === 'ok' ? u : null, rank = p.rank || (mine && mine.rankId ? Data.nameOf('ranks', mine.rankId, '') : ''), dep = mine ? Data.nameOf('departments', mine.departmentId, '') : '';
+    return html`<article class="pwx-p is-${c.k}">
+      <div class="pwx-top"><span class="pwx-n">${fmtNum(i + 1)}</span><div class="pwx-who">${rank ? html`<span class="pwx-rank">${UI.icon('shield')}${rank}</span>` : ''}<b class="pwx-name" dir="auto">${p.name || '—'}</b></div>${p.name ? PWX.copyBtn(p.name, 'الاسم') : ''}</div>
+      <div class="pwx-mil"><small>الرقم العسكري</small><bdi class="pwx-no">${p.no || '—'}</bdi>${p.no ? PWX.copyBtn(p.no, 'الرقم العسكري') : ''}</div>
+      ${p.rest.length ? html`<div class="pwx-rest">${p.rest.map(([l, v]) => html`<span><small>${l}</small> ${v}</span>`)}</div>` : ''}
+      <div class="pwx-st">${UI.icon(c.k === 'ok' ? 'check' : c.k === 'warn' ? 'alert' : 'info')}<span class="grow">${c.txt}${u && c.k === 'ok' ? html`${u.username ? html` · <bdi class="ltr">${u.username}</bdi>` : ''}${dep ? ` · ${dep}` : ''}` : ''}</span></div>
+      ${canPw && open && u && c.k === 'ok' ? html`<button type="button" class="btn btn-sm pwx-go" data-tkpw="${u.id}" data-tkid="${t.id}">${UI.icon('key')} إعادة تعيين حسابه في نظام البلاغات</button>` : ''}
+    </article>`;
+  },
+  hero(t) {
+    const ps = PWX.people(t); if (!ps.length) return '';
+    const sys = PWX.sys(t), sd = Forms.def(PWR.ID).find((f) => f.k === 'systems') || {}, open = OPEN.includes(t.status), fresh = t.status === 'new' && !t.assigneeId;
+    const canPw = Auth.can('users.password') && sys.some((s) => /البلاغات/.test(s)), warn = ps.filter((p) => PWX.check(p).k === 'warn').length;
+    return html`<div class="pwx-host"><section class="pwx${fresh ? ' is-new' : ''}" aria-label="بيانات طلب إعادة تعيين كلمة المرور">
+      <header class="pwx-head">
+        <span class="pwx-ic">${UI.illu('key')}</span>
+        <div class="pwx-ttl"><small>${fresh ? html`<i class="pwx-dot"></i>طلب جديد بانتظار الاستلام` : 'طلب إعادة تعيين كلمة المرور'}</small><h2>${ps.length > 1 ? `${arCount(ps.length, PWR.PEOPLE)} — ` : ''}تحقّق من الاسم والرقم العسكري قبل التنفيذ</h2></div>
+        ${sys.length ? html`<div class="pwx-sys">${sys.map((s) => html`<span class="pwx-chip">${sd.oi && sd.oi[s] ? refIcon(sd.oi[s], s) : UI.icon('key')}${s}</span>`)}</div>` : ''}
+        ${ps.length > 1 ? html`<button type="button" class="btn btn-sm pwx-all" data-pwxall="${t.id}">${UI.icon('copy')} نسخ الكل</button>` : ''}
+      </header>
+      ${warn ? html`<div class="pwx-warn">${UI.icon('alert')}<span><b>${warn > 1 ? `${fmtNum(warn)} أشخاص` : 'شخص واحد'}</b> لا تطابق بياناته الحساب المسجل. تأكّد من هويته قبل التنفيذ.</span></div>` : ''}
+      <div class="pwx-grid${ps.length === 1 ? ' one' : ''}">${ps.map((p, i) => PWX.card(p, i, t, canPw, open))}</div>
+      <footer class="pwx-foot">${UI.icon('shield')} لا تكتب كلمة المرور الجديدة في ردود البلاغ، وسلّمها لصاحبها شخصياً.</footer>
+    </section></div>`;
+  },
+  /* البطاقة تُبنى في العمود الجانبي ثم تُرفع فوق عمودي الصفحة */
+  lift(view) { const h = view.querySelector('.g-side .pwx-host'), g = view.querySelector('.grid.g-side'); if (h && g) g.before(h); }
+};
+{
+  const b0 = Pages.benefPanel;
+  Pages.benefPanel = (t) => {
+    if (t && t.categoryId === PWR.ID && Auth.can('tickets.work') && OPEN.includes(t.status)) { const h = PWX.hero(t); if (h) return h; }
+    return b0(t);
+  };
+  const tk0 = Pages.ticket;
+  Pages.ticket = async (ctx) => {
+    await tk0(ctx);
+    if (!ctx.alive()) return;
+    PWX.lift(ctx.view);
+    const mo = new MutationObserver(() => PWX.lift(ctx.view));
+    mo.observe(ctx.view, { childList: true }); ctx.onCleanup(() => mo.disconnect());
+  };
+}
+document.addEventListener('click', async (e) => {
+  const one = e.target.closest && e.target.closest('[data-pwxcopy]');
+  if (one) { e.preventDefault(); const ok = await copyText(one.dataset.pwxcopy); one.classList.toggle('done', ok); setTimeout(() => one.classList.remove('done'), 1400); UI.toast(ok ? `نُسخ ${one.dataset.pwxwhat}: ${one.dataset.pwxcopy}` : 'تعذر النسخ', ok ? 'ok' : 'error', 2200); return; }
+  const all = e.target.closest && e.target.closest('[data-pwxall]'); if (!all) return;
+  e.preventDefault();
+  const t = await DB.get('tickets', all.dataset.pwxall); if (!t) return;
+  const ps = PWX.people(t), txt = ps.map((p, i) => { const k = PWX.check(p), u = k.k === 'ok' ? k.u : null, rank = p.rank || (u && u.rankId ? Data.nameOf('ranks', u.rankId, '') : ''); return `${i + 1}. ${rank ? `${rank} ` : ''}${p.name}${p.no ? ` — ${p.no}` : ''}`; }).join('\n');
+  UI.toast((await copyText(txt)) ? `نُسخت بيانات ${arCount(ps.length, PWR.PEOPLE)}` : 'تعذر النسخ', 'info', 2600);
+});
+/* تنبيه الوصول: الأسماء والأرقام في التنبيه نفسه */
+{
+  const na0 = Sync.newArrivals, an0 = Sync.announce;
+  Sync.newArrivals = function (docs) {
+    const out = na0.call(this, docs);
+    out.forEach((x) => { if (x.kind !== 'ticket' || x.cat !== PWR.ID) return; const d = docs.find((y) => y.store === 'tickets' && y.data && y.data.id === x.id); if (d) { try { x.pw = PWX.people(d.data); } catch (_) { /* تجاهل */ } } });
+    return out;
+  };
+  Sync.announce = function (list) {
+    const r = an0.call(this, list);
+    const ps = list.flatMap((x) => x.pw || []); if (!ps.length) return r;
+    const el = $('#toasts') && $('#toasts').lastElementChild, sp = el && el.querySelector(':scope > span:not(.toast-cats)');
+    if (sp) { el.classList.add('toast-pw'); sp.insertAdjacentHTML('beforeend', String(html`<span class="tpw">${ps.slice(0, 4).map((p) => html`<span class="tpw-p"><b dir="auto">${p.name || '—'}</b>${p.no ? html`<bdi>${p.no}</bdi>` : ''}</span>`)}${ps.length > 4 ? html`<span class="tpw-more">+${fmtNum(ps.length - 4)}</span>` : ''}</span>`)); }
+    return r;
+  };
+}
+
 boot();
 })();
