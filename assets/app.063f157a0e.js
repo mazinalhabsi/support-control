@@ -660,7 +660,9 @@ Data.tickets = {
       if (!OPEN.includes(t.status)) throw new AppError('لا يمكن استلام بلاغ مغلق');
       if (t.assigneeId === me) return [];
       if (t.assigneeId) throw new AppError(`استلم ${Data.userName(t.assigneeId)} هذا البلاغ قبلك. يمكنك استكماله إن أتاحه أو توقف نشاطه`);
-      took = true; n.key = `claim:${t.id}:${t._rev || 0}`; t.assigneeId = me; if (t.status === 'new') t.status = 'assigned'; return { type: 'assigned', to: me };
+      took = true; n.key = `claim:${t.id}:${t._rev || 0}`; t.assigneeId = me; if (t.status === 'new') t.status = 'assigned';
+      if (t.status === 'waiting') { SLAH.resume(t); t.status = 'in_progress'; return [{ type: 'assigned', to: me }, { type: 'status', from: 'waiting', to: 'in_progress', text: 'استُؤنف الوقت باستلام فني للبلاغ' }]; }
+      return { type: 'assigned', to: me };
     }, n);
   },
   /* استكمال بلاغ استلمه فني آخر ولم ينجزه: يُسند إلى الفني الحالي ويُبلَّغ الفني السابق والمستفيد */
@@ -673,7 +675,9 @@ Data.tickets = {
       if (!t.assigneeId) throw new AppError('البلاغ غير مستلم بعد، استلمه مباشرة');
       if (t.assigneeId === me) throw new AppError('البلاغ مسند إليك أصلاً');
       prev = t.assigneeId; t.assigneeId = me; if (t.status === 'new') t.status = 'assigned';
-      return { type: 'takeover', from: prev, to: me, text: String(reason || '').trim() };
+      const ev = [{ type: 'takeover', from: prev, to: me, text: String(reason || '').trim() }];
+      if (t.status === 'waiting') { SLAH.resume(t); t.status = 'in_progress'; ev.push({ type: 'status', from: 'waiting', to: 'in_progress', text: 'استُؤنف الوقت باستكمال فني آخر للبلاغ' }); }
+      return ev;
     }, n);
   },
   /* الإسناد: الفني الذي سُحب منه البلاغ يُبلَّغ بذلك، وكان لا يعلم */
@@ -700,7 +704,7 @@ Data.tickets = {
       if (status === 'closed') { t.closedAt = now(); if (!t.resolvedAt) t.resolvedAt = now(); }
       if (OPEN.includes(status) && !OPEN.includes(from)) { t.resolvedAt = 0; t.closedAt = 0; t.rating = 0; t.ratingTags = []; t.ratingComment = ''; t.resolveMethod = ''; if (t.requesterId === Auth.user.id) n.title = 'أعاد المستفيد فتح البلاغ: المشكلة لم تُحل'; }
       if ((status === 'in_progress' || status === 'waiting') && !t.assigneeId) t.assigneeId = Auth.user.id;
-      SLAH.apply(t, from, status); t.status = status; return { type: 'status', from, to: status, text: String(text).trim() };
+      SLAH.apply(t, from, status, text); t.status = status; return { type: 'status', from, to: status, text: String(text).trim() };
     }, n);
   },
   /* رد المستفيد على بلاغ معلّق يعيده «قيد العمل» ويُبلَّغ الفني بذلك؛ كان يبقى معلّقاً حتى ينتبه الفني ويستأنفه بنفسه */
@@ -720,7 +724,7 @@ Data.tickets = {
         /* noteReply: ردٌّ على ملاحظة الطرف الآخر أم ملاحظة جديدة؟ فتقول العلامة «ردّ الموظف» أو «ملاحظة من الموظف» بدل عبارة واحدة للحالتين */
         Object.assign(t, { noteAt: now(), noteBy: me, noteFrom: fromReq ? 'requester' : 'staff', noteReply: (fromReq ? t.noteFrom === 'staff' : t.noteFrom === 'requester') ? 1 : 0, noteText: text.slice(0, 300) });
       } else n.title = `ملاحظة داخلية من ${Data.userName(me)}`;
-      if (!internal && t.status === 'waiting' && fromReq) { SLAH.resume(t); t.status = 'in_progress'; n.title = 'ردّ المستفيد على البلاغ المعلّق'; ev.push({ type: 'status', from: 'waiting', to: 'in_progress', text: '' }); }
+      if (!internal && t.status === 'waiting' && fromReq) { t.holdReply = now(); n.title = 'ردّ المستفيد على البلاغ المعلّق (الوقت موقوف حتى تستأنف العمل)'; } /* الجولة 104: لا يُستأنف الوقت إلا بالفني */
       return ev;
     }, n);
   },
@@ -2545,7 +2549,7 @@ const EVENT_VIEW = {
   handover: (e) => ['clipboard', 'violet', html`<b>${Data.userName(e.userId)}</b> ${e.text ? 'كتب ملاحظة تسليم' : 'أزال ملاحظة التسليم'}${e.release ? html` ${UI.chip('violet', 'أتاح البلاغ للاستكمال', 'swap')}` : ''}`]
 };
 /* سبب تعليق البلاغ: من صفحته ومن لوحة البلاغات */
-Pages.holdModal = () => UI.modal({ title: 'تعليق البلاغ', icon: 'pause', body: html`<div class="quick-chips" style="margin-bottom:10px">${['بانتظار رد المستفيد', 'بانتظار قطعة غيار', 'بانتظار جهة خارجية', 'بانتظار موعد زيارة'].map((x) => html`<button type="button" class="qchip" data-hold="${x}">${x}</button>`)}</div>${UI.field({ name: 'text', label: 'سبب التعليق (يصل المستفيد)', type: 'textarea', rows: 3, required: true })}<p class="hint">${UI.icon('pause')} يتوقف عدّاد مستوى الخدمة طوال التعليق، ويُستأنف من حيث توقف عند رد المستفيد أو استئناف العمل، فلا يُحسب البلاغ متأخراً بسبب الانتظار.</p>`, onMount: (form) => UI.on(form, 'click', '[data-hold]', (e, b) => { const ta = form.querySelector('textarea'); ta.value = b.dataset.hold; ta.focus(); }), actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تعليق', kind: 'primary', icon: 'pause', submit: true, handler: (form) => { const text = UI.formValues(form).text.trim(); if (!text) throw new AppError('اكتب سبب التعليق'); return { text }; } }] });
+Pages.holdModal = () => UI.modal({ title: 'تعليق البلاغ', icon: 'pause', body: html`<div class="quick-chips" style="margin-bottom:10px">${['بانتظار رد المستفيد', 'بانتظار قطعة غيار', 'بانتظار جهة خارجية', 'بانتظار موعد زيارة'].map((x) => html`<button type="button" class="qchip" data-hold="${x}">${x}</button>`)}</div>${UI.field({ name: 'text', label: 'سبب التعليق (يصل المستفيد)', type: 'textarea', rows: 3, required: true })}<p class="hint">${UI.icon('pause')} يتوقف الوقت طوال التعليق، ولا يعود إلا إذا استأنفت العمل أو استكمل البلاغ فني آخر. رد المستفيد يصلك تنبيهاً ولا يعيد تشغيل الوقت.</p>`, onMount: (form) => UI.on(form, 'click', '[data-hold]', (e, b) => { const ta = form.querySelector('textarea'); ta.value = b.dataset.hold; ta.focus(); }), actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تعليق', kind: 'primary', icon: 'pause', submit: true, handler: (form) => { const text = UI.formValues(form).text.trim(); if (!text) throw new AppError('اكتب سبب التعليق'); return { text }; } }] });
 Pages.ticket = async (ctx) => {
   const id = ctx.params.id, me = Auth.user, staff = Auth.can('tickets.work'), mgr = Auth.can('tickets.manage'), view = ctx.view, urls = [];
   ctx.onCleanup(() => urls.forEach((x) => URL.revokeObjectURL(x)));
@@ -2568,7 +2572,7 @@ Pages.ticket = async (ctx) => {
     if (staff && OPEN.includes(t.status) && !t.assigneeId) acts.push(html`<button class="btn btn-primary" data-act="claim">${UI.icon('user-plus')} استلام البلاغ</button>`);
     if (staff && OPEN.includes(t.status) && t.assigneeId && t.assigneeId !== me.id) acts.push(html`<button class="btn btn-soft" data-act="takeover" title="البلاغ مع ${Data.userName(t.assigneeId)} ولم يُنجز بعد">${UI.icon('swap')} استكمال البلاغ</button>`);
     if (staff && OPEN.includes(t.status) && t.assigneeId && (t.assigneeId === me.id || mgr)) acts.push(html`<button class="btn btn-ghost" data-act="handover" title="ملاحظة تظهر للفنيين ولمن يستكمل البلاغ">${UI.icon('clipboard')} ملاحظة تسليم</button>`);
-    if (can && ['assigned', 'waiting'].includes(t.status)) acts.push(html`<button class="btn btn-soft" data-act="start">${UI.icon('play')} بدء العمل</button>`);
+    if (can && ['assigned', 'waiting'].includes(t.status)) acts.push(html`<button class="btn btn-soft" data-act="start">${UI.icon('play')} ${t.status === 'waiting' ? 'استئناف العمل' : 'بدء العمل'}</button>`);
     if (can && ['assigned', 'in_progress'].includes(t.status)) acts.push(html`<button class="btn" data-act="wait">${UI.icon('pause')} تعليق</button>`);
     if (can && OPEN.includes(t.status)) acts.push(html`<button class="btn btn-ok" data-act="resolve">${UI.icon('check')} تم الحل</button>`);
     if (can && t.status === 'resolved') acts.push(html`<button class="btn" data-act="close">${UI.icon('lock')} إغلاق</button>`);
@@ -2620,7 +2624,7 @@ Pages.ticket = async (ctx) => {
     if (a === 'takeover') { await Pages.takeoverFlow(id, run); return; }
     if (a === 'handover') { await Pages.handoverModal(id); return; }
     if (a === 'hoclear') { if (await UI.confirm('إزالة ملاحظة التسليم؟', { ok: 'إزالة' })) run(() => Data.tickets.handover(id, '', false), 'أُزيلت ملاحظة التسليم'); return; }
-    if (a === 'start') return run(() => Data.tickets.setStatus(id, 'in_progress'), 'بدأ العمل على البلاغ');
+    if (a === 'start') { const w = t && t.status === 'waiting'; return run(() => Data.tickets.setStatus(id, 'in_progress'), w ? 'استُؤنف العمل واستُؤنف الوقت' : 'بدأ العمل على البلاغ'); }
     if (a === 'wait') { const r = await Pages.holdModal(); if (r) run(() => Data.tickets.setStatus(id, 'waiting', r.text), 'تم تعليق البلاغ'); return; }
     if (a === 'resolve') { const r = await Pages.resolveModal(t, templates); if (r) { await run(async () => { await Data.tickets.setStatus(id, 'resolved', r.text); if (r.method) await Data.tickets.mutate(id, (x) => { x.resolveMethod = r.method; return []; }); }, r.kept ? 'تم تسجيل الحل وحُفظ كرد جاهز' : 'تم تسجيل الحل وإشعار المستفيد'); UI.sound('success'); } return; }
     if (a === 'close') return run(() => Data.tickets.setStatus(id, 'closed'), 'تم إغلاق البلاغ');
@@ -36858,6 +36862,117 @@ document.addEventListener('click', async (e) => {
     return r;
   };
 }
+
+/* ══════════ الجولة 104: بيانات بلاغ «بطاقات الدخول والخروج» أعلى البلاغ، والتعليق يوقف الوقت حتى يستأنفه فني ══════════
+   ١) للفني والبلاغ مفتوح: بطاقة بارزة أعلى البلاغ بشكل بطاقة دخول، لكل شخص صورته أو حروف اسمه ورتبته واسمه بخط كبير
+      ورقمه العسكري في لوحة أرقام وإدارته، مع النسخ، ونوع الطلب بلون يدل عليه وتنبيه يناسبه (بدل فاقد، ترقية...)،
+      ومطابقة الاسم والرقم والرتبة مع الحساب المسجل، وزر معاينة البطاقات وطباعتها. تنبض حتى الاستلام.
+   ٢) التعليق يوقف الوقت، ولا يعود إلا إذا استأنف الفني العمل أو استكمل البلاغَ فنيٌّ آخر:
+      - رد المستفيد على البلاغ المعلّق يصل الفني تنبيهاً ويظهر في لوحة الوقت، ولا يعيد تشغيل الوقت ولا يغيّر الحالة.
+      - استكمال فني آخر للبلاغ المعلّق (أو استلامه) يعيده «قيد العمل» ويستأنف الوقت.
+      - البلاغ المتأخر قبل التعليق يتجمّد تأخره أثناء التعليق، ويبقى ظاهراً في المتأخرات.
+      - سبب التعليق يظهر في لوحة الوقت، ومجموع وقت التعليق يظهر بجانب الموعد النهائي. */
+const ACX = {
+  KIND: {
+    'إصدار بطاقة جديدة': ['teal', 'plus', ''],
+    'بدل فاقد': ['red', 'alert', 'بدل فاقد: أوقف البطاقة المفقودة قبل تسليم البديلة.'],
+    'بدل تالف': ['amber', 'refresh', 'بدل تالف: استلم البطاقة التالفة عند تسليم البديلة.'],
+    'تجديد بطاقة منتهية': ['sky', 'clock', ''],
+    'تم الترقية': ['violet', 'shield', 'ترقية: تُطبع الرتبة الجديدة على البطاقة، وحدّثها في حسابه إن اختلفت.']
+  },
+  get: (t, k) => String((((t.extra || {}).fields || []).find((x) => x.key === k) || {}).value || '').trim(),
+  people: (t) => cardPeople(t).map((p) => ({ name: String(p.name || '').trim(), no: PWR.digits(p.militaryNo), rank: String(p.rank || '').trim(), rest: [] })),
+  card(p, i, t, kind) {
+    const c = PWX.check(p), mine = c.k === 'ok' ? c.u : null, rr = mine && mine.rankId ? Data.nameOf('ranks', mine.rankId, '') : '', rank = p.rank || rr;
+    const dep = mine ? Data.nameOf('departments', mine.departmentId, '') : Data.nameOf('departments', t.departmentId, '');
+    const rankOff = !!(mine && rr && p.rank && normalizeAr(rr) !== normalizeAr(p.rank));
+    return html`<article class="acx-p is-${c.k}">
+      <div class="acx-band"><span>${UI.icon('card')} بطاقة دخول وخروج</span><b>${fmtNum(i + 1)}</b></div>
+      <div class="acx-body">
+        <div class="acx-ph">${UI.avatar(mine || { name: p.name || '؟' }, 'av-lg')}</div>
+        <div class="acx-who">${rank ? html`<span class="pwx-rank">${UI.icon('shield')}${rank}</span>` : ''}<div class="acx-nm"><b class="pwx-name" dir="auto">${p.name || '—'}</b>${p.name ? PWX.copyBtn(p.name, 'الاسم') : ''}</div>${dep ? html`<small class="acx-dep">${UI.icon('building')}${dep}</small>` : ''}</div>
+      </div>
+      <div class="pwx-mil"><small>الرقم العسكري</small><bdi class="pwx-no">${p.no || '—'}</bdi>${p.no ? PWX.copyBtn(p.no, 'الرقم العسكري') : ''}</div>
+      <div class="pwx-st">${UI.icon(c.k === 'ok' ? 'check' : c.k === 'warn' ? 'alert' : 'info')}<span class="grow">${c.k === 'none' ? 'لا حساب له في النظام، تحقّق من هويته' : c.txt}${mine && mine.username ? html` · <bdi class="ltr">${mine.username}</bdi>` : ''}</span></div>
+      ${rankOff ? html`<div class="acx-rk">${UI.icon('shield')}<span>الرتبة في حسابه «${rr}»${kind === 'تم الترقية' ? '، حدّثها بعد الإصدار' : ''}</span></div>` : ''}
+    </article>`;
+  },
+  hero(t) {
+    const ps = ACX.people(t); if (!ps.length) return '';
+    const kind = ACX.get(t, 'kind'), [tone, kic, hint] = ACX.KIND[kind] || ['amber', 'card', ''], fresh = t.status === 'new' && !t.assigneeId;
+    const gates = ACX.get(t, 'gates'), validity = ACX.get(t, 'validity'), warn = ps.filter((p) => PWX.check(p).k === 'warn').length;
+    const dep = Data.nameOf('departments', t.departmentId, '');
+    return html`<div class="pwx-host"><section class="pwx acx${fresh ? ' is-new' : ''}" aria-label="بيانات طلب بطاقة الدخول والخروج">
+      <header class="pwx-head">
+        <span class="pwx-ic">${UI.illu('cat:card')}</span>
+        <div class="pwx-ttl"><small>${fresh ? html`<i class="pwx-dot"></i>طلب جديد بانتظار الاستلام` : 'طلب بطاقة دخول وخروج'}</small><h2>${ps.length > 1 ? `${fmtNum(ps.length)} بطاقات — ` : ''}تحقّق من بيانات الموظف قبل الإصدار</h2></div>
+        <div class="pwx-sys">${kind ? html`<span class="acx-kind tone-${tone}">${UI.icon(kic)}${kind}</span>` : ''}${dep ? html`<span class="pwx-chip">${UI.icon('building')}${dep}</span>` : ''}${gates ? html`<span class="pwx-chip">${UI.icon('pin')}${gates}</span>` : ''}${validity ? html`<span class="pwx-chip">${UI.icon('clock')}${validity}</span>` : ''}</div>
+        <div class="acx-tools">${ps.length > 1 ? html`<button type="button" class="btn btn-sm pwx-all" data-acxall="${t.id}">${UI.icon('copy')} نسخ الكل</button>` : ''}<button type="button" class="btn btn-sm pwx-all" data-act="printcards">${UI.icon('print')} معاينة البطاقات وطباعتها</button></div>
+      </header>
+      ${hint ? html`<div class="acx-hint tone-${tone}">${UI.icon(kic)}<span>${hint}</span></div>` : ''}
+      ${warn ? html`<div class="pwx-warn">${UI.icon('alert')}<span><b>${warn > 1 ? `${fmtNum(warn)} أشخاص` : 'شخص واحد'}</b> لا تطابق بياناته الحساب المسجل. تأكّد من هويته قبل الإصدار.</span></div>` : ''}
+      <div class="pwx-grid acx-grid${ps.length === 1 ? ' one' : ''}">${ps.map((p, i) => ACX.card(p, i, t, kind))}</div>
+    </section></div>`;
+  }
+};
+{
+  const cp0 = Pages.cardPanel;
+  Pages.cardPanel = (t) => {
+    if (t && t.categoryId === 'card' && Auth.can('tickets.work') && OPEN.includes(t.status)) { const h = ACX.hero(t); if (h) return h; }
+    return cp0(t);
+  };
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest && e.target.closest('[data-acxall]'); if (!b) return;
+    e.preventDefault();
+    const t = await DB.get('tickets', b.dataset.acxall); if (!t) return;
+    const ps = ACX.people(t), txt = ps.map((p, i) => `${i + 1}. ${p.rank ? `${p.rank} ` : ''}${p.name}${p.no ? ` — ${p.no}` : ''}`).join('\n');
+    UI.toast((await copyText(txt)) ? `نُسخت بيانات ${fmtNum(ps.length)} بطاقات` : 'تعذر النسخ', 'info', 2600);
+  });
+  /* تنبيه الوصول: أسماء وأرقام طلبات البطاقات أيضاً */
+  const na1 = Sync.newArrivals;
+  Sync.newArrivals = function (docs) {
+    const out = na1.call(this, docs);
+    out.forEach((x) => { if (x.kind !== 'ticket' || x.cat !== 'card' || x.pw) return; const d = docs.find((y) => y.store === 'tickets' && y.data && y.data.id === x.id); if (d) { try { x.pw = ACX.people(d.data); } catch (_) { /* تجاهل */ } } });
+    return out;
+  };
+}
+
+/* ── ٢) الوقت الموقوف بالتعليق ── */
+Object.assign(SLAH, {
+  hold(t, why = '') {
+    if (t.slaHold || !t.dueAt) return;
+    const left = t.dueAt - now();
+    t.slaHold = { at: now(), left, late: left <= 0 ? 1 : 0, why: String(why || '').trim().slice(0, 160) };
+    if (left > 0) t.dueAt = 0;
+    t.holdReply = 0;
+  },
+  resume(t) {
+    const h = t.slaHold; if (!h) return;
+    const left = h.late ? Math.min(0, Number(h.left) || 0) : t.dueAt ? Math.max(0, t.dueAt - h.at) : Math.max(0, Number(h.left) || 0);
+    t.slaPaused = (t.slaPaused || 0) + Math.max(0, now() - h.at); t.dueAt = now() + left; t.slaHold = null; t.holdReply = 0;
+  },
+  apply(t, from, to, why = '') {
+    if (from === 'waiting' && to !== 'waiting' && OPEN.includes(to) && !canUser(Auth.user, 'tickets.work')) throw new AppError('يستأنف البلاغَ المعلّق الفنيُّ المسؤول عنه');
+    if (to === 'waiting' && from !== 'waiting') SLAH.hold(t, why); else if (to !== 'waiting' && t.slaHold) SLAH.resume(t);
+  },
+  repri(t) { const h = t.slaHold; if (!h) return; h.left = t.dueAt - h.at; h.late = h.left <= 0 ? 1 : 0; if (!h.late) t.dueAt = 0; },
+  dial(t) {
+    if (!SLAH.on(t)) return slaDial(t);
+    const h = t.slaHold, me = Auth.user, can = Auth.can('tickets.work') && (t.assigneeId === me.id || Auth.can('tickets.manage'));
+    return raw(String(html`<div class="sla-held${h.late ? ' is-late' : ''}"><span class="sla-hic">${UI.icon('pause')}</span><b>الوقت موقوف</b><small>معلّق منذ ${timeAgo(h.at)}${h.why ? html` · <span dir="auto">${h.why}</span>` : ''}</small>
+      <em>${h.late ? `متأخر ${fmtDuration(-h.left)}، ولا يزيد التأخر أثناء التعليق` : `يتبقى ${fmtDuration(h.left)} عند الاستئناف`}</em>
+      ${t.holdReply ? html`<span class="sla-rep">${UI.icon('message')} ردّ المستفيد ${timeAgo(t.holdReply)}، والوقت ما زال موقوفاً</span>` : ''}
+      <p class="sla-how">${UI.icon('play')} يعود الوقت باستئناف الفني العمل، أو باستكمال فني آخر للبلاغ</p>
+      ${can ? html`<button type="button" class="btn btn-sm btn-soft" data-act="start">${UI.icon('play')} استئناف العمل</button>` : ''}</div>`));
+  },
+  dueText: (t) => {
+    if (SLAH.on(t)) return `موقوف مؤقتاً (${t.slaHold.late ? `متأخر ${fmtDuration(-t.slaHold.left)}` : `يتبقى ${fmtDuration(t.slaHold.left)}`})`;
+    const p = Number(t.slaPaused) || 0;
+    return `${t.dueAt ? fmtDateTime(t.dueAt) : '—'}${p >= MIN ? ` · عُلّق ${fmtDuration(p)}` : ''}`;
+  },
+  waitSwitch(t, staff, rlock) { return !staff || rlock || !OPEN.includes(t.status) || t.status === 'waiting' ? '' : html`<label class="switch" title="يرسل الرد للمستفيد ويعلّق البلاغ: يتوقف الوقت حتى تستأنف العمل أو يستكمله فني آخر"><input type="checkbox" id="waitreq"><i></i><span class="small">${UI.icon('pause')} بانتظار رد الموظف</span></label>`; }
+});
+{ const s1 = UI.sla; UI.sla = (t) => (SLAH.on(t) && t.slaHold.late ? html`<span class="sla paused late" title="متأخر ${fmtDuration(-t.slaHold.left)} — موقوف أثناء التعليق">${UI.icon('pause')} موقوف · متأخر</span>` : s1(t)); }
 
 boot();
 })();

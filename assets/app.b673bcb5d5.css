@@ -9347,3 +9347,44 @@ td .cx-a{height:30px}
 .tpw-p{display:inline-flex;align-items:center;gap:6px;padding:2px 4px 2px 8px;border-radius:9px;background:rgba(var(--amber),.14);font-size:12.5px}
 .tpw-p bdi{direction:ltr;unicode-bidi:isolate;font:800 12.5px 'Segoe UI',Tahoma,sans-serif;letter-spacing:1px;padding:1px 7px;border-radius:7px;background:#0f2340;color:#fff}
 .tpw-more{font-weight:800;font-size:12px;align-self:center}
+
+/* ═══ الجولة 104: بطاقة «بطاقات الدخول والخروج» أعلى البلاغ، والوقت الموقوف بالتعليق ═══ */
+.acx{--pw:var(--sky)}
+.acx .pwx-ttl small{color:rgb(var(--teal-ink))}
+.acx .pwx-ic{background:radial-gradient(110% 110% at 30% 25%,#fff,rgba(var(--sky),.22) 75%)}
+.acx-kind{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:11px;font:800 13px var(--f-display);background:rgba(var(--t),.14);color:rgb(var(--tl));border:1.5px solid rgba(var(--t),.5)}
+[data-theme=dark] .acx-kind{color:rgb(var(--td))}
+.acx-kind .ic{width:16px;height:16px}
+.acx-tools{display:flex;gap:6px;flex-wrap:wrap}
+.acx-hint{display:flex;align-items:center;gap:8px;margin-top:12px;padding:9px 12px;border-radius:12px;background:rgba(var(--t),.1);border:1px solid rgba(var(--t),.35);color:rgb(var(--tl));font-size:13px;font-weight:600}
+[data-theme=dark] .acx-hint{color:rgb(var(--td))}
+.acx-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.acx-p{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px;border-radius:16px;overflow:hidden;background:var(--surface-solid);border:1px solid var(--line-2);box-shadow:0 14px 28px -22px rgba(11,26,46,.65)}
+.acx-p.is-warn{border-color:rgba(var(--red),.5)}
+.acx-band{display:flex;align-items:center;justify-content:space-between;margin:0 -12px;padding:7px 12px;background:linear-gradient(90deg,#123a6b,#0f6f8a 60%,#14a38f);color:#fff;font:700 12px var(--f-display)}
+.acx-p.is-warn .acx-band{background:linear-gradient(90deg,#7a1d1d,#b4372f)}
+.acx-band span{display:inline-flex;align-items:center;gap:6px}
+.acx-band b{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.2);font-size:12px}
+.acx-body{display:flex;align-items:center;gap:12px}
+.acx-ph{flex:none;padding:3px;border-radius:16px;background:linear-gradient(135deg,rgba(var(--sky),.35),rgba(var(--teal),.35))}
+.acx-ph .avatar,.acx-ph .av{width:62px;height:62px;border-radius:13px;font-size:22px}
+.acx-who{flex:1;min-width:0}
+.acx-nm{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
+.acx-dep{display:inline-flex;align-items:center;gap:4px;margin-top:2px;color:var(--ink-3);font-size:12px}
+.acx-dep .ic{width:13px;height:13px}
+.acx-p .pwx-st{color:var(--ink-3)}
+.acx-p.is-ok .pwx-st{color:rgb(var(--green))}
+.acx-p.is-warn .pwx-st{color:rgb(var(--red-ink));font-weight:700}
+.acx-rk{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(var(--violet),.1);color:rgb(var(--violet));font-size:12.5px;font-weight:700}
+.acx-rk .ic{width:14px;height:14px}
+@media (max-width:640px){.acx-grid{grid-template-columns:1fr}}
+/* الوقت الموقوف */
+.sla-held.is-late .sla-hic{background:rgba(var(--red),.12);color:rgb(var(--red))}
+.sla-held.is-late em{background:rgba(var(--red),.12);color:rgb(var(--red-ink))}
+.sla-held small{max-width:260px;overflow-wrap:anywhere}
+.sla-rep{display:inline-flex;align-items:center;gap:5px;margin-top:2px;padding:4px 10px;border-radius:999px;background:rgba(var(--teal),.12);color:rgb(var(--teal-ink));font-size:12px;font-weight:700}
+.sla-rep .ic{width:14px;height:14px}
+.sla-how{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:11.5px;color:var(--ink-3)}
+.sla-how .ic{width:13px;height:13px}
+.sla-held .btn{margin-top:4px}
+.sla.paused.late{color:rgb(var(--red))}
