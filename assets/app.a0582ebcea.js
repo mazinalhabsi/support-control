@@ -36974,5 +36974,54 @@ Object.assign(SLAH, {
 });
 { const s1 = UI.sla; UI.sla = (t) => (SLAH.on(t) && t.slaHold.late ? html`<span class="sla paused late" title="متأخر ${fmtDuration(-t.slaHold.left)} — موقوف أثناء التعليق">${UI.icon('pause')} موقوف · متأخر</span>` : s1(t)); }
 
+/* ══════════ الجولة 105: أيقونات القائمة الجانبية مجسّمة ══════════
+   كل رابط في القائمة أيقونة مربعة لامعة بعمق وظل ولمعة زجاجية، ورمزها أبيض بارز فوقها، بلون ثابت لكل قسم.
+   الرسوم الواقعية (كأيقونات الفئات) تفقد تفاصيلها بحجم القائمة فتتشابه، فاختير شكل الأيقونة اللامعة لأنه يبقى واضحاً بهذا الحجم.
+   تهدأ الأيقونات غير النشطة قليلاً، وتلمع النشطة بهالة، وترتفع عند المرور. الروابط الجديدة أو غير المعروفة تأخذ لوناً ثابتاً من مسارها. */
+const NAV3 = {
+  C: {
+    '/dashboard': ['#8b9bff', '#4453e0'], '/tickets': ['#ffd56b', '#de8708'], '/tickets/new': ['#5fe3a8', '#0f9a61'], '/chat': ['#6cc8ff', '#1f7fe0'],
+    '/surveys': ['#c39bff', '#7a3fe0'], '/status': ['#6ff0c8', '#0d9f83'], '/worklog': ['#ffb27a', '#e0601f'], '/works': ['#e6b98a', '#94602f'],
+    '/leaves': ['#ff9bb8', '#dc3167'], '/maintenance': ['#ffc35c', '#d6711a'], '/send-maint': ['#ff9a7a', '#d6422a'], '/my-vouchers': ['#e9d29a', '#a3802d'],
+    '/inventory': ['#5ee0d8', '#0e8c96'], '/inventory/browse': ['#7fd8ff', '#1a8cc6'], '/inventory/search': ['#86a8ff', '#2f5fe0'], '/inventory/items': ['#f3c784', '#b5761f'],
+    '/inventory/models': ['#b59bff', '#5f45d6'], '/inventory/movements': ['#7ab8ff', '#2a62d0'], '/inventory/loans': ['#ffd27a', '#d4850f'], '/inventory/departments': ['#7aa6ff', '#24499e'],
+    '/inventory/distribute': ['#62e6b8', '#12977a'], '/custody-import': ['#5fd690', '#0f7a40'], '/inventory/report': ['#ff8fd0', '#c42a8d'], '/inventory/vouchers': ['#e9d29a', '#a3802d'],
+    '/ext-maint': ['#ffab6b', '#cc5218'], '/printers': ['#7fe3ff', '#1688b2'], '/inventory/retired': ['#ff8a8a', '#c02e39'],
+    '/kb': ['#7fa2ff', '#2c47b8'], '/forms': ['#8fd3ff', '#2f7fd0'], '/replies': ['#d99bff', '#9a3fd6'], '/vault': ['#ffe08a', '#c79210'],
+    '/reports': ['#ff9fcf', '#cf3e8d'], '/activity': ['#8ff0a8', '#1d9c58'], '/settings': ['#d3dbe6', '#5b697e']
+  },
+  /* رمز مختلف لكل رابط حين يتكرر الرمز نفسه في أكثر من رابط */
+  G: { '/chat': 'message', '/inventory/browse': 'columns', '/inventory/loans': 'repeat', '/send-maint': 'send', '/replies': 'copy', '/activity': 'clock', '/inventory/report': 'list', '/forms': 'paper', '/settings': 'settings' },
+  PAL: [['#8b9bff', '#4453e0'], ['#6cc8ff', '#1f7fe0'], ['#5ee0d8', '#0e8c96'], ['#ffb27a', '#e0601f'], ['#c39bff', '#7a3fe0'], ['#ff9fcf', '#cf3e8d'], ['#ffd56b', '#de8708'], ['#62e6b8', '#12977a']],
+  col(path) { if (NAV3.C[path]) return NAV3.C[path]; let h = 0; for (const ch of String(path)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return NAV3.PAL[h % NAV3.PAL.length]; },
+  tile(path, glyph) {
+    const [a, b] = NAV3.col(path), k = `nv3${String(path).replace(/[^a-z0-9]/gi, '_')}`, g = NAV3.G[path] || glyph || 'grid';
+    const use = (y, attrs) => `<g fill="none" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" ${attrs}><use href="#i-${g}" x="8.5" y="${y}" width="23" height="23"/></g>`;
+    return `<svg class="n3" viewBox="0 0 40 42" aria-hidden="true" focusable="false"><defs>
+      <linearGradient id="${k}g" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+      <linearGradient id="${k}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${k}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e9f0fa"/></linearGradient></defs>
+      <rect x="2" y="5.5" width="36" height="35" rx="11" fill="${b}"/><rect x="2" y="5.5" width="36" height="35" rx="11" fill="#000" opacity=".38"/>
+      <rect x="2" y="2" width="36" height="35" rx="11" fill="url(#${k}g)"/>
+      <path d="M2 13Q2 2 13 2H27Q38 2 38 13V15Q20 9 2 17Z" fill="url(#${k}s)"/>
+      <rect x="2.6" y="2.6" width="34.8" height="33.8" rx="10.4" fill="none" stroke="#fff" stroke-opacity=".4"/>
+      ${use(9.3, 'stroke="#000" stroke-opacity=".3" color="rgba(0,0,0,.3)"')}${use(7.6, `stroke="url(#${k}f)" color="#fff"`)}
+    </svg>`;
+  },
+  paint(root = document) {
+    $$('.sidebar .nav-link', root).forEach((a) => {
+      if (a.querySelector(':scope > .n3')) return;
+      const s = a.querySelector(':scope > svg.ic'); if (!s) return;
+      const u = s.querySelector('use'), g = u ? String(u.getAttribute('href') || '').replace('#i-', '') : '';
+      s.insertAdjacentHTML('beforebegin', NAV3.tile(a.dataset.path, g)); s.remove();
+    });
+  }
+};
+{
+  const m0 = Shell.mount;
+  Shell.mount = function (...args) { const r = m0.apply(this, args); try { NAV3.paint(); } catch (e) { console.warn('nav3', e); } return r; };
+  if (Shell.mounted) NAV3.paint();
+}
+
 boot();
 })();

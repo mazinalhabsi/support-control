@@ -9388,3 +9388,13 @@ td .cx-a{height:30px}
 .sla-how .ic{width:13px;height:13px}
 .sla-held .btn{margin-top:4px}
 .sla.paused.late{color:rgb(var(--red))}
+
+/* ═══ الجولة 105: أيقونات القائمة الجانبية مجسّمة ═══ */
+.sidebar .nav-link{padding:5px 10px;gap:12px;min-height:42px}
+.nav-link .n3{width:30px;height:31.5px;flex:none;margin-block:1px -1px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.42)) saturate(.88) brightness(.94);transition:transform .4s var(--spring),filter .3s}
+.nav-link:hover .n3,.nav-link:focus-visible .n3{transform:translateY(-2px) rotate(-5deg) scale(1.07);filter:drop-shadow(0 7px 8px rgba(0,0,0,.5)) saturate(1.05) brightness(1.04)}
+.nav-link.active .n3{transform:scale(1.09);filter:drop-shadow(0 0 9px rgba(var(--accent),.6)) drop-shadow(0 4px 6px rgba(0,0,0,.45)) saturate(1.08) brightness(1.06)}
+.nav-link.active:hover .n3{transform:translateY(-2px) scale(1.1)}
+.nav-link:active .n3{transform:translateY(1px) scale(.96);transition-duration:.12s}
+.sidebar .nl-dot{top:3px;inset-inline-start:30px;box-shadow:0 0 0 2px #0B1B31}
+@media (prefers-reduced-motion:reduce){.nav-link .n3{transition:none}.nav-link:hover .n3,.nav-link.active .n3{transform:none}}
