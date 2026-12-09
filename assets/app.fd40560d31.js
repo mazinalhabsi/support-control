@@ -863,25 +863,27 @@ Data.users = {
   checkPolicy(pw) { if (String(pw).length < 8 || !/\d/.test(pw) || !/[A-Za-z\u0600-\u06FF]/.test(pw)) throw new AppError('كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حروف وأرقام'); },
   async save(input, password) {
     const username = String(input.username || '').trim().toLowerCase();
-    if (!/^[\p{L}\p{N}._-]{3,40}$/u.test(username)) throw new AppError('اسم المستخدم من 3 إلى 40 حرفاً بدون مسافات');
+    /* اسم الدخول يُتحقق منه عند الإنشاء أو التغيير فقط: الأسماء القديمة (المستوردة) لا تمنع تعديل الحساب أو تعيين كلمة مروره */
+    const prevU = input.id ? await DB.get('users', input.id) : null, keepName = !!prevU && String(prevU.username || '').trim().toLowerCase() === username;
+    if (!keepName && !/^[\p{L}\p{N}._-]{3,40}$/u.test(username)) throw new AppError('اسم المستخدم من 3 إلى 40 حرفاً بدون مسافات');
     if (!String(input.name || '').trim()) throw new AppError('اكتب الاسم الكامل');
     if (!ROLES[input.role]) throw new AppError('اختر الدور');
     if (Auth.user.role !== 'supervisor' && ['supervisor', 'support_manager'].includes(input.role)) throw new AppError('إنشاء حسابات المشرف والإداري من صلاحية المشرف فقط');
     /* التفرد يُفحص عند الإنشاء أو تغيير الاسم والرقم فقط (كالخادم)، فلا يمنع التكرار القديم تعديل الحساب أو إيقافه */
-    const prevU = input.id ? await DB.get('users', input.id) : null;
-    const dup = (!prevU || String(prevU.username || '').trim().toLowerCase() !== username) && ((await DB.getAll('users', 'username', KR(username))).find((x) => x.id !== input.id) || Data.list('users').find((x) => x.id !== input.id && String(x.username || '').trim().toLowerCase() === username));
+    const dup = !keepName && ((await DB.getAll('users', 'username', KR(username))).find((x) => x.id !== input.id) || Data.list('users').find((x) => x.id !== input.id && String(x.username || '').trim().toLowerCase() === username));
     if (dup) throw new AppError('اسم المستخدم مستخدم مسبقاً');
     const mil = String(input.militaryNo || '').trim(), mk = milKey(mil);
     if (mk && (!prevU || milKey(prevU.militaryNo) !== mk)) { const mdup = Data.list('users').find((x) => x.id !== input.id && milKey(x.militaryNo) === mk); if (mdup) throw new AppError(`الرقم العسكري «${mil}» مسجّل مسبقاً للمستخدم «${mdup.name}»`); }
     const isNew = !input.id, u = isNew ? { id: uid('u'), createdAt: now(), lastLoginAt: 0, pass: null } : await DB.get('users', input.id);
     if (!u) throw new AppError('المستخدم غير موجود');
     if (!isNew && u.id === Auth.user.id && input.active === 0) throw new AppError('لا يمكنك إيقاف حسابك');
-    Object.assign(u, { username, name: String(input.name).trim(), role: input.role, departmentId: input.departmentId || '', rankId: input.rankId || '', militaryNo: String(input.militaryNo || '').trim(), phone: String(input.phone || '').trim(), email: String(input.email || '').trim(), locationId: input.locationId || '', office: String(input.office || '').trim(), active: input.active === 0 ? 0 : 1, updatedAt: now() });
+    Object.assign(u, { username: keepName ? prevU.username : username, name: String(input.name).trim(), role: input.role, departmentId: input.departmentId || '', rankId: input.rankId || '', militaryNo: String(input.militaryNo || '').trim(), phone: String(input.phone || '').trim(), email: String(input.email || '').trim(), locationId: input.locationId || '', office: String(input.office || '').trim(), active: input.active === 0 ? 0 : 1, updatedAt: now() });
     const viaServer = !isNew && !!password && Sync.on && !!Sync.token;
-    if (password) { this.checkPolicy(password); if (!viaServer) u.pass = Crypto.makePassword(password); }
+    const must = PWD.must(input.pwMode);
+    if (password) { this.checkPolicy(password); if (!viaServer) { u.pass = Crypto.makePassword(password); PWD.apply(u, must); } }
     if (!u.pass && !viaServer && (isNew || !(Sync.on && Sync.token))) throw new AppError('حدد كلمة مرور مؤقتة للمستخدم الجديد');
     await DB.put('users', u); await Data.refresh('users');
-    if (viaServer) await Data.users.setPassword(u.id, password, u.mustChangePassword ? 1 : 0);
+    if (viaServer) await Data.users.setPassword(u.id, password, must);
     await Data.log(isNew ? 'create' : 'update', 'user', u.id, `${isNew ? 'إضافة' : 'تعديل'} المستخدم ${u.username}`); Bus.emit('users'); return u;
   }
 };
@@ -2480,7 +2482,7 @@ Pages.newTicket = async (ctx) => {
     $$('.persons-box input[required], .persons-box [data-req]', form).forEach((el) => { if (!String(el.value || '').trim()) mark(el, el.placeholder || 'بيانات الشخص'); });
     Forms.sysMissing(st.cat, view, st).forEach(([el, label, msg]) => mark(el, label, msg));
     if (TTL.need(st.cat, st.x || {}) && String(st.title || '').trim().length < 3) mark($('#tt', view), Forms.titleLabel(st.cat), 'اكتب عنواناً واضحاً (3 أحرف على الأقل)');
-    if (catFormRequired(st.cat) && !files.length) mark($('#drop', view), 'مستند الفئة', 'أرفق مستند الفئة بعد تعبئته (إلزامي لهذه الفئة)');
+    if (CATD.need(st.cat) > files.length) mark($('#drop', view), 'مستندات الفئة', CATD.missMsg(st.cat));
     else if (Forms.attachReq(st.cat) && !files.length) mark($('#drop', view), 'المرفقات', Forms.attachMsg(st.cat));
     return out;
   };
@@ -2599,7 +2601,7 @@ Pages.ticket = async (ctx) => {
           ${staff && VAULT.on() && VAULT.canRead() ? html`<div data-tknotes="${t.id}"></div>` : ''}
           ${staff ? UI.panel({ title: 'الإسناد والأولوية', icon: 'user-plus', body: html`<div class="stack" style="gap:12px"><div class="row" style="flex-wrap:nowrap">${t.assigneeId ? html`${UI.avatar(t.assigneeId, 'av-lg')}<div><b>${Data.userName(t.assigneeId)}</b><div class="t-sub">الفني المسؤول</div></div>` : html`<span class="faint">لم يُسند إلى فني بعد</span>`}</div>${mgr && OPEN.includes(t.status) ? html`${UI.field({ name: 'assign', label: 'إسناد إلى', type: 'select', options: UI.userOpts(['technician', 'support_manager', 'supervisor']) }, t.assigneeId)}${UI.field({ name: 'prio', label: 'الأولوية', type: 'select', placeholder: false, options: Object.entries(PRIORITY).map(([k, p]) => ({ value: k, label: p.label })) }, t.priority)}` : ''}</div>` }) : ''}
           ${staff ? Pages.ticketFlow(t) : ''}
-          ${Pages.categoryFormBar(t.categoryId) ? UI.panel({ title: 'استمارة الفئة', icon: 'file', body: Pages.categoryFormBar(t.categoryId) }) : ''}
+          ${((b) => (b ? UI.panel({ title: 'مستندات الفئة', icon: 'file', body: b }) : ''))(Pages.categoryFormBar(t.categoryId, { compact: true }))}
           ${Pages.cardPanel(t)}
           ${Pages.eFormPanel(t)}
           ${staff ? await Pages.ticketParts(t) : ''}
@@ -3465,7 +3467,7 @@ Pages.userModal = async (id) => {
     <div class="u-sec" data-spec${['technician', 'support_manager', 'supervisor'].includes(role) ? '' : raw(' hidden')}>${Pages.specSection(u, role)}</div>
     <div class="u-sec" data-perms${role === 'monitor' ? raw(' hidden') : ''}>${permsHTML()}</div>
     <div class="u-sec" data-monitor${role === 'monitor' ? '' : raw(' hidden')}>${monitorHTML()}</div>
-    <div class="u-sec"><h3>${UI.icon('lock')} الدخول</h3><div class="form-grid"><div class="field"><label for="upw">${id ? 'كلمة مرور جديدة (اتركها فارغة للإبقاء)' : 'كلمة المرور المؤقتة'}${id ? '' : html`<em>*</em>`}</label><div class="row" style="flex-wrap:nowrap"><input id="upw" name="password" type="text" dir="ltr" autocomplete="new-password" class="input"><button type="button" class="btn btn-soft" data-gen title="توليد كلمة مرور" aria-label="توليد كلمة مرور">${UI.icon('refresh')}</button></div><div class="strength" data-str><i></i><i></i><i></i><i></i></div></div><div class="stack" style="gap:12px;justify-content:center">${UI.field({ name: 'active', type: 'switch', text: 'الحساب مفعّل' }, u.active)}${pwForce() ? UI.field({ name: 'mustChange', type: 'switch', text: 'إلزام تغيير كلمة المرور عند الدخول' }, u.mustChangePassword) : ''}</div></div></div>
+    <div class="u-sec"><h3>${UI.icon('lock')} الدخول</h3><div class="form-grid"><div class="field"><label for="upw">${id ? 'كلمة مرور جديدة (اتركها فارغة للإبقاء)' : 'كلمة المرور'}${id ? '' : html`<em>*</em>`}</label><div class="row" style="flex-wrap:nowrap"><input id="upw" name="password" type="text" dir="ltr" autocomplete="new-password" class="input"><button type="button" class="btn btn-soft" data-gen title="توليد كلمة مرور" aria-label="توليد كلمة مرور">${UI.icon('refresh')}</button></div><div class="strength" data-str><i></i><i></i><i></i><i></i></div></div><div class="stack" style="gap:12px;justify-content:center">${UI.field({ name: 'active', type: 'switch', text: 'الحساب مفعّل' }, u.active)}</div><div class="field wide"><label>نوع كلمة المرور${id ? html` <small class="faint">— يسري عند كتابة كلمة جديدة، واسم الدخول يبقى كما هو</small>` : ''}</label>${PWD.field(u.pwTemp ? 'temp' : PWD.def())}</div></div></div>
   </div>`;
   return UI.modal({
     title: id ? `تعديل حساب ${u.name}` : 'مستخدم جديد', icon: id ? 'edit' : 'user-plus', size: 'xl', body,
@@ -3487,8 +3489,7 @@ Pages.userModal = async (id) => {
       input.categories = ['technician', 'support_manager', 'supervisor'].includes(role) ? $$('[data-spec]:checked', form).map((x) => x.dataset.spec) : [];
       if (role === 'monitor') input.monitor = { categories: $$('[data-mcat]:checked', form).map((x) => x.dataset.mcat), departments: $$('[data-mdep]:checked', form).map((x) => x.dataset.mdep), sound: Number(v.msound) ? 1 : 0, style: v.mstyle || '', theme: v.mtheme || 'dark' };
       const saved = await Data.users.save(input, v.password || '');
-      const rec = await DB.get('users', saved.id); if (rec && 'mustChange' in v && Number(rec.mustChangePassword || 0) !== Number(v.mustChange)) { rec.mustChangePassword = Number(v.mustChange) ? 1 : 0; await DB.put('users', rec); await Data.refresh('users'); }
-      UI.toast(id ? 'تم حفظ الحساب' : `أُنشئ حساب ${saved.name} (${ROLES[saved.role]})${v.password ? ` — كلمة المرور المؤقتة: ${v.password}` : ''}`, 'ok', 9000); return saved;
+      UI.toast(id ? 'تم حفظ الحساب' : `أُنشئ حساب ${saved.name} (${ROLES[saved.role]})${v.password ? ` — كلمة المرور (${PWD.must(v.pwMode) ? 'مؤقتة' : 'ثابتة'}): ${v.password}` : ''}`, 'ok', 9000); return saved;
     } }]
   });
 };
@@ -3552,11 +3553,7 @@ Pages.users = async (ctx) => {
   UI.on(ctx.view, 'click', '[data-act="more"]', () => { st.limit += 120; load(); });
   UI.on(ctx.view, 'click', '[data-user]', async (e, el) => { if (await Pages.userModal(el.dataset.user)) load(); });
   UI.on(ctx.view, 'keydown', '.ucard', (e, el) => { if (e.key === 'Enter') el.click(); });
-  UI.on(ctx.view, 'click', '[data-reset]', async (e, el) => {
-    const u = Data.c.users.get(el.dataset.reset), pw = genPassword();
-    const ok = await UI.modal({ title: `إعادة تعيين كلمة مرور ${u.name}`, icon: 'key', size: 'sm', body: html`<p class="muted">ستُعيَّن كلمة المرور المؤقتة التالية، ويدخل بها المستخدم مباشرة:</p><div class="stamp" style="margin:16px auto;display:table;animation:none;transform:none">${pw}</div>`, actions: [{ label: 'إلغاء', kind: 'ghost', value: false }, { label: 'نسخ وتعيين', kind: 'primary', icon: 'check', submit: true, handler: async () => { await Data.users.setPassword(u.id, pw, false); copyText(pw); return true; } }] });
-    if (ok) UI.toast(`تم تعيين كلمة المرور ونسخها: ${pw}`, 'ok', 9000);
-  });
+  UI.on(ctx.view, 'click', '[data-reset]', (e, el) => PWD.reset(el.dataset.reset));
   UI.on(ctx.view, 'click', '[data-act="export"]', () => Pages.exportUsers());
   UI.on(ctx.view, 'click', '[data-act="import"]', async () => { if (await Pages.importUsers()) load(); });
   ctx.onCleanup(Bus.on('users', () => { if (ctx.alive()) load(); }));
@@ -4059,7 +4056,7 @@ Pages.welcome = async (ctx) => {
       UI.busy(btn, true); await new Promise((r) => setTimeout(r, 40));
       if (needPw) { await Data.users.setPassword(u.id, v.next, false); rememberPw(u, v.next); }
       const rec = await DB.get('users', u.id);
-      Object.assign(rec, { departmentId: v.departmentId || rec.departmentId || '', phone: String(v.phone || '').trim(), mustChangePassword: 0, updatedAt: now() });
+      Object.assign(rec, { departmentId: v.departmentId || rec.departmentId || '', phone: String(v.phone || '').trim(), mustChangePassword: 0, updatedAt: now() }); delete rec.pwTemp;
       await DB.put('users', rec); await Data.refresh('users'); Auth.user = rec;
       await Data.log('update', 'user', rec.id, 'إكمال بيانات الحساب عند أول دخول');
       UI.confetti(); Router.go('/dashboard');
@@ -4225,7 +4222,7 @@ const Spec = {
 };
 const createTicketBase = Data.tickets.create.bind(Data.tickets);
 Data.tickets.create = async function (input, files = []) {
-  if (catFormRequired(input.categoryId) && !files.length) throw new AppError('هذه الفئة تتطلب إرفاق مستندها بعد تعبئته');
+  if (CATD.need(input.categoryId) > files.length) throw new AppError(CATD.missMsg(input.categoryId));
   if (Forms.attachReq(input.categoryId) && !files.length) throw new AppError(Forms.attachMsg(input.categoryId));
   /* المسؤول يُختار قبل الإنشاء، فيصله إشعار «أُسند إليك» وحده؛ كان يصله معه «بلاغ جديد» للبلاغ نفسه (إشعاران وصوتان) */
   let owner = null;
@@ -4274,15 +4271,13 @@ Pages.lookupModal = async (store, id) => {
     title: `${id ? 'تعديل فئة' : 'فئة بلاغات جديدة'}`, icon: 'tag', size: 'lg',
     body: html`${UI.fields([{ name: 'name', label: 'اسم الفئة', required: true }, { name: 'order', label: 'الترتيب', type: 'number', min: 0 }], rec)}
       <div class="field mt"><label>المسؤولون عن هذه الفئة</label><div class="chip-pick">${staff.length ? staff.map((u) => html`<label><input type="checkbox" data-own="${u.id}"${owners.has(u.id) ? raw(' checked') : ''}><span>${u.name} — ${ROLES[u.role]}</span></label>`) : html`<span class="faint small">لا يوجد فنيون أو إداريون بعد</span>`}</div><small class="hint">تُسند بلاغات هذه الفئة تلقائياً لمن تختاره هنا.</small></div>
-      <div class="field mt"><label for="cfile">استمارة الفئة (اختياري)</label>${rec.formFile ? html`<div class="form-bar" style="margin-bottom:8px">${UI.icon('file')}<div class="grow"><b>${rec.formFile.name}</b><div class="t-sub">${fmtBytes(rec.formFile.size)}</div></div><button type="button" class="btn btn-sm btn-soft" data-catform="${id}">${UI.icon('download')} تحميل</button></div>` : ''}<input id="cfile" name="formFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,image/*">${UI.field({ name: 'formRequired', type: 'switch', text: 'إرفاق المستند بعد تعبئته إلزامي عند تقديم البلاغ' }, rec.formRequired ? 1 : 0)}<small class="hint">تظهر للموظفين عند تقديم بلاغ في هذه الفئة وفي صفحة البلاغ. الحد 3 ميجابايت.</small></div>
+      ${id ? html`<div class="field mt"><label>مستندات الفئة</label><button type="button" class="btn btn-soft" data-catdoc="${id}">${UI.icon('file')} <span data-cdxn="${id}">${CATD.countText(id)}</span></button><small class="hint">تظهر للموظفين عند تقديم بلاغ في هذه الفئة وفي صفحة البلاغ.</small></div>` : ''}
       <div class="field mt"><label>صورة الفئة <small class="faint">(من مخزن الصور${ImgLib.canManage() ? '، أو ارفع صورة جديدة' : ''})</small></label>${UI.imgPicker('image', id ? CatIcon.ref(id) : 'i3d:box')}</div>`,
     onMount: (form) => UI.bindImgPicker(form),
     actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'حفظ', kind: 'primary', icon: 'check', submit: true, handler: async (form) => {
       const v = UI.formValues(form); if (!String(v.name).trim()) throw new AppError('اسم الفئة مطلوب');
-      const fi = form.querySelector('[name="formFile"]'), file = fi && fi.files && fi.files[0];
-      let formFile = rec.formFile || null;
-      if (file) { if (file.size > 3 * 1024 * 1024) throw new AppError('حجم الملف أكبر من 3 ميجابايت'); formFile = { name: file.name, type: file.type, size: file.size, at: now(), data: await fileToData(file) }; }
-      const saved = await Data.saveRecord('categories', { ...rec, ...v, image: ImgLib.valid(v.image) ? v.image : rec.image || '', name: v.name.trim(), order: Number(v.order) || 0, formFile, formRequired: formFile && Number(v.formRequired) ? 1 : 0 }, 'فئة');
+      const base = (id && Data.c.categories.get(id)) || rec;
+      const saved = await Data.saveRecord('categories', { ...base, ...v, image: ImgLib.valid(v.image) ? v.image : base.image || '', name: v.name.trim(), order: Number(v.order) || 0 }, 'فئة');
       const picked = new Set($$('[data-own]:checked', form).map((x) => x.dataset.own)), changed = [];
       for (const u of staff) { const has = (u.categories || []).includes(saved.id), want = picked.has(u.id); if (has === want) continue; const rec2 = await DB.get('users', u.id); rec2.categories = want ? [...new Set([...(rec2.categories || []), saved.id])] : (rec2.categories || []).filter((c) => c !== saved.id); rec2.updatedAt = now(); changed.push(rec2); }
       if (changed.length) { await DB.bulkPut('users', changed); await Data.refresh('users'); await Data.log('update', 'user', '', `تحديث مسؤولي فئة ${saved.name}`); Bus.emit('users'); }
@@ -6484,26 +6479,10 @@ document.addEventListener('click', (e) => {
   if (del) { const row = del.closest('.person-row'); if (row) row.remove(); }
 });
 
-/* ── استمارات الفئات: ملف مرفق لكل فئة + استمارة بطاقة فارغة ── */
+/* ── مستندات الفئات: أدوات مشتركة واستمارة البطاقة الفارغة (القائمة والعرض والإدارة في CATD، الجولة 109) ── */
 const fileToData = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new AppError('تعذر قراءة الملف')); r.readAsDataURL(file); });
 const dataToBlob = dataURLToBlob;
-const catForm = (catId) => (Data.c.categories.get(catId) || {}).formFile || null;
-
 const canCatDocs = () => canUser(Auth.user, 'categories.docs') || canUser(Auth.user, 'settings');
-const catFormRequired = (catId) => { const c = Data.c.categories.get(catId) || {}; return !!(c.formFile && c.formRequired) && !eformOn(catId) && !(c.docOpts && c.docOpts.hidden); };
-Pages.categoryFormBar = (catId) => {
-  const f = catForm(catId), builtIn = catId === 'card', manage = canCatDocs(), req = catFormRequired(catId);
-  if (!f && !builtIn && !manage) return '';
-  return html`<div class="form-bar${req ? ' req' : ''}">${UI.icon('file')}<div class="grow"><b>مستند هذه الفئة ${f ? (req ? html`<span class="chip tone-red">${UI.icon('alert')}إرفاقه إلزامي</span>` : html`<span class="chip tone-slate">اختياري</span>`) : ''}</b><div class="t-sub">${f ? `${f.name} — ${fmtBytes(f.size)}${req ? ' — حمّله واملأه ثم أرفقه في المرفقات أدناه' : ''}` : builtIn ? 'استمارة طلب بطاقة دخول وخروج (نموذج فارغ)' : 'لا يوجد مستند لهذه الفئة بعد'}</div></div>
-    ${f ? html`<button type="button" class="btn btn-sm btn-ghost" data-catview="${catId}">${UI.icon('eye')} معاينة</button><button type="button" class="btn btn-sm btn-soft" data-catform="${catId}">${UI.icon('download')} تحميل</button>` : ''}
-    ${builtIn ? html`<button type="button" class="btn btn-sm btn-ghost" data-blankcard>${UI.icon('print')} استمارة فارغة</button>` : ''}
-    ${manage ? html`<button type="button" class="btn btn-sm btn-ghost" data-catdoc="${catId}" title="إدارة مستند الفئة">${UI.icon('edit')} ${f ? 'إدارة' : 'إضافة مستند'}</button>` : ''}</div>`;
-};
-Pages.downloadCategoryForm = (catId) => {
-  const f = catForm(catId); if (!f) { UI.toast('لا توجد استمارة مرفقة لهذه الفئة', 'warn'); return; }
-  downloadBlob(dataToBlob(f.data), f.name || 'استمارة.pdf');
-  UI.toast('تم تحميل الاستمارة');
-};
 Pages.printBlankCardForm = (rows = 6) => {
   UI.print(html`<h2 style="text-align:center">استمارة طلب إصدار بطاقة دخول وخروج</h2>
     <table><tr><th>الإدارة</th><td style="width:34%"></td><th>تاريخ الطلب</th><td style="width:24%"></td></tr>
@@ -6515,42 +6494,7 @@ Pages.printBlankCardForm = (rows = 6) => {
     <p style="font-size:12.5px;line-height:1.9">أتعهد نيابة عن المذكورين أعلاه بالمحافظة على البطاقات وعدم تمكين غيرهم من استخدامها، وإعادتها عند انتهاء الحاجة أو انتهاء الخدمة.</p>
     ${UI.signBlock([{ title: 'طالب الإصدار' }, { title: 'مدير الإدارة' }, { title: 'فني قسم تقنية المعلومات' }])}`, 'استمارة بطاقة دخول وخروج');
 };
-document.addEventListener('click', (e) => {
-  const d = e.target.closest('[data-catform]');
-  if (d) { e.preventDefault(); Pages.downloadCategoryForm(d.dataset.catform); return; }
-  const pv = e.target.closest('[data-catview]');
-  if (pv) { e.preventDefault(); const f = catForm(pv.dataset.catview); if (f) Pages.previewFile(f); return; }
-  const md = e.target.closest('[data-catdoc]');
-  if (md) { e.preventDefault(); Pages.categoryFormModal(md.dataset.catdoc).then((ok) => { if (ok) { const bar = md.closest('.form-bar'); if (bar) bar.outerHTML = String(Pages.categoryFormBar(md.dataset.catdoc)); } }); return; }
-  if (e.target.closest('[data-blankcard]')) { e.preventDefault(); Pages.printBlankCardForm(); }
-});
-
-Pages.categoryFormModal = async (catId) => {
-  const cat = Data.c.categories.get(catId); if (!cat) return false;
-  return UI.modal({
-    title: `استمارة فئة ${cat.name}`, icon: 'file', size: 'lg',
-    body: html`<p class="muted" style="margin-bottom:10px">ارفع مستنداً (PDF أو Word أو صورة) ليطّلع عليه الموظفون ويحمّلوه عند تقديم بلاغ في هذه الفئة، وحدّد هل إرفاقه بعد تعبئته إلزامي أم اختياري.</p>
-      ${cat.formFile ? html`<div class="form-bar mb">${UI.icon('file')}<div class="grow"><b>${cat.formFile.name}</b><div class="t-sub">${fmtBytes(cat.formFile.size)} — رُفعت ${timeAgo(cat.formFile.at)}</div></div><button type="button" class="btn btn-sm btn-soft" data-catform="${catId}">${UI.icon('download')} تحميل</button><button type="button" class="btn btn-sm btn-danger" data-act="delform">${UI.icon('trash')} حذف</button></div>` : ''}
-      <div class="field"><label for="cf_file">اختر ملف الاستمارة</label><input id="cf_file" name="file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,image/*"><small class="hint">الحد الأقصى 3 ميجابايت. تُحفظ مع النظام وتتزامن مع بقية الأجهزة.</small></div>
-      <div class="field mt">${UI.field({ name: 'formRequired', type: 'switch', text: 'إلزام الموظف بإرفاق المستند بعد تعبئته عند تقديم البلاغ' }, cat.formRequired ? 1 : 0)}</div>${CDOC.form(catId)}`,
-    onMount: (form) => {
-      UI.on(form, 'click', '[data-act="delform"]', async () => {
-        const rec = { ...Data.c.categories.get(catId) }; delete rec.formFile; rec.formRequired = 0;
-        await Data.saveRecord('categories', rec, 'فئة'); UI.toast('حُذفت الاستمارة'); form.querySelector('.form-bar').remove();
-      });
-    },
-    actions: [{ label: 'إغلاق', kind: 'ghost' }, { label: 'حفظ', kind: 'primary', icon: 'check', submit: true, handler: async (form) => {
-      if (!canCatDocs()) throw new AppError('لا تملك صلاحية إدارة مستندات الفئات');
-      const input = form.querySelector('[name="file"]'), file = input.files && input.files[0], cur = Data.c.categories.get(catId);
-      if (!file && !cur.formFile) throw new AppError('اختر ملفاً أولاً');
-      const rec = { ...cur, formRequired: Number(UI.formValues(form).formRequired) ? 1 : 0 }; CDOC.read(form, rec);
-      if (file) { if (file.size > 3 * 1024 * 1024) throw new AppError('حجم الملف أكبر من 3 ميجابايت'); rec.formFile = { name: file.name, type: file.type, size: file.size, at: now(), data: await fileToData(file) }; }
-      CDOC.rename(form, rec, !!file);
-      await Data.saveRecord('categories', rec, 'فئة');
-      UI.toast('حُفظ مستند الفئة'); return true;
-    } }]
-  });
-};
+document.addEventListener('click', (e) => { if (e.target.closest('[data-blankcard]')) { e.preventDefault(); Pages.printBlankCardForm(); } });
 
 /* ── الردود الجاهزة، كلمات المرور، مسار البلاغ، مرفقات الاستفسارات، سياسة الصور ── */
 const DEFAULT_REPLIES = [
@@ -6649,11 +6593,11 @@ Data.users.setPassword = async (id, password, mustChange = 0) => {
   if (!self && !canSetPassword(Auth.user, target)) throw new AppError('لا تملك صلاحية تغيير كلمة مرور هذا الحساب');
   const pw = self ? String(password || '') : String(password || '').trim();
   if (self) Data.users.checkPolicy(pw); else if (pw.length < 6) throw new AppError('كلمة المرور 6 أحرف على الأقل');
-  target.pass = Crypto.makePassword(pw); target.mustChangePassword = pwForce() && mustChange ? 1 : 0; target.updatedAt = now();
+  target.pass = Crypto.makePassword(pw); PWD.apply(target, !self && mustChange); target.updatedAt = now();
   await DB.put('users', target); await Data.refresh('users');
   await Data.log('password', 'user', id, self ? 'تغيير كلمة المرور الشخصية' : `تعيين كلمة مرور لحساب ${target.name}`);
   if (self) Auth.user = target;
-  else await Data.notify([id], { title: 'تم تعيين كلمة مرور جديدة لحسابك', body: `راجع من أصدرها لاستلامها${pwForce() ? '، وسيُطلب منك تغييرها عند الدخول' : ''}.`, link: '/profile', kind: 'user' });
+  else await Data.notify([id], { title: 'تم تعيين كلمة مرور جديدة لحسابك', body: `راجع من أصدرها لاستلامها${PWD.note(target.pwTemp)}.`, link: '/profile', kind: 'user' });
   Bus.emit('users', {});
   return pw;
 };
@@ -6670,9 +6614,10 @@ const SYS_ACCOUNTS = [
 ];
 const isSysAccount = (u) => !!(u && (u.system || String(u.id || '').startsWith('u_sys_')));
 /* سياسة إلزام تغيير كلمة المرور المؤقتة عند أول دخول: معطّلة افتراضياً، ويفعّلها المشرف من «الإعدادات ← معلومات النظام».
-   العلامة mustChangePassword تبقى محفوظة في الحساب، ولا يُطلب التغيير إلا حين تكون السياسة مفعّلة */
+   العلامة القديمة mustChangePassword (الحسابات المستوردة) لا تُلزم إلا حين تكون السياسة مفعّلة؛ أما pwTemp فيضعها من عيّن
+   كلمة المرور «مؤقتة» صراحة، فتُلزم دائماً (الجولة 109) */
 const pwForce = () => !!(Data.c.settings && Number(Data.c.settings.pwForce));
-const needsPwChange = (u) => !!(u && pwForce() && u.mustChangePassword && !isSysAccount(u));
+const needsPwChange = (u) => !!(u && !isSysAccount(u) && (u.pwTemp || (pwForce() && u.mustChangePassword)));
 /* بعد تغيير كلمة المرور: يُطلب من مدير كلمات المرور في المتصفح تحديث المحفوظة لهذا الحساب، حتى لا يملأ الكلمة القديمة عند الدخول التالي
    (متاح على https فقط؛ وعلى http يكفي حقل اسم المستخدم المخفي في النموذج ليعرف المتصفح أي حساب يحدّث) */
 const rememberPw = (u, pw) => { try { if (window.PasswordCredential && navigator.credentials && u && u.username) navigator.credentials.store(new window.PasswordCredential({ id: u.username, password: pw, name: u.name || u.username })).catch(() => {}); } catch (_) { /* غير مدعوم */ } };
@@ -6762,30 +6707,14 @@ Pages.passwords = async (ctx) => {
     await Pages.bulkPasswordDone(res);
     draw();
   });
-  UI.on(ctx.view, 'click', '[data-pw]', async (e, el) => {
-    const u = Data.c.users.get(el.dataset.pw); if (!u) return;
-    const res = await UI.modal({
-      title: `كلمة مرور: ${u.name}`, icon: 'key', size: 'lg',
-      body: html`<div class="banner tone-sky">${UI.icon('info')}<div class="grow">ستظهر كلمة المرور مرة واحدة بعد الحفظ لتسليمها لصاحب الحساب${pwForce() ? '، وسيُطلب منه تغييرها عند أول دخول' : ''}.</div></div>
-        <div class="field mt"><label>طريقة الإصدار</label><div class="seg">${[['random', 'توليد عشوائية', 'refresh'], ['military', 'الرقم العسكري', 'card'], ['manual', 'كتابة يدوية', 'edit']].map(([k, l, ic]) => html`<label><input type="radio" name="mode" value="${k}"${k === 'random' ? raw(' checked') : ''}><span>${UI.icon(ic)}${l}</span></label>`)}</div></div>
-        ${UI.field({ name: 'pw', label: 'كلمة المرور', placeholder: 'تُملأ تلقائياً حسب الطريقة', dir: 'ltr', wide: true })}
-        ${pwForce() ? UI.field({ name: 'must', type: 'switch', text: 'إلزامه بتغييرها عند الدخول' }, 0) : ''}`,
-      onMount: (form) => {
-        const pw = form.querySelector('[name="pw"]');
-        const sync = () => { const m = (form.querySelector('input[name="mode"]:checked') || {}).value; pw.value = m === 'random' ? randomPw() : m === 'military' ? String(u.militaryNo || '').trim() : ''; pw.readOnly = m !== 'manual'; };
-        UI.on(form, 'change', 'input[name="mode"]', sync); sync();
-      },
-      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تعيين كلمة المرور', kind: 'primary', icon: 'check', submit: true, handler: async (form) => { const v = UI.formValues(form); return Data.users.setPassword(u.id, v.pw, Number(v.must) ? 1 : 0); } }]
-    });
-    if (res) await UI.modal({ title: 'كلمة المرور الجديدة', icon: 'key', size: 'sm', body: html`<p class="muted">سلّمها لصاحب الحساب <b>${u.name}</b>:</p><div class="pw-show ltr">${res}</div><p class="hint mt">لن تظهر مرة أخرى.</p>`, actions: [{ label: 'تم', kind: 'primary' }] });
-  });
+  UI.on(ctx.view, 'click', '[data-pw]', (e, el) => PWD.reset(el.dataset.pw));
   ctx.onCleanup(Bus.on('users', debounce(() => { if (ctx.alive()) draw(); }, 500)));
   await draw();
 };
 
 /* نتيجة التغيير الجماعي لكلمة المرور: الأعداد، والكلمة الموحّدة أو ملف بالكلمات العشوائية */
 Pages.bulkPasswordDone = (res) => UI.modal({ title: 'تم تعيين كلمة المرور', icon: 'key', size: 'sm',
-      body: html`<div class="imp-summary" style="justify-content:center">${UI.chip('teal', `نجح: ${fmtNum(res.ok)}`, 'check')}${res.fail ? UI.chip('red', `تعذّر: ${fmtNum(res.fail)}`, 'alert') : ''}</div>${res.mode === 'shared' && res.ok ? html`<p class="muted mt">كلمة المرور الموحّدة (سلّمها لأصحابها):</p><div class="pw-show ltr">${res.shared}</div>` : res.ok ? html`<p class="muted mt">نزّل ملف كلمات المرور ووزّعه بأمان ثم احذفه.</p>` : ''}${res.creds.length ? html`<button type="button" class="btn btn-soft btn-block mt" data-dlcreds>${UI.icon('download')} تنزيل ملف الحسابات (Excel)</button>` : ''}`,
+      body: html`<div class="imp-summary" style="justify-content:center">${UI.chip('teal', `نجح: ${fmtNum(res.ok)}`, 'check')}${res.fail ? UI.chip('red', `تعذّر: ${fmtNum(res.fail)}`, 'alert') : ''}</div>${res.ok ? PWD.kindLine(res.must, true) : ''}${res.mode === 'shared' && res.ok ? html`<p class="muted mt">كلمة المرور الموحّدة (سلّمها لأصحابها):</p><div class="pw-show ltr">${res.shared}</div>` : res.ok ? html`<p class="muted mt">نزّل ملف كلمات المرور ووزّعه بأمان ثم احذفه.</p>` : ''}${res.creds.length ? html`<button type="button" class="btn btn-soft btn-block mt" data-dlcreds>${UI.icon('download')} تنزيل ملف الحسابات (Excel)</button>` : ''}`,
       actions: [{ label: 'تم', kind: 'primary' }],
       onMount: (f) => { UI.on(f, 'click', '[data-dlcreds]', () => { downloadBlob(XL.write([{ name: 'الحسابات', widths: [32, 16, 16, 18, 12, 28], rows: [['الاسم', 'الرقم العسكري', 'اسم المستخدم', 'كلمة المرور', 'الدور', 'الإدارة'], ...res.creds] }]), `كلمات-المرور-${dateInput(now())}.xlsx`); }); } });
 
@@ -6796,14 +6725,14 @@ Pages.bulkPassword = (ids) => {
   if (!list.length) { UI.toast('لا توجد حسابات ضمن صلاحيتك في التحديد', 'warn'); return Promise.resolve(false); }
   return UI.modal({
     title: `تعيين كلمة مرور — ${arCount(list.length, AR.user)}`, icon: 'key', size: 'lg',
-    body: html`<div class="banner tone-amber">${UI.icon('shield')}<div class="grow">${pwForce() ? 'سيُطلب من كل مستخدم تغيير كلمة المرور عند أول دخول. ' : ''}تُعرض كلمة المرور مرة واحدة بعد التنفيذ.</div></div>
+    body: html`<div class="banner tone-amber">${UI.icon('shield')}<div class="grow">تُعرض كلمة المرور مرة واحدة بعد التنفيذ، واسم الدخول لكل حساب يبقى كما هو.</div></div>
       <p class="muted mt" style="line-height:1.8">${list.slice(0, 6).map((u) => u.name).join('، ')}${list.length > 6 ? ` و${fmtNum(list.length - 6)} آخرين` : ''}</p>
       <div class="field mt"><label>طريقة الإصدار</label><div class="seg">${[['shared', 'كلمة موحّدة للجميع', 'users'], ['random', 'عشوائية لكل مستخدم', 'refresh']].map(([k, l, ic]) => html`<label><input type="radio" name="mode" value="${k}"${k === 'shared' ? raw(' checked') : ''}><span>${UI.icon(ic)}${l}</span></label>`)}</div></div>
       <div id="bpwRow">${UI.field({ name: 'pw', label: 'كلمة المرور الموحّدة (6 أحرف على الأقل)', dir: 'ltr', wide: true })}</div>
-      ${pwForce() ? UI.field({ name: 'must', type: 'switch', text: 'إلزامهم بتغييرها عند الدخول' }, 1) : ''}`,
+      <div class="field mt"><label>نوع كلمة المرور</label>${PWD.field(PWD.def(), true)}</div>`,
     onMount: (form) => { const row = form.querySelector('#bpwRow'), sync = () => { const m = (form.querySelector('input[name="mode"]:checked') || {}).value; row.hidden = m !== 'shared'; }; UI.on(form, 'change', 'input[name="mode"]', sync); sync(); },
     actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تنفيذ', kind: 'primary', icon: 'check', submit: true, handler: async (form) => {
-      const v = UI.formValues(form), mode = v.mode || 'shared', must = Number(v.must) ? 1 : 0, shared = String(v.pw || '').trim();
+      const v = UI.formValues(form), mode = v.mode || 'shared', must = PWD.must(v.pwMode), shared = String(v.pw || '').trim();
       if (mode === 'shared' && shared.length < 6) throw new AppError('كلمة المرور 6 أحرف على الأقل');
       const pwOf = new Map(list.map((u) => [u.id, mode === 'shared' ? shared : randomPw()])), done = new Set();
       const btn = form.closest('dialog') && form.closest('dialog').querySelector('.btn-primary');
@@ -6828,9 +6757,9 @@ Pages.bulkPassword = (ids) => {
       /* على الخادم: سجل واحد للعملية كلها، وإشعار لكل حساب في كتابة واحدة (المسار البديل يسجّل ويشعر لكل حساب بنفسه) */
       if (viaBulk) {
         await Data.log('password', 'user', '', `تعيين كلمة مرور جماعي لعدد ${ok} من الحسابات`);
-        await Data.notify([...done], { title: 'تم تعيين كلمة مرور جديدة لحسابك', body: `راجع من أصدرها لاستلامها${pwForce() ? '، وسيُطلب منك تغييرها عند الدخول' : ''}.`, link: '/profile', kind: 'user' });
+        await Data.notify([...done], { title: 'تم تعيين كلمة مرور جديدة لحسابك', body: `راجع من أصدرها لاستلامها${PWD.note(must)}.`, link: '/profile', kind: 'user' });
       }
-      return { ok, fail, creds, mode, shared };
+      return { ok, fail, creds, mode, shared, must };
     } }]
   });
 };
@@ -7743,7 +7672,7 @@ Data.forms = {
     Bus.emit('forms', {});
   }
 };
-Pages.previewFile = (file) => {
+Pages.previewFile = (file, { dl = true } = {}) => {
   if (!file) return;
   const type = String(file.type || '');
   const body = type.includes('pdf') ? html`<iframe class="file-view" src="${file.data}" title="${file.name}"></iframe>`
@@ -7752,7 +7681,7 @@ Pages.previewFile = (file) => {
   return UI.modal({
     title: file.name, icon: 'file', size: 'xl',
     body,
-    actions: [{ label: 'إغلاق', kind: 'ghost' }, { label: 'تحميل', kind: 'primary', icon: 'download', handler: () => { downloadBlob(dataToBlob(file.data), file.name); return false; } }]
+    actions: [{ label: 'إغلاق', kind: 'ghost' }, ...(dl ? [{ label: 'تحميل', kind: 'primary', icon: 'download', handler: () => { downloadBlob(dataToBlob(file.data), file.name); return false; } }] : [])]
   });
 };
 Pages.formModal = async (id = '') => {
@@ -10893,7 +10822,7 @@ Pages.quickScan = async () => {
   const specs = Object.entries(it.specs || {}).filter(([, v]) => v && String(v).trim()).slice(0, 4);
   const acts = a.status === 'in_store'
     ? [{ label: 'إعارة سريعة', kind: 'soft', icon: 'clock', value: 'loan' }, { label: 'صرف سريع', kind: 'primary', icon: 'upload', value: 'issue' }]
-    : ['issued', 'loaned'].includes(a.status) ? [{ label: 'إرسال للصيانة', kind: 'soft', icon: 'tools', value: 'maint' }, { label: 'نقل أو استبدال أو إرجاع', kind: 'primary', icon: 'swap', value: 'device' }]
+    : ['issued', 'loaned'].includes(a.status) ? [{ label: 'إرسال للصيانة', kind: 'soft', icon: 'tools', value: 'maint' }, ...(a.status === 'issued' && a.departmentId && Auth.can('inventory.move') ? [{ label: 'استبدال', kind: 'soft', icon: 'cx-replace', value: 'swap' }] : []), { label: 'نقل أو إرجاع', kind: 'primary', icon: 'swap', value: 'device' }]
       : [{ label: 'فتح بطاقة الجهاز', kind: 'primary', icon: 'eye', value: 'device' }];
   const res = await UI.modal({
     title: 'بيانات الجهاز الممسوح', icon: 'search', size: 'lg',
@@ -10906,6 +10835,7 @@ Pages.quickScan = async () => {
   /* الصرف والإعارة السريعة عبر السلة: يُضاف الجهاز الممسوح، ويمكن إضافة الشاشة والملحقات معه بسند واحد */
   if (res === 'issue' || res === 'loan') { Cart.load(); await Cart.addUnit(a); await Pages.cartModal(res); }
   else if (res === 'maint') await Pages.maintSendModal(a.itemId, { departmentId: a.departmentId });
+  else if (res === 'swap') await Pages.replaceModal({ assetId: a.id, itemId: a.itemId, departmentId: a.departmentId, unitId: a.unitId || '' });
   else if (res === 'device') await (['issued', 'loaned'].includes(a.status) ? Pages.deviceModal(a.itemId, { ...(a.departmentId ? { departmentId: a.departmentId } : {}), only: new Set([a.id]), serial: a.serial || '', host: a.host || '' }) : Pages.assetDetail(a.id));
 };
 document.addEventListener('click', (e) => { if (e.target.closest('[data-quickscan]')) { e.preventDefault(); Pages.quickScan(); } });
@@ -11658,7 +11588,7 @@ Pages.ticketAdmin = async (ctx) => {
     const head = UI.pageHead({ title: 'إدارة البلاغات', sub: 'ابنِ فئات البلاغات وعدّل صورها ومسمياتها وخاناتها وملاحظاتها ومرفقاتها', illu: 'clipboard', actions: st.tab === 'cats' ? html`<button class="btn btn-primary" data-act="newcat">${UI.icon('plus')} فئة جديدة</button>` : '' });
     if (st.tab === 'images') { ctx.view.innerHTML = String(html`${head}${tabs}<div id="imgTab"></div>`); Pages.imagesTab($('#imgTab', ctx.view), ctx); return; }
     const cats = Data.list('categories');
-    ctx.view.innerHTML = String(html`${head}${tabs}${UI.stateLegend(['off', 'lock', 'mod'], { off: 'مخفية عن الموظفين', lock: 'تحميل المستند موقوف', mod: 'معدّلة عن الأصل' })}<div class="cat-admin stagger">${cats.map((c) => { const d = Forms.def(c.id).filter((f) => !isDisp(f.t)), cf = catCfg(c.id); return html`<div class="cat-card${c.hidden ? ' off x-off' : docLocked(c.id) ? ' x-lock' : cf ? ' x-mod' : ''}" data-open="${c.id}" tabindex="0" role="link">${raw(CatIcon.svg(c.id))}<div class="grow"><b>${c.name}</b><div class="cc-meta"><span>${UI.icon('menu')} ${fmtNum(d.length)} خانة</span><span>${UI.icon('alert')} ${fmtNum(d.filter((f) => f.req).length)} إلزامية</span><span>${UI.icon('ticket')} ${fmtNum(counts.get(c.id) || 0)} بلاغ</span></div><div class="cc-tags">${c.hidden ? UI.chip('red', 'مخفية عن الموظفين', 'eye-off') : ''}${cf ? UI.chip('violet', 'معدّلة', 'edit') : UI.chip('sky', 'الأصل', 'star')}${Forms.notes(c.id).length ? UI.chip('amber', `${fmtNum(Forms.notes(c.id).length)} ملاحظات`, 'info') : ''}${Forms.attachReq(c.id) || catFormRequired(c.id) ? UI.chip('red', 'مرفق إلزامي', 'clip') : ''}</div></div><div class="cc-acts"><button class="btn btn-soft btn-sm" data-open="${c.id}">${UI.icon('edit')} تعديل</button><button class="btn btn-ghost btn-sm" data-hide="${c.id}" title="${c.hidden ? 'إظهار للموظفين' : 'إخفاء عن الموظفين'}">${UI.icon(c.hidden ? 'eye' : 'eye-off')} ${c.hidden ? 'إظهار' : 'إخفاء'}</button><button class="btn btn-ghost btn-sm danger" data-cdel="${c.id}" title="حذف">${UI.icon('trash')}</button></div></div>`; })}
+    ctx.view.innerHTML = String(html`${head}${tabs}${UI.stateLegend(['off', 'lock', 'mod'], { off: 'مخفية عن الموظفين', lock: 'تحميل المستند موقوف', mod: 'معدّلة عن الأصل' })}<div class="cat-admin stagger">${cats.map((c) => { const d = Forms.def(c.id).filter((f) => !isDisp(f.t)), cf = catCfg(c.id); return html`<div class="cat-card${c.hidden ? ' off x-off' : docLocked(c.id) ? ' x-lock' : cf ? ' x-mod' : ''}" data-open="${c.id}" tabindex="0" role="link">${raw(CatIcon.svg(c.id))}<div class="grow"><b>${c.name}</b><div class="cc-meta"><span>${UI.icon('menu')} ${fmtNum(d.length)} خانة</span><span>${UI.icon('alert')} ${fmtNum(d.filter((f) => f.req).length)} إلزامية</span><span>${UI.icon('ticket')} ${fmtNum(counts.get(c.id) || 0)} بلاغ</span></div><div class="cc-tags">${c.hidden ? UI.chip('red', 'مخفية عن الموظفين', 'eye-off') : ''}${cf ? UI.chip('violet', 'معدّلة', 'edit') : UI.chip('sky', 'الأصل', 'star')}${Forms.notes(c.id).length ? UI.chip('amber', `${fmtNum(Forms.notes(c.id).length)} ملاحظات`, 'info') : ''}${Forms.attachReq(c.id) || CATD.need(c.id) ? UI.chip('red', 'مرفق إلزامي', 'clip') : ''}</div></div><div class="cc-acts"><button class="btn btn-soft btn-sm" data-open="${c.id}">${UI.icon('edit')} تعديل</button><button class="btn btn-ghost btn-sm" data-hide="${c.id}" title="${c.hidden ? 'إظهار للموظفين' : 'إخفاء عن الموظفين'}">${UI.icon(c.hidden ? 'eye' : 'eye-off')} ${c.hidden ? 'إظهار' : 'إخفاء'}</button><button class="btn btn-ghost btn-sm danger" data-cdel="${c.id}" title="حذف">${UI.icon('trash')}</button></div></div>`; })}
       <button class="cat-card add" data-act="newcat">${UI.icon('plus')}<div class="grow"><b>توليد فئة جديدة</b><div class="t-sub">من قالب جاهز أو بنسخ فئة موجودة</div></div></button></div>`);
   };
   UI.on(ctx.view, 'click', '[data-tab]', (e, el) => { st.tab = el.dataset.tab; history.replaceState(null, '', `#/ticket-admin${st.tab === 'images' ? '?tab=images' : ''}`); draw(); });
@@ -11743,7 +11673,7 @@ Pages.catEditor = async (ctx) => {
         <div class="field wide"><label>ما المرفق المطلوب؟</label><input data-d="attachLabel" value="${d.attachLabel}" placeholder="مثال: صورة البطاقة التالفة، خطاب الاعتماد"></div>
         <div class="field wide">${UI.field({ name: 'ceDevice', type: 'switch', text: 'إظهار خانة «اسم الجهاز على الشبكة»' }, d.base.includes('deviceName') ? 1 : 0)}</div>
         ${MT.on() ? TKMT.fieldHTML(d.mtrack, id) : ''}</div>
-        <div class="row mt" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-soft" data-catdoc="${id}">${UI.icon('file')} مستند الفئة ${c.formFile ? `(${c.formFile.name})` : '(استمارة للتحميل)'}</button><button type="button" class="btn btn-soft" data-act="owners">${UI.icon('users')} المسؤولون عن الفئة (${fmtNum(owners.length)})</button></div>` })}
+        <div class="row mt" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-soft" data-catdoc="${id}">${UI.icon('file')} <span data-cdxn="${id}">${CATD.countText(id)}</span></button><button type="button" class="btn btn-soft" data-act="owners">${UI.icon('users')} المسؤولون عن الفئة (${fmtNum(owners.length)})</button></div>` })}
       <div class="ce-danger">${builtIn ? html`<button class="btn btn-ghost" data-act="reset">${UI.icon('undo')} استعادة الإعداد الأصلي</button>` : ''}<button class="btn btn-ghost" data-act="copy">${UI.icon('copy')} نسخ الفئة</button><button class="btn btn-ghost danger" data-act="del">${UI.icon('trash')} حذف الفئة</button></div>
     </div><aside class="ce-side">${UI.panel({ title: 'المعاينة المباشرة', icon: 'eye', body: html`<div id="cePreview"></div>` })}</aside></div>`);
   UI.hydrate(ctx.view); preview();
@@ -11911,18 +11841,6 @@ document.addEventListener('click', (e) => {
   const del = e.target.closest('[data-cftdel]');
   if (del) { e.preventDefault(); const tr = del.closest('tr'), tb = tr.parentElement; if (tb.children.length > 1) tr.remove(); else tr.querySelectorAll('[data-cfcell]').forEach((i) => { i.value = ''; }); tb.closest('[data-cftable]').dispatchEvent(new Event('change', { bubbles: true })); }
 });
-
-/* شريط الاستمارة في نموذج البلاغ: الإلكترونية أولاً، وإخفاء التحميل إن أوقفه المشرف */
-{
-  const barBase = Pages.categoryFormBar, dlBase = Pages.downloadCategoryForm;
-  Pages.categoryFormBar = (catId) => {
-    const ef = eformOf(catId), on = !!(ef && ef.on), locked = docLocked(catId) && !canCatDocs();
-    const eBar = on ? `<div class="form-bar eform">${UI.icon('paper')}<div class="grow"><b>${esc(ef.title || 'استمارة إلكترونية')} <span class="chip tone-teal">إلكترونية</span></b><div class="t-sub">عبّئ الخانات أدناه، وتُنشأ الاستمارة الرسمية تلقائياً مع البلاغ دون تحميل أو رفع</div></div><button type="button" class="btn btn-sm btn-ghost" data-eformblank="${esc(catId)}">${UI.icon('eye')} شكل الاستمارة</button></div>` : '';
-    const base = locked ? '' : String(barBase(catId));
-    return eBar || base ? raw(eBar + base) : '';
-  };
-  Pages.downloadCategoryForm = (catId) => { if (docLocked(catId) && !canCatDocs()) { UI.toast('أوقف المشرف تحميل هذا المستند. عبّئ الاستمارة الإلكترونية بدلاً منه.', 'warn'); return; } dlBase(catId); };
-}
 
 /* بناء الاستمارة الرسمية من بيانات البلاغ (أو فارغة للمعاينة) */
 Pages.eFormHTML = async (t, { ef = null, blank = false, defs = null } = {}) => {
@@ -14165,6 +14083,9 @@ const VTPL = {
   async save(v) { if (!VTPL.can()) throw new AppError('لا تملك صلاحية تصميم الاستمارات'); await XCFG.save('vtpl', 'vtpl', { ...v, updatedAt: now(), updatedBy: Auth.user.id }, 'تحديث تصميم الاستمارات الرسمية'); }
 };
 const VD = {
+  /* عنوان جدول الاستبدال: مفرد لجهاز واحد، وجمع لأكثر */
+  devS: (lines, fresh) => ((lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0) > 1 ? (fresh ? 'الأجهزة الجديدة' : 'الأجهزة القديمة') : fresh ? 'الجهاز الجديد' : 'الجهاز القديم'),
+  devT: (lines, fresh) => ((lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0) > 1 ? (fresh ? 'الأجهزة المسلَّمة (الجديدة)' : 'الأجهزة المستبدَلة (القديمة)') : fresh ? 'الجهاز المسلَّم (الجديد)' : 'الجهاز المستبدَل (القديم)'),
   person(userId) { const u = userId ? Data.c.users.get(userId) : null; return u ? { name: u.name || '', no: u.militaryNo ? String(u.militaryNo) : '', rank: Data.nameOf('ranks', u.rankId, '') } : {}; },
   tx: (s, c) => String(s || '').replace(/\{(\w+)\}/g, (m, k) => (c[k] != null ? c[k] : m)),
   lines: (s, c) => String(VD.tx(s, c)).split('\n').map((x) => x.trim()).filter(Boolean),
@@ -14227,9 +14148,9 @@ const VD = {
       ${VD.header(T, c)}
       ${VD.title(T, d, c)}
       ${T.facts.show && (d.facts || []).length ? html`<div class="vd-facts" style="grid-template-columns:repeat(${Math.min(4, d.facts.length)},minmax(0,1fr))">${d.facts.map(([l, v]) => html`<div><span>${l}</span><b>${v || '—'}</b></div>`)}</div>` : ''}
-      ${(d.oldLines || []).length ? html`<h3 class="vd-h">${UI.icon('upload')} الجهاز المسلَّم (الجديد)</h3>` : ''}
+      ${(d.oldLines || []).length ? html`<h3 class="vd-h">${UI.icon('upload')} ${VD.devT(d.lines, 1)}</h3>` : ''}
       ${VD.table(d.lines || [], T)}
-      ${(d.oldLines || []).length ? html`<h3 class="vd-h">${UI.icon('download')} الجهاز المستبدَل (القديم)</h3>${VD.table(d.oldLines, T)}` : ''}
+      ${(d.oldLines || []).length ? html`<h3 class="vd-h">${UI.icon('download')} ${VD.devT(d.oldLines, 0)}</h3>${VD.table(d.oldLines, T)}` : ''}
       ${T.notes.show ? html`<div class="vd-note"><span>${UI.icon('edit')} ${T.notes.label || 'ملاحظات'}</span><p>${d.note || '—'}</p></div>` : ''}
       ${T.pledge.show && pledge ? html`<p class="vd-pledge">${pledge}</p>` : ''}
       ${VD.sigs(parties, T)}
@@ -15544,36 +15465,15 @@ Pages.formFillDone = async (out, catId = '') => {
   });
   return r;
 };
-/* أزرار التعبئة في شريط مستند الفئة (صفحة البلاغ الجديد) */
-{
-  const bar0 = Pages.categoryFormBar;
-  Pages.categoryFormBar = (catId) => {
-    let s = String(bar0(catId)); const f = catForm(catId);
-    if (!f || !FF.on() || !FF.fillable(f)) return raw(s);
-    s = s.replace('حمّله واملأه ثم أرفقه في المرفقات أدناه', 'عبّئه فورياً هنا ليُرفق تلقائياً، أو حمّله واملأه يدوياً');
-    if (FF.hideDl()) s = s.replace(/<button type="button" class="btn btn-sm btn-soft" data-catform="[^"]*">[\s\S]*?<\/button>/, '');
-    s = s.replace(/(<button type="button" class="btn btn-sm btn-ghost" data-catview=)/, `${String(html`<button type="button" class="btn btn-sm btn-primary" data-catfill="${catId}">${UI.icon('edit')} تعبئة فورية</button>`)}$1`);
-    return raw(s);
-  };
-  document.addEventListener('click', async (e) => {
-    const cf = e.target.closest('[data-catfill]');
-    if (cf) {
-      e.preventDefault(); const catId = cf.dataset.catfill, f = catForm(catId), cat = Data.c.categories.get(catId); if (!f) return;
-      const out = await Pages.formFill(f, { title: `تعبئة ${f.name || 'مستند الفئة'}`, key: `cat:${catId}:${f.at || ''}`, tpl: cat && cat.fillTpl, saveTpl: canCatDocs() ? async (a) => { const rec = { ...Data.c.categories.get(catId), fillTpl: a }; await Data.saveRecord('categories', rec, 'فئة'); } : null });
-      if (!out) return;
-      const drop = document.querySelector('#drop');
-      if (drop) { drop.dispatchEvent(new CustomEvent('sq:files', { detail: [out] })); UI.toast('أُرفقت الاستمارة المعبأة بالبلاغ'); drop.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-      else downloadBlob(out, out.name);
-      return;
-    }
-    const ff = e.target.closest('[data-ffill]');
-    if (ff) {
-      e.preventDefault(); const rec = await DB.get('forms', ff.dataset.ffill); if (!rec || !rec.file) return;
-      const out = await Pages.formFill(rec.file, { title: `تعبئة ${rec.title}`, key: `form:${rec.id}:${rec.updatedAt || ''}`, tpl: rec.fillTpl, saveTpl: canManageForms() ? async (a) => { const r2 = await DB.get('forms', rec.id); r2.fillTpl = a; r2.updatedAt = now(); await DB.put('forms', r2); Bus.emit('forms', {}); } : null, doneLabel: 'اعتماد' });
-      if (out) Pages.formFillDone(out, rec.categoryId);
-    }
-  });
-}
+/* التعبئة الفورية لنماذج قسم «النماذج والاستمارات» (مستندات الفئات في CATD) */
+document.addEventListener('click', async (e) => {
+  const ff = e.target.closest('[data-ffill]');
+  if (ff) {
+    e.preventDefault(); const rec = await DB.get('forms', ff.dataset.ffill); if (!rec || !rec.file) return;
+    const out = await Pages.formFill(rec.file, { title: `تعبئة ${rec.title}`, key: `form:${rec.id}:${rec.updatedAt || ''}`, tpl: rec.fillTpl, saveTpl: canManageForms() ? async (a) => { const r2 = await DB.get('forms', rec.id); r2.fillTpl = a; r2.updatedAt = now(); await DB.put('forms', r2); Bus.emit('forms', {}); } : null, doneLabel: 'اعتماد' });
+    if (out) Pages.formFillDone(out, rec.categoryId);
+  }
+});
 /* ══════════ التحكم بالخصائص: تفعيل أو إخفاء الأقسام لكل النظام، كلٌّ حسب صلاحيته ══════════ */
 const FEAT = {
   off(path) {
@@ -15718,7 +15618,7 @@ const VL = {
   },
   items(b, d) {
     const c = b.cfg || {};
-    if ((d.oldLines || []).length) return `<h4 class="vl-sub" style="color:${c.hc2 || 'inherit'}">${UI.icon('upload')} الجهاز المسلَّم (الجديد)</h4>${VL.itemsTable(b, d.lines || [])}<h4 class="vl-sub">${UI.icon('download')} الجهاز المستبدَل (القديم)</h4>${VL.itemsTable(b, d.oldLines, { noTotal: 1 })}`;
+    if ((d.oldLines || []).length) return `<h4 class="vl-sub" style="color:${c.hc2 || 'inherit'}">${UI.icon('upload')} ${VD.devT(d.lines, 1)}</h4>${VL.itemsTable(b, d.lines || [])}<h4 class="vl-sub">${UI.icon('download')} ${VD.devT(d.oldLines, 0)}</h4>${VL.itemsTable(b, d.oldLines, { noTotal: 1 })}`;
     return VL.itemsTable(b, d.lines || []);
   },
   notes(b, d) { const c = b.cfg || {}; return `<div class="vl-notes" style="border:${c.bw != null ? c.bw : 0.3}mm ${c.bs || 'solid'} ${c.bc || '#c9c2b1'};border-radius:${c.radius != null ? c.radius : 2}mm;min-height:${c.minH || 9}mm;background:${c.bg || '#fff'}"><span style="color:${c.lc || '#8a6a22'}">${esc(c.label || 'ملاحظات')}</span><p>${esc(d.note || '—').replace(/\n/g, '<br>')}</p></div>`; },
@@ -17125,6 +17025,10 @@ const InkReq = {
   brand(name) { return InkReq.tree().find((x) => x.b.name === name); },
   model(bn, mn) { const e = InkReq.brand(bn); return e ? e.models.find((m) => m.name === mn) : null; },
   blank: () => ({ brand: '', model: '', mOther: '', inks: {}, free: '', freeQty: 1, where: '' }),
+  /* خانتا «حبر آخر غير مدرج» و«مكان الطابعة» يظهرهما أو يخفيهما مدير الإعدادات؛ مخفيتان افتراضياً.
+     خانة الحبر تبقى ظاهرة لموديل بلا أحبار مسجلة، فهي حينها الطريقة الوحيدة لكتابة الحبر */
+  F: () => ({ free: 0, where: 0, ...((Data.c.settings || {}).inkFields || {}) }),
+  freeOn: (inks) => !(inks || []).length || !!InkReq.F().free,
   parse(s) { try { const a = JSON.parse(s); return Array.isArray(a) ? a : []; } catch (_) { return []; } },
   inkKey: (k) => `${k.code}|${k.color || ''}`,
   modelName: (l) => String((l.model === '__other' || (!l.model && l.mOther) ? l.mOther : l.model) || '').trim(),
@@ -17132,11 +17036,11 @@ const InkReq = {
   picked(l) {
     const m = l.model && l.model !== '__other' ? InkReq.model(l.brand, l.model) : null, out = [];
     if (m) (m.inks || []).forEach((k) => { const q = Number(l.inks[InkReq.inkKey(k)]) || 0; if (q > 0) out.push({ code: k.code, color: k.color, note: k.note || '', label: PrintCat.inkLabel(k), qty: q }); });
-    if (String(l.free || '').trim() && Number(l.freeQty) > 0) out.push({ code: l.free.trim(), color: 'other', note: '', label: l.free.trim(), qty: Number(l.freeQty) });
+    if (InkReq.freeOn(m ? m.inks : []) && String(l.free || '').trim() && Number(l.freeQty) > 0) out.push({ code: l.free.trim(), color: 'other', note: '', label: l.free.trim(), qty: Number(l.freeQty) });
     return out;
   },
   done: (l) => !!(l.brand && InkReq.modelName(l) && InkReq.picked(l).length),
-  pack(lines) { return lines.filter(InkReq.done).map((l) => ({ brand: l.brand, model: InkReq.modelName(l), where: String(l.where || '').trim(), inks: InkReq.picked(l) })); },
+  pack(lines) { const w = !!InkReq.F().where; return lines.filter(InkReq.done).map((l) => ({ brand: l.brand, model: InkReq.modelName(l), where: w ? String(l.where || '').trim() : '', inks: InkReq.picked(l) })); },
   lineText: (l) => `${[l.brand, l.model].filter(Boolean).join(' ')} — ${l.inks.map((k) => `${k.label} × ${fmtNum(k.qty)}`).join('، ')}${l.where ? ` (${l.where})` : ''}`,
   brandOpts() { const o = PrintCat.ready() ? PrintCat.opts() : { brands: Object.keys(PRINTER_MODELS), oi: {} }; return o; },
   lineHTML(l, i, n) {
@@ -17152,14 +17056,14 @@ const InkReq = {
       ${l.brand ? html`<div class="ir-sec ir-smodel"><div class="ir-sl">٢ · الموديل <em class="req-star" title="إلزامي">*</em></div>${PMP.ink(l, models)}</div>` : ''}
       ${l.brand && (m || l.model === '__other' || !models.length) ? html`<div class="ir-sec"><div class="ir-sl">٣ · الحبر والكمية${colors.length > 1 ? html`<button type="button" class="btn btn-soft btn-xs" data-ir="set">${UI.icon('layers')} الطقم كاملاً</button>` : ''}</div>
         ${inks.length ? html`<div class="ir-inks">${inks.map((k) => { const q = Number(l.inks[InkReq.inkKey(k)]) || 0, c = INK_COLORS_MAP[k.color] || INK_COLORS_MAP.other; return html`<div class="ir-ink${q ? ' on' : ''}" data-irk="${InkReq.inkKey(k)}"><i class="pc-dot lg" style="background:${c[1]}"></i><div class="grow"><b class="ltr">${k.code}</b><div class="t-sub">${c[0]}${k.note ? ` · ${k.note}` : ''}</div></div><div class="ir-step"><button type="button" data-ir="dec" aria-label="إنقاص">−</button><input type="number" min="0" max="99" data-irq value="${q}"><button type="button" data-ir="inc" aria-label="زيادة">+</button></div></div>`; })}</div>` : ''}
-        <div class="ir-free${String(l.free || '').trim() ? ' has' : ''}"><input class="input" data-irfree placeholder="${inks.length ? 'حبر آخر غير مدرج؟ اكتب رقمه (اختياري)' : 'اكتب رقم الحبر أو لونه'}" value="${l.free || ''}"><div class="ir-step"><button type="button" data-ir="fdec">−</button><input type="number" min="1" max="99" data-irfq value="${l.freeQty || 1}"><button type="button" data-ir="finc">+</button></div></div>
-        <input class="input ir-where" data-irw placeholder="مكان الطابعة أو رقمها — اختياري (مثال: مكتب 12)" value="${l.where || ''}"></div>` : ''}
+        ${InkReq.freeOn(inks) ? html`<div class="ir-free${String(l.free || '').trim() ? ' has' : ''}"><input class="input" data-irfree placeholder="${inks.length ? 'حبر آخر غير مدرج؟ اكتب رقمه (اختياري)' : 'اكتب رقم الحبر أو لونه'}" value="${l.free || ''}"><div class="ir-step"><button type="button" data-ir="fdec">−</button><input type="number" min="1" max="99" data-irfq value="${l.freeQty || 1}"><button type="button" data-ir="finc">+</button></div></div>` : ''}
+        ${InkReq.F().where ? html`<input class="input ir-where" data-irw placeholder="مكان الطابعة أو رقمها — اختياري (مثال: مكتب 12)" value="${l.where || ''}">` : ''}</div>` : ''}
     </div>`;
   },
   inner(lines, hist) {
     const n = lines.length, ok = lines.filter(InkReq.done), tot = ok.reduce((s, l) => s + InkReq.picked(l).reduce((a, k) => a + k.qty, 0), 0);
     return html`<div class="ir-top"><div class="ir-count"><span>عدد الطابعات</span><div class="ir-step big"><button type="button" data-ir="lessl" aria-label="إنقاص"${n <= 1 ? raw(' disabled') : ''}>−</button><b>${fmtNum(n)}</b><button type="button" data-ir="morel" aria-label="زيادة"${n >= InkReq.MAX ? raw(' disabled') : ''}>+</button></div></div>
-        <small class="faint">لكل طابعة مسارها: الماركة ← الموديل ← الحبر والكمية. يمكنك طلب أحبار لطابعات مختلفة في البلاغ نفسه.</small></div>
+        <small class="faint">لكل طابعة مسارها: الماركة ← الموديل ← الحبر والكمية. يمكنك طلب أحبار لطابعات مختلفة في البلاغ نفسه.</small>${Auth.can('settings') ? html`<button type="button" class="btn btn-ghost btn-xs ir-cfg" data-irfld title="إظهار أو إخفاء الخانات الاختيارية">${UI.icon('sliders')} خانات النموذج</button>` : ''}</div>
       ${hist && hist.length ? html`<div class="ir-hist"><span class="faint small">${UI.icon('clock')} طابعاتك السابقة:</span>${hist.map((h, i) => html`<button type="button" class="qchip" data-irh="${i}">${h.brand} ${h.model}</button>`)}</div>` : ''}
       <div class="ir-lines">${lines.map((l, i) => InkReq.lineHTML(l, i, n))}</div>
       <div class="ir-foot"><button type="button" class="btn btn-soft" data-ir="morel"${n >= InkReq.MAX ? raw(' disabled') : ''}>${UI.icon('plus')} إضافة طابعة أخرى</button><span class="ir-total">${ok.length ? html`${UI.icon('box')} ${fmtNum(tot)} عبوة لـ ${fmtNum(ok.length)} ${ok.length === 1 ? 'طابعة' : 'طابعات'}` : html`<span class="faint">لم يكتمل أي طلب بعد</span>`}</span></div>`;
@@ -18339,12 +18243,12 @@ document.addEventListener('click', async (e) => {
     if (self) Data.users.checkPolicy(pw); else if (pw.length < 6) throw new AppError('كلمة المرور 6 أحرف على الأقل');
     const r = await Sync.call('passwd', { body: { userId: id, next: pw, ...(current != null ? { current: String(current) } : {}), mustChange: mustChange ? 1 : 0 } });
     const rec = await DB.get('users', id);
-    if (rec) { delete rec.pass; rec.mustChangePassword = r.user ? Number(r.user.mustChangePassword) || 0 : (mustChange ? 1 : 0); rec.updatedAt = (r.user && r.user.updatedAt) || now(); rec.passChangedAt = (r.user && r.user.passChangedAt) || now(); rec._rev = r.rev; await Sync.raw.put('users', rec); }
+    if (rec) { delete rec.pass; rec.mustChangePassword = r.user ? Number(r.user.mustChangePassword) || 0 : (mustChange ? 1 : 0); if (r.user && r.user.pwTemp) rec.pwTemp = 1; else delete rec.pwTemp; rec.updatedAt = (r.user && r.user.updatedAt) || now(); rec.passChangedAt = (r.user && r.user.passChangedAt) || now(); rec._rev = r.rev; await Sync.raw.put('users', rec); }
     await Data.refresh('users');
     if (Sync.sysDefault) Sync.sysDefault = Sync.sysDefault.filter((n) => n !== target.username);
     await Data.log('password', 'user', id, self ? 'تغيير كلمة المرور الشخصية' : `تعيين كلمة مرور لحساب ${target.name}`);
     if (self) Auth.user = await DB.get('users', id);
-    else await Data.notify([id], { title: 'تم تعيين كلمة مرور جديدة لحسابك', body: `راجع من أصدرها لاستلامها${pwForce() ? '، وسيُطلب منك تغييرها عند الدخول' : ''}.`, link: '/profile', kind: 'user' });
+    else await Data.notify([id], { title: 'تم تعيين كلمة مرور جديدة لحسابك', body: `راجع من أصدرها لاستلامها${PWD.note(!self && mustChange)}.`, link: '/profile', kind: 'user' });
     Bus.emit('users', {});
     return true;
   };
@@ -23075,8 +22979,8 @@ const VC = {
       title: `${k.title} ${v.number}`, icon: k.icon, size: 'lg',
       body: html`<div class="vc-hero tone-${k.tone}"><span class="vc-hic">${UI.icon(k.icon)}</span><div class="grow"><b class="ltr">${v.number}</b><small>${fmtDateTime(v.at)} · ${timeAgo(v.at)}</small></div><span class="chip tone-${k.tone}">${UI.icon(k.icon)} ${k.label}</span><span class="vc-hn"><b>${fmtNum(VC.units(v))}</b><small>قطعة</small></span></div>
         ${facts.length ? html`<dl class="vc-facts">${facts.map(([a, b]) => html`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl>` : ''}
-        ${table(v.lines || [], cust ? 'الأجهزة الموزعة' : v.type === 'replace' ? 'الجهاز الجديد' : 'الأصناف', 'box')}
-        ${table(v.type === 'replace' ? v.oldLines || [] : [], 'الجهاز القديم', 'refresh')}
+        ${table(v.lines || [], cust ? 'الأجهزة الموزعة' : v.type === 'replace' ? VD.devS(v.lines, 1) : 'الأصناف', 'box')}
+        ${table(v.type === 'replace' ? v.oldLines || [] : [], VD.devS(v.oldLines, 0), 'refresh')}
         ${v.note ? html`<p class="vc-note">${UI.icon('info')} ${v.note}</p>` : ''}`,
       actions: [{ label: 'إغلاق', kind: 'ghost', value: false }, { label: 'Excel', kind: 'soft', icon: 'download', handler: () => { VC.xls(v); return false; } }, { label: 'طباعة', kind: 'primary', icon: 'print', handler: () => { Pages.printVoucher(v); return false; } }]
     });
@@ -24597,7 +24501,7 @@ Pages.ccFonts = (ctx) => {
    بجانب البيانات الأساسية للسند: الغرض، والمستلم، والأصناف بأرقامها التسلسلية وأرقام التاج. */
 VC.purpose = (v) => {
   const n = VC.units(v), dep = Data.nameOf('departments', v.departmentId, ''), to = [v.holder, dep].filter(Boolean).join(' — '), q = arCount(n, ['قطعة واحدة', 'قطعتين', 'قطع', 'قطعة', 'قطعة']);
-  const nm = (ls) => (ls || []).slice(0, 2).map((l) => l.name).filter(Boolean).join('، ') + ((ls || []).length > 2 ? ` و${fmtNum(ls.length - 2)} أخرى` : '');
+  const nm = (ls) => { const m = new Map(); (ls || []).filter((l) => l.name).forEach((l) => m.set(l.name, (m.get(l.name) || 0) + (Number(l.qty) || 1))); const g = [...m]; return g.slice(0, 2).map(([n, q]) => (q > 1 ? `${n} ×${fmtNum(q)}` : n)).join('، ') + (g.length > 2 ? ` و${fmtNum(g.length - 2)} أخرى` : ''); };
   switch (v.type) {
     case 'issue': return `صرف ${q} عهدةً${to ? ` إلى ${to}` : ''}${v.unitLabel ? ` (${v.unitLabel})` : ''}`;
     case 'loan': return `إعارة ${q}${to ? ` إلى ${to}` : ''}${v.dueAt ? ` حتى ${fmtDate(v.dueAt)}` : ' — عهدة دائمة'}`;
@@ -24666,9 +24570,9 @@ const VPV = {
           ${top}<p class="vpv-purpose">${VC.purpose(v)}</p>
           <div class="vpv-kpis"><span><b>${fmtNum(lines.length)}</b>صنف</span><span><b>${fmtNum(VC.units(v))}</b>قطعة</span><span><b>${fmtNum(sns)}</b>رقم تسلسلي</span></div>
           ${facts.length ? html`<dl class="vpv-facts">${facts.map(([a, b]) => html`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl>` : ''}
-          <h4 class="vpv-h">${UI.icon('box')} ${cust ? 'الأجهزة الموزعة' : v.type === 'replace' ? 'الجهاز الجديد' : 'الأصناف'}</h4>
+          <h4 class="vpv-h">${UI.icon('box')} ${cust ? 'الأجهزة الموزعة' : v.type === 'replace' ? VD.devS(lines, 1) : 'الأصناف'}</h4>
           <div class="vpv-items">${lines.length ? lines.map(item) : html`<p class="faint small">لا أصناف</p>`}</div>
-          ${old.length ? html`<h4 class="vpv-h">${UI.icon('refresh')} الجهاز القديم</h4><div class="vpv-items">${old.map(item)}</div>` : ''}
+          ${old.length ? html`<h4 class="vpv-h">${UI.icon('refresh')} ${VD.devS(old, 0)}</h4><div class="vpv-items">${old.map(item)}</div>` : ''}
           ${v.note ? html`<p class="vpv-note">${UI.icon('info')} ${v.note}</p>` : ''}
         </aside>
         <section class="vpv-doc">
@@ -26406,7 +26310,7 @@ const OPC = {
         ${rows.length ? html`<dl class="opc-rows">${rows.map(([a, b]) => html`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl>` : ''}
         <h4 class="opc-h">${UI.icon('box')} ${o.linesTitle || (old.length ? 'الجهاز الجديد' : 'الأصناف')}</h4>
         <div class="opc-lines">${lines.length ? lines.map(OPC.lnHTML) : html`<p class="faint small">لا أصناف</p>`}</div>
-        ${old.length ? html`<h4 class="opc-h">${UI.icon('refresh')} الجهاز القديم</h4><div class="opc-lines">${old.map(OPC.lnHTML)}</div>` : ''}
+        ${old.length ? html`<h4 class="opc-h">${UI.icon('refresh')} ${o.oldTitle || 'الجهاز القديم'}</h4><div class="opc-lines">${old.map(OPC.lnHTML)}</div>` : ''}
         ${(o.warn || []).filter(Boolean).map((w) => html`<div class="banner tone-amber mt">${UI.icon('alert')}<div class="grow">${w}</div></div>`)}
         <div class="opc-doc">${UI.icon(doc ? 'file' : 'info')}<div class="grow">${doc ? html`يصدر <b>${doc}</b>${o.voucher ? ' برقم جديد ويُحفظ في أرشيف السندات' : ''}.` : 'تُسجَّل الحركة في سجل المخزن.'} لا تُلغى العملية بعد تنفيذها إلا بعملية عكسية.</div></div>
         <div class="opc-opts">${doc && !o.noEdit ? html`<label class="check"><input type="checkbox" name="opcEdit"${OPC.editPref() ? raw(' checked') : ''}><span>${UI.icon('edit')} مراجعة الاستمارة وتعديلها قبل الطباعة</span></label>` : ''}<label class="check"><input type="checkbox" name="opcOn" checked><span>اطلب التأكيد قبل كل عملية على هذا الجهاز</span></label></div>
@@ -26525,8 +26429,8 @@ const VED = {
     const edHTML = () => html`
       <section class="ved-sec"><h4>${UI.icon('file')} العنوان</h4><input class="input" data-k="title" placeholder="${tplTitle}" value="${e.title || ''}"></section>
       <section class="ved-sec"><h4>${UI.icon('layers')} البيانات<span class="grow"></span><button type="button" class="btn btn-ghost btn-xs" data-vfadd>${UI.icon('plus')} بند</button></h4><div class="ved-facts" data-vfacts>${factsHTML()}</div></section>
-      <section class="ved-sec"><h4>${UI.icon('box')} ${(base.oldLines || []).length ? 'الجهاز الجديد' : 'الأصناف'}</h4>${(base.lines || []).map((l, i) => lineEd('lines', l, i))}</section>
-      ${(base.oldLines || []).length ? html`<section class="ved-sec"><h4>${UI.icon('refresh')} الجهاز القديم</h4>${base.oldLines.map((l, i) => lineEd('oldLines', l, i))}</section>` : ''}
+      <section class="ved-sec"><h4>${UI.icon('box')} ${(base.oldLines || []).length ? VD.devS(base.lines, 1) : 'الأصناف'}</h4>${(base.lines || []).map((l, i) => lineEd('lines', l, i))}</section>
+      ${(base.oldLines || []).length ? html`<section class="ved-sec"><h4>${UI.icon('refresh')} ${VD.devS(base.oldLines, 0)}</h4>${base.oldLines.map((l, i) => lineEd('oldLines', l, i))}</section>` : ''}
       <section class="ved-sec"><h4>${UI.icon('edit')} ${T0.notes.label || 'ملاحظات'}</h4><textarea class="input" rows="3" data-k="note">${e.note != null ? e.note : base.note || ''}</textarea>${T0.notes.show ? '' : html`<small class="hint">خانة الملاحظات مخفية في تصميم هذا النوع</small>`}</section>
       <section class="ved-sec"><h4>${UI.icon('shield')} نص الإقرار</h4><textarea class="input" rows="3" data-k="pledge">${e.pledge != null ? e.pledge : tplPledge}</textarea></section>
       ${parties.length ? html`<section class="ved-sec"><h4>${UI.icon('users')} الأطراف والتواقيع</h4>${parties.map(([p, i]) => html`<div class="ved-party" data-pi="${i}"><b>${(p.role && R[p.role]) || p.title}</b><div class="ved-grid"><label><span>الاسم</span><input class="input" data-k="name" value="${val('parties', i, 'name', p.name || '')}"></label><label><span>الرتبة</span><input class="input" data-k="rank" value="${val('parties', i, 'rank', p.rank || '')}"></label><label><span>الرقم</span><input class="input ltr" data-k="no" value="${val('parties', i, 'no', p.no || '')}"></label><label><span>الصفة الفرعية</span><input class="input" data-k="sub" value="${val('parties', i, 'sub', p.sub || '')}"></label></div></div>`)}</section>` : ''}`;
@@ -26631,65 +26535,6 @@ const VED = {
   /* بعد إصدار سند: مراجعة الاستمارة وتعديلها إن طُلب ذلك في نافذة التأكيد */
   const av = Pages.afterVoucher;
   Pages.afterVoucher = (v) => (OPC.take().edit ? VED.voucher(v, { fresh: true }) : av(v));
-}
-
-/* ══════════ الجولة 24: مستندات فئات البلاغات — ما يُتاح للموظفين في كل مستند ══════════
-   المشرف أو من يملك «مستندات الفئات» يفعّل أو يوقف لكل مستند: إظهاره، والمعاينة، والتحميل، والتعبئة الفورية،
-   ويعدّل اسمه أو يستبدله. المسؤول يرى المستند دائماً ومعه حالة الخيارات. */
-const CDOC = {
-  opts(catId) { const c = Data.c.categories.get(catId) || {}; return { hidden: 0, view: 1, dl: 1, fill: 1, ...(c.docOpts || {}) }; },
-  form(catId) {
-    const o = CDOC.opts(catId), f = catForm(catId);
-    return html`<div class="u-sec mt cdoc-opts"><h3>${UI.icon('eye')} ما يُتاح للموظفين في هذا المستند</h3>
-      <div class="cdoc-grid">${UI.field({ name: 'doc_show', type: 'switch', text: 'إظهار المستند للموظفين' }, o.hidden ? 0 : 1)}${UI.field({ name: 'doc_view', type: 'switch', text: 'المعاينة' }, o.view ? 1 : 0)}${UI.field({ name: 'doc_dl', type: 'switch', text: 'التحميل' }, o.dl ? 1 : 0)}${UI.field({ name: 'doc_fill', type: 'switch', text: 'التعبئة الفورية' }, o.fill ? 1 : 0)}</div>
-      <small class="hint">المخفي لا يظهر للموظفين ولا يُلزمون بإرفاقه. المسؤولون يرون المستند وخياراته دائماً.</small></div>
-      ${f ? html`<div class="field mt"><label>اسم المستند كما يظهر للموظفين</label><input class="input" name="doc_name" value="${f.name || ''}"></div>` : ''}`;
-  },
-  read(form, rec) { const v = UI.formValues(form); rec.docOpts = { hidden: Number(v.doc_show) ? 0 : 1, view: Number(v.doc_view) ? 1 : 0, dl: Number(v.doc_dl) ? 1 : 0, fill: Number(v.doc_fill) ? 1 : 0 }; },
-  rename(form, rec, uploaded) {
-    const el = form.querySelector('[name="doc_name"]'); if (!el || !rec.formFile) return;
-    let nm = String(el.value || '').trim(); const old = el.defaultValue || '';
-    if (!nm || (uploaded && nm === old)) return;
-    const ext = (String(rec.formFile.name || '').match(/\.[a-z0-9]+$/i) || [''])[0];
-    if (ext && !nm.toLowerCase().endsWith(ext.toLowerCase())) nm += ext;
-    rec.formFile = { ...rec.formFile, name: nm.slice(0, 120) };
-  },
-  /* يحذف شريط مستند الفئة (لا الاستمارة الإلكترونية) من النص */
-  cutBar(s) {
-    let out = s, i = 0;
-    for (;;) {
-      i = out.indexOf('<div class="form-bar', i); if (i < 0) break;
-      const tagEnd = out.indexOf('>', i), tag = out.slice(i, tagEnd);
-      if (/\beform\b/.test(tag)) { i = tagEnd; continue; }
-      const re = /<\/?div\b[^>]*>/g; re.lastIndex = i; let d = 0, j = -1, m;
-      while ((m = re.exec(out))) { d += m[0][1] === '/' ? -1 : 1; if (d === 0) { j = m.index + m[0].length; break; } }
-      if (j < 0) break; out = out.slice(0, i) + out.slice(j);
-    }
-    return out;
-  },
-  chips(o) { const off = [o.hidden ? 'مخفي عن الموظفين' : '', !o.view ? 'المعاينة موقوفة' : '', !o.dl ? 'التحميل موقوف' : '', !o.fill ? 'التعبئة الفورية موقوفة' : ''].filter(Boolean); return off.length ? `<div class="cdoc-st">${UI.icon('eye-off')}${off.map((x) => `<span class="chip tone-amber">${esc(x)}</span>`).join('')}</div>` : ''; }
-};
-{
-  const bar0 = Pages.categoryFormBar;
-  Pages.categoryFormBar = (catId) => {
-    let s = String(bar0(catId) || ''); if (!s) return '';
-    const o = CDOC.opts(catId);
-    if (canCatDocs()) { if (catForm(catId)) s += CDOC.chips(o); return raw(s); }
-    if (o.hidden) s = CDOC.cutBar(s);
-    else {
-      if (!o.view) s = s.replace(/<button[^>]*data-catview="[^"]*"[^>]*>[\s\S]*?<\/button>/g, '');
-      if (!o.dl) s = s.replace(/<button[^>]*data-catform="[^"]*"[^>]*>[\s\S]*?<\/button>/g, '');
-      if (!o.fill) s = s.replace(/<button[^>]*data-catfill="[^"]*"[^>]*>[\s\S]*?<\/button>/g, '');
-    }
-    return s.trim() ? raw(s) : '';
-  };
-  const dl0 = Pages.downloadCategoryForm;
-  Pages.downloadCategoryForm = (catId) => { if (!canCatDocs()) { const o = CDOC.opts(catId); if (o.hidden || !o.dl) { UI.toast('أوقف المشرف تحميل هذا المستند', 'warn'); return; } } return dl0(catId); };
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('[data-catview],[data-catfill]'); if (!b || canCatDocs()) return;
-    const id = b.dataset.catview || b.dataset.catfill, o = CDOC.opts(id);
-    if (o.hidden || (b.dataset.catview ? !o.view : !o.fill)) { e.preventDefault(); e.stopImmediatePropagation(); UI.toast('أوقف المشرف هذا الخيار لهذا المستند', 'warn'); }
-  }, true);
 }
 
 /* ══════════ الجولة 24: صلاحيات التقارير لكل نوع ══════════
@@ -34986,24 +34831,7 @@ const PWR = {
   byName(nm) { const n = normalizeAr(String(nm || '').trim()); if (!n) return null; const hits = PWR.users().filter((u) => normalizeAr(u.name) === n); return hits.length === 1 ? hits[0] : null; },
   /* حساب «نظام البلاغات» لصف من الجدول */
   account(row, c) { return (c.mi >= 0 && PWR.byNo(row[c.mi])) || (c.ni >= 0 && PWR.byName(row[c.ni])) || null; },
-  resetModal(uId, tId) {
-    const u = Data.c.users.get(uId); if (!u) return null;
-    return (async () => {
-      const res = await UI.modal({
-        title: `كلمة مرور نظام البلاغات: ${u.name}`, icon: 'key', size: 'md',
-        body: html`<div class="banner tone-sky">${UI.icon('info')}<div class="grow">تظهر كلمة المرور مرة واحدة بعد الحفظ لتسليمها لصاحب الحساب${pwForce() ? '، ويُطلب منه تغييرها عند أول دخول' : ''}. لا تكتبها في ردود البلاغ.</div></div>
-          <div class="field mt"><label>طريقة الإصدار</label><div class="seg">${[['random', 'توليد عشوائية', 'refresh'], ['military', 'الرقم العسكري', 'card'], ['manual', 'كتابة يدوية', 'edit']].map(([k, l, ic]) => html`<label><input type="radio" name="mode" value="${k}"${k === 'random' ? raw(' checked') : ''}><span>${UI.icon(ic)}${l}</span></label>`)}</div></div>
-          ${UI.field({ name: 'pw', label: 'كلمة المرور', placeholder: 'تُملأ تلقائياً حسب الطريقة', dir: 'ltr', wide: true })}
-          ${pwForce() ? UI.field({ name: 'must', type: 'switch', text: 'إلزامه بتغييرها عند الدخول' }, 1) : ''}`,
-        onMount: (form) => { const pw = form.querySelector('[name="pw"]'), sync = () => { const m = (form.querySelector('input[name="mode"]:checked') || {}).value; pw.value = m === 'random' ? randomPw() : m === 'military' ? String(u.militaryNo || '').trim() : ''; pw.readOnly = m !== 'manual'; }; UI.on(form, 'change', 'input[name="mode"]', sync); sync(); },
-        actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تعيين كلمة المرور', kind: 'primary', icon: 'check', submit: true, handler: async (form) => { const v = UI.formValues(form); if (String(v.pw || '').length < 4) throw new AppError('اكتب كلمة مرور من 4 أحرف على الأقل'); return Data.users.setPassword(u.id, v.pw, Number(v.must) ? 1 : 0); } }]
-      });
-      if (!res) return null;
-      if (tId) { try { await Data.tickets.comment(tId, `أُعيد تعيين كلمة مرور حساب «${u.name}» في نظام البلاغات.`, true); } catch (e) { console.warn(e); } }
-      await UI.modal({ title: 'كلمة المرور الجديدة', icon: 'key', size: 'sm', body: html`<p class="muted">سلّمها لصاحب الحساب <b>${u.name}</b> شخصياً:</p><div class="pw-show ltr">${res}</div><p class="hint mt">لن تظهر مرة أخرى، ولم تُكتب في البلاغ.</p>`, actions: [{ label: 'تم', kind: 'primary' }] });
-      return res;
-    })();
-  }
+  resetModal: (uId, tId) => PWD.reset(uId, { ticketId: tId })
 };
 /* الإعداد المدمج للفئة (يُستبدل بإعداد المحرر إن عُدّل) */
 CAT_FORMS[PWR.ID] = PWR.fields();
@@ -37289,6 +37117,643 @@ document.addEventListener('click', (e) => {
   try { CIMP.xl(A, CIMP.lastRes && CIMP.lastRes.A === A ? CIMP.lastRes.res : null); UI.toast('نُزّل كشف المقارنة'); } catch (er) { UI.error(er); }
 });
 
+/* ══════════ الجولة 109: استبدال أجهزة العهدة — عدة أجهزة بسند واحد، وبالمسح ══════════
+   القديم يُختار من عهدة الإدارة فيُحدَّد رقمه التسلسلي مباشرة، والجديد يُمسح بشفرته فيُعرف صنفه ومخزنه دون اختيار يدوي.
+   كل جهاز جديد إما بدلاً من جهاز قديم أو إضافة معه (كشاشة)، ويصدر بالجميع سند استبدال واحد. */
+const AR_OLDDEV = ['جهاز قديم واحد', 'جهازان قديمان', 'أجهزة قديمة', 'جهازاً قديماً', 'جهاز قديم'];
+const AR_NEWDEV = ['جهاز جديد واحد', 'جهازان جديدان', 'أجهزة جديدة', 'جهازاً جديداً', 'جهاز جديد'];
+const RPX = {
+  FATES: ['إرجاع إلى المخزن', 'تحويل إلى الصيانة', 'خارج عن الخدمة (تالف)'],
+  REASONS: ['عطل فني', 'تقادم الجهاز', 'ترقية المواصفات', 'سبب آخر'],
+  ADD: '+',
+  CAP: 60,
+  status: (fate) => (fate === RPX.FATES[1] ? 'maintenance' : fate === RPX.FATES[2] ? 'retired' : 'in_store'),
+  /* لقطة واحدة عند فتح النافذة: عهدة الإدارة برقم كل جهاز، وما في المخازن */
+  async load(dep) {
+    const [ds, issued, items, units, us, stock, all] = await Promise.all([Data.dept.of(dep), Data.assets.ofDepartment(dep), DB.getAll('items'), DB.getAll('deptUnits'), DB.getAll('unitStock'), DB.getAll('stock'), DB.getAll('assets')]);
+    const im = new Map(items.map((i) => [i.id, i])), paths = new Map(orgUnitsFlat(units, dep).map((f) => [f.u.id, f.path]));
+    const sn = new Map(); issued.forEach((a) => sn.set(a.itemId, (sn.get(a.itemId) || 0) + 1));
+    const pool = issued.filter((a) => im.has(a.itemId)).map((a) => ({ key: a.id, itemId: a.itemId, assetId: a.id, serial: a.serial || '', tag: a.tag || '', unitId: a.unitId || '', holderId: a.holderId || '', note: a.note || '' }));
+    ds.forEach((r) => { const n = r.qty - (sn.get(r.itemId) || 0); if (n > 0 && im.has(r.itemId)) pool.push({ key: `n:${r.itemId}`, itemId: r.itemId, assetId: '', free: n }); });
+    const nm = (p) => `${im.get(p.itemId).name} ${p.serial || ''}`;
+    pool.sort((a, b) => nm(a).localeCompare(nm(b), 'ar'));
+    const inUnit = new Set(us.filter((r) => r.departmentId === dep && r.qty > 0).map((r) => `${r.unitId}|${r.itemId}`));
+    const stk = new Map(), whq = new Map();
+    stock.filter((s) => s.qty > 0 && im.has(s.itemId)).forEach((s) => { stk.set(`${s.itemId}|${s.warehouseId}`, s.qty); whq.set(s.itemId, [...(whq.get(s.itemId) || []), [s.warehouseId, s.qty]]); });
+    return { im, paths, pool, inUnit, stk, whq, inStore: all.filter((a) => a.status === 'in_store' && im.has(a.itemId)) };
+  },
+  ws: async (id, itemId, d) => { try { await CACT.wsAdj(id, itemId, d); } catch (e) { UI.toast(`لم تُحدَّث محطة العمل: ${e.message}`, 'warn', 5000); } }
+};
+
+Pages.replaceModal = async ({ itemId = '', departmentId = '', unitId = '', wsId = '', assetId = '' } = {}) => {
+  if (!departmentId && assetId) { const a = await DB.get('assets', assetId); departmentId = (a && a.status === 'issued' && a.departmentId) || ''; }
+  if (!departmentId) { UI.toast('الاستبدال لأجهزة في عهدة إدارة', 'warn'); return false; }
+  const D = await RPX.load(departmentId), depName = Data.nameOf('departments', departmentId, 'الإدارة');
+  if (!D.pool.length) { UI.toast(`لا توجد أجهزة في عهدة ${depName}`, 'warn'); return false; }
+  const users = Data.list('users').filter((u) => u.active && u.departmentId === departmentId);
+  const st = { old: [], neu: [], oq: '', nq: '', unitF: unitId, seq: 0, hint: '' };
+  let form = null;
+
+  /* ── مساعدات العرض ── */
+  const it = (id) => D.im.get(id) || {};
+  const cat = (id) => it(id).categoryId || '';
+  const sub = (id) => [it(id).brand, it(id).model].filter(Boolean).join(' ');
+  const place = (u) => (u ? D.paths.get(u) || 'مكتب محذوف' : 'غير موزّع على مكتب');
+  const wh = (id) => Data.nameOf('warehouses', id, 'مخزن');
+  const iso = (t) => `\u2066${t}\u2069`;
+  const oldNo = (key) => st.old.findIndex((o) => o.key === key) + 1;
+  const oldSn = (o) => (o.assetId ? (D.pool.find((p) => p.assetId === o.assetId) || {}).serial || '' : '');
+  const oldName = (o) => `${it(o.itemId).name}${oldSn(o) ? ` (${iso(oldSn(o))})` : ''}`;
+  const snb = (t) => html`<bdi dir="ltr" class="rpx-snb">${t}</bdi>`;
+  const say = (msg, tone = 'teal') => { const m = form && form.querySelector('[data-rpx-msg]'); if (!m) return; m.hidden = false; m.className = `rpx-msg tone-${tone}`; m.innerHTML = String(msg); clearTimeout(say.t); say.t = setTimeout(() => { m.hidden = true; }, 6000); };
+
+  /* ── الأجهزة القديمة ── */
+  const nsHeld = (itemId) => (D.pool.find((p) => p.key === `n:${itemId}`) || {}).free || 0;
+  const addOld = (p, quiet) => {
+    if (p.assetId && st.old.some((o) => o.assetId === p.assetId)) { if (!quiet) say(html`${it(p.itemId).name} (${snb(p.serial)}) مختار من قبل`, 'amber'); return false; }
+    const ns = !p.assetId && st.old.find((o) => !o.assetId && o.itemId === p.itemId);
+    if (ns) { if (ns.qty >= nsHeld(p.itemId)) { say(html`كل ما بلا رقم تسلسلي من «${it(p.itemId).name}» مختار (${fmtNum(ns.qty)})`, 'amber'); return false; } ns.qty += 1; return true; }
+    const o = { key: `o${++st.seq}`, itemId: p.itemId, assetId: p.assetId || '', qty: 1, fate: RPX.FATES[0], unitId: p.unitId || '' };
+    st.old.push(o);
+    /* جهاز جديد بقي «إضافة» من فئة هذا القديم يصبح بديله */
+    const n = st.neu.find((x) => x.forKey === RPX.ADD && cat(x.itemId) && cat(x.itemId) === cat(o.itemId)); if (n) n.forKey = o.key;
+    if (st.old.length === 1) defaults(o);
+    return true;
+  };
+  const dropOld = (key) => { st.old = st.old.filter((o) => o.key !== key); st.neu.forEach((n) => { if (n.forKey === key) n.forKey = RPX.ADD; }); };
+
+  /* ── الأجهزة الجديدة: يُختار الأنسب تلقائياً (مخزن آخر جهاز مضاف أولاً) ── */
+  const usedNew = () => new Set(st.neu.map((n) => n.assetId).filter(Boolean));
+  const nsFree = (itemId, w, skip) => (D.stk.get(`${itemId}|${w}`) || 0) - D.inStore.filter((a) => a.itemId === itemId && a.warehouseId === w).length - st.neu.filter((n) => n !== skip && !n.assetId && n.itemId === itemId && n.warehouseId === w).reduce((s, n) => s + n.qty, 0);
+  const nsWhs = (itemId, skip) => Data.list('warehouses').map((w) => [w.id, nsFree(itemId, w.id, skip)]).filter(([, q]) => q > 0);
+  const storeQty = (itemId) => (D.whq.get(itemId) || []).reduce((s, [, q]) => s + q, 0);
+  const pair = (itemId) => {
+    const taken = new Set(st.neu.map((n) => n.forKey)), free = st.old.filter((o) => !taken.has(o.key)), c = cat(itemId);
+    const same = c && free.find((o) => cat(o.itemId) === c);
+    if (same) return same.key;
+    return !st.neu.some((n) => n.forKey !== RPX.ADD) && free.length ? free[0].key : RPX.ADD;
+  };
+  const addNewAsset = (a) => {
+    if (usedNew().has(a.id)) { say(html`${snb(a.serial)} مضاف من قبل`, 'amber'); return false; }
+    st.neu.push({ key: `n${++st.seq}`, itemId: a.itemId, assetId: a.id, warehouseId: a.warehouseId, qty: 1, forKey: pair(a.itemId) });
+    if (st.neu.length === 1) defaults(null, a.warehouseId);
+    return true;
+  };
+  const addNewItem = (itemId) => {
+    const pref = st.neu.length ? st.neu[st.neu.length - 1].warehouseId : '', used = usedNew();
+    const av = D.inStore.filter((a) => a.itemId === itemId && !used.has(a.id)).sort((x, y) => (y.warehouseId === pref) - (x.warehouseId === pref));
+    if (av.length) return addNewAsset(av[0]);
+    const ws = nsWhs(itemId).sort((x, y) => (y[0] === pref) - (x[0] === pref) || y[1] - x[1]);
+    if (!ws.length) { say(html`لا يوجد رصيد متاح من «${it(itemId).name}» في المخازن`, 'amber'); return false; }
+    st.neu.push({ key: `n${++st.seq}`, itemId, assetId: '', warehouseId: ws[0][0], qty: 1, forKey: pair(itemId) });
+    if (st.neu.length === 1) defaults(null, ws[0][0]);
+    return true;
+  };
+
+  /* المكتب والمستلم ومخزن الإرجاع تتبع أول جهاز ما لم يغيّرها المستخدم */
+  const defaults = (o, w) => {
+    if (!form) return;
+    const set = (n, val) => { const el = form.querySelector(`[name="${n}"]`); if (el && !el.dataset.touched && val && [...el.options].some((x) => x.value === val)) el.value = val; };
+    if (o && o.assetId) { const p = D.pool.find((x) => x.assetId === o.assetId) || {}; set('unitId', p.unitId); set('holderId', p.holderId); }
+    if (w) set('warehouseId', w);
+  };
+
+  /* ── المسح: ما في عهدة الإدارة إلى القديمة، وما في المخزن إلى الجديدة ── */
+  const scan = async (code) => {
+    const c = String(code || '').trim(); if (!c) return;
+    const a = await Data.assets.bySerialOrTag(c);
+    if (a && a.status === 'issued' && a.departmentId === departmentId) {
+      const p = D.pool.find((x) => x.assetId === a.id);
+      if (p && addOld(p)) { UI.sound('success'); say(html`القديم: ${it(a.itemId).name} — ${snb(a.serial)}`, 'violet'); }
+    } else if (a && a.status === 'in_store') {
+      if (!D.im.has(a.itemId)) D.im.set(a.itemId, (await DB.get('items', a.itemId)) || { name: 'صنف' });
+      if (!D.inStore.some((x) => x.id === a.id)) D.inStore.push(a);
+      if (addNewAsset(a)) { UI.sound('success'); say(html`الجديد: ${it(a.itemId).name} — ${snb(a.serial)} من ${wh(a.warehouseId)}`, 'teal'); }
+    } else if (a) {
+      UI.sound('error'); say(html`الجهاز ${snb(a.serial)}: ${(ASSET_STATUS[a.status] || {}).label || a.status}${a.departmentId && a.departmentId !== departmentId ? ` لدى ${Data.nameOf('departments', a.departmentId, '')}` : ''}، فلا يدخل في هذا الاستبدال`, 'amber');
+    } else {
+      const k = normalizeAr(c), hits = [...D.im.values()].filter((i) => [i.sku, i.model, i.barcode].some((x) => x && normalizeAr(String(x)) === k) && storeQty(i.id) > 0);
+      if (hits.length === 1 && addNewItem(hits[0].id)) { UI.sound('success'); say(html`الجديد: ${hits[0].name} (بلا رقم تسلسلي)`, 'teal'); }
+      else { UI.sound('error'); say(html`لا يوجد جهاز ولا صنف بالرمز ${snb(c)}`, 'amber'); }
+    }
+    paint();
+  };
+
+  /* ── الرسم ── */
+  const ptext = (p) => normalizeAr([it(p.itemId).name, sub(p.itemId), it(p.itemId).sku, p.serial, p.tag, place(p.unitId), p.holderId ? Data.userName(p.holderId) : ''].join(' '));
+  const poolHtml = () => {
+    const q = normalizeAr(st.oq.trim()), on = new Set(st.old.map((o) => o.assetId || `n:${o.itemId}`));
+    let rows = D.pool.filter((p) => !st.unitF || (p.assetId ? p.unitId === st.unitF : D.inUnit.has(`${st.unitF}|${p.itemId}`)));
+    if (q) rows = rows.filter((p) => ptext(p).includes(q));
+    const more = rows.length - RPX.CAP;
+    return html`${st.unitF ? html`<div class="rpx-uf">${UI.icon('pin')}<span class="grow">${place(st.unitF)}</span><button type="button" class="btn btn-ghost btn-sm" data-rpx-uf>عرض كل ${depName}</button></div>` : ''}
+      ${rows.length ? rows.slice(0, RPX.CAP).map((p) => { const sel = on.has(p.key); return html`<button type="button" class="rpx-pi${sel ? ' on' : ''}" data-rpx-po="${p.key}" aria-pressed="${sel ? 'true' : 'false'}">${UI.illu(itemIllu(it(p.itemId)), 'mini')}<span class="grow"><b>${it(p.itemId).name}</b><small>${p.assetId ? html`<code dir="ltr">${p.serial || '—'}</code>` : html`<span class="rpx-ns">بلا رقم تسلسلي · ${fmtNum(p.free)}</span>`}${p.assetId ? html` · ${place(p.unitId)}${p.holderId ? ` · ${Data.userName(p.holderId)}` : ''}` : ''}</small></span><span class="rpx-tick">${UI.icon(sel ? 'check' : 'plus')}</span></button>`; }) : html`<p class="faint small rpx-none">${q ? 'لا نتائج في عهدة الإدارة' : st.unitF ? 'لا أجهزة مسجلة في هذا المكتب' : 'لا أجهزة'}</p>`}
+      ${more > 0 ? html`<p class="faint small rpx-none">و${fmtNum(more)} غيرها — اكتب للتضييق</p>` : ''}`;
+  };
+  const oldOpts = (o) => {
+    const others = new Set(st.old.filter((x) => x !== o).map((x) => x.assetId).filter(Boolean));
+    const list = D.pool.filter((p) => p.itemId === o.itemId && p.assetId && !others.has(p.assetId));
+    const ns = nsHeld(o.itemId) && (!o.assetId ? true : !st.old.some((x) => x !== o && !x.assetId && x.itemId === o.itemId));
+    return html`${list.map((p) => html`<option value="${p.assetId}"${p.assetId === o.assetId ? raw(' selected') : ''}>${iso(p.serial || '—')} · ${place(p.unitId)}</option>`)}${ns ? html`<option value=""${!o.assetId ? raw(' selected') : ''}>بلا رقم (${fmtNum(nsHeld(o.itemId))})</option>` : ''}`;
+  };
+  const oldHtml = () => (st.old.length ? html`${st.old.map((o, i) => {
+    const mate = st.neu.filter((n) => n.forKey === o.key), p = D.pool.find((x) => x.assetId === o.assetId);
+    return html`<div class="rpx-card old" data-k="${o.key}"><span class="rpx-no">${fmtNum(i + 1)}</span>${UI.illu(itemIllu(it(o.itemId)), 'mini')}
+      <div class="grow"><b>${it(o.itemId).name}</b>${sub(o.itemId) ? html`<small class="ltr-num">${sub(o.itemId)}</small>` : ''}
+        <div class="rpx-row"><label class="rpx-sn">${UI.icon('tag')}<select class="input" data-rpx-osn aria-label="الرقم التسلسلي">${oldOpts(o)}</select></label>${o.assetId ? '' : html`<input class="input rpx-q" type="number" min="1" max="${nsHeld(o.itemId)}" value="${o.qty}" data-rpx-oqty aria-label="الكمية">`}
+          <select class="input" data-rpx-fate aria-label="مصير الجهاز القديم">${RPX.FATES.map((f) => html`<option${f === o.fate ? raw(' selected') : ''}>${f}</option>`)}</select></div>
+        ${p && (p.holderId || p.note) ? html`<small class="rpx-where">${p.holderId ? html`${UI.icon('user')} ${Data.userName(p.holderId)}` : ''}${p.holderId && p.note ? ' · ' : ''}${p.note ? html`${UI.icon('info')} ${p.note}` : ''}</small>` : ''}
+        ${mate.length ? html`<small class="rpx-mate">${UI.icon('cx-replace')} بديله: ${mate.map((n) => it(n.itemId).name).join('، ')}</small>` : html`<small class="rpx-mate none">${UI.icon('alert')} لم يُحدَّد بديله بعد</small>`}
+      </div><button type="button" class="icon-btn" data-rpx-orm aria-label="إزالة">${UI.icon('x')}</button></div>`;
+  })}` : html`<div class="rpx-empty">${UI.icon('cx-return')}<b>اختر الجهاز المراد استبداله</b><small>من القائمة أدناه، أو امسح شفرته؛ يُحدَّد رقمه التسلسلي ومكانه مباشرة.</small></div>`);
+  const newOpts = (n) => {
+    const others = new Set(st.neu.filter((x) => x !== n).map((x) => x.assetId).filter(Boolean));
+    const av = D.inStore.filter((a) => a.itemId === n.itemId && !others.has(a.id));
+    return html`${av.map((a) => html`<option value="${a.id}"${a.id === n.assetId ? raw(' selected') : ''}>${iso(a.serial || '—')} · ${wh(a.warehouseId)}</option>`)}${nsWhs(n.itemId, n).map(([w, q]) => html`<option value="wh:${w}"${!n.assetId && n.warehouseId === w ? raw(' selected') : ''}>بلا رقم · ${wh(w)} (${fmtNum(q)})</option>`)}`;
+  };
+  const newHtml = () => (st.neu.length ? html`${st.neu.map((n) => {
+    const extra = n.forKey === RPX.ADD;
+    return html`<div class="rpx-card new${extra ? ' extra' : ''}" data-k="${n.key}">${extra ? html`<span class="rpx-no add">${UI.icon('plus')}</span>` : html`<span class="rpx-no">${fmtNum(oldNo(n.forKey))}</span>`}${UI.illu(itemIllu(it(n.itemId)), 'mini')}
+      <div class="grow"><b>${it(n.itemId).name}</b>${sub(n.itemId) ? html`<small class="ltr-num">${sub(n.itemId)}</small>` : ''}
+        <div class="rpx-row"><label class="rpx-sn">${UI.icon('tag')}<select class="input" data-rpx-nsn aria-label="الرقم التسلسلي والمخزن">${newOpts(n)}</select></label>${n.assetId ? '' : html`<input class="input rpx-q" type="number" min="1" value="${n.qty}" data-rpx-nqty aria-label="الكمية">`}</div>
+        <div class="rpx-row"><label class="rpx-for">${UI.icon(extra ? 'plus' : 'cx-replace')}<select class="input" data-rpx-for aria-label="مقابل">${st.old.map((o, i) => html`<option value="${o.key}"${o.key === n.forKey ? raw(' selected') : ''}>بدلاً من ${fmtNum(i + 1)} · ${oldSn(o) ? iso(oldSn(o)) : it(o.itemId).name}</option>`)}<option value="${RPX.ADD}"${extra ? raw(' selected') : ''}>إضافة مع الاستبدال (دون جهاز قديم)</option></select></label></div>
+        <small class="rpx-where">${UI.icon('warehouse')} يُصرف من ${wh(n.warehouseId)}</small>
+      </div><button type="button" class="icon-btn" data-rpx-nrm aria-label="إزالة">${UI.icon('x')}</button></div>`;
+  })}` : html`<div class="rpx-empty new">${UI.icon('scan')}<b>امسح شفرة الجهاز الجديد</b><small>يُعرف صنفه ومخزنه تلقائياً. أضف أكثر من جهاز، أو شاشةً مع الجهاز، في السند نفسه.</small></div>`);
+  const resHtml = () => {
+    const q = normalizeAr(st.nq.trim()); if (!q) return '';
+    const used = usedNew(), sns = D.inStore.filter((a) => !used.has(a.id) && normalizeAr(`${a.serial} ${a.tag || ''}`).includes(q)).slice(0, 6);
+    const items = [...D.im.values()].filter((i) => storeQty(i.id) > 0 && normalizeAr(`${i.name} ${i.brand || ''} ${i.model || ''} ${i.sku || ''}`).includes(q)).slice(0, 12);
+    if (!sns.length && !items.length) return html`<p class="faint small rpx-none">لا يوجد في المخازن ما يطابق «${st.nq.trim()}»</p>`;
+    return html`${sns.map((a) => html`<button type="button" class="rpx-pi" data-rpx-na="${a.id}">${UI.illu(itemIllu(it(a.itemId)), 'mini')}<span class="grow"><b>${it(a.itemId).name}</b><small><code dir="ltr">${a.serial}</code> · ${wh(a.warehouseId)}</small></span><span class="rpx-tick">${UI.icon('plus')}</span></button>`)}
+      ${items.map((i) => { const ws = D.whq.get(i.id) || []; return html`<button type="button" class="rpx-pi" data-rpx-ni="${i.id}">${UI.illu(itemIllu(i), 'mini')}<span class="grow"><b>${i.name}</b><small>المتاح ${fmtNum(storeQty(i.id))} · ${ws.length > 1 ? `في ${fmtNum(ws.length)} مخازن` : wh(ws[0][0])}</small></span><span class="rpx-tick">${UI.icon('plus')}</span></button>`; })}`;
+  };
+  const sumHtml = () => {
+    const o = st.old.reduce((s, x) => s + x.qty, 0), n = st.neu.reduce((s, x) => s + x.qty, 0), ex = st.neu.filter((x) => x.forKey === RPX.ADD).reduce((s, x) => s + x.qty, 0), bare = st.old.filter((x) => !st.neu.some((y) => y.forKey === x.key)).length;
+    if (!o && !n) return '';
+    return html`<b>${arCount(o, AR_OLDDEV)}</b> ${UI.icon('chevron-left')} <b>${arCount(n, AR_NEWDEV)}</b>${ex ? html` <span class="faint">(منها ${arCount(ex, AR_DEVICE)} إضافة)</span>` : ''}${bare && n ? html` · <span class="rpx-warn">${bare === 1 ? 'جهاز قديم بلا بديل' : `${arCount(bare, AR_OLDDEV)} بلا بديل`}</span>` : ''}`;
+  };
+  /* part: بلا = الكل، 'pool' = قائمة العهدة فقط، 'res' = نتائج المخزن فقط */
+  const paint = (part) => {
+    if (!form) return;
+    const put = (s, h) => { const el = form.querySelector(s); if (el) el.innerHTML = String(h); };
+    if (!part) { put('[data-rpx-old]', oldHtml()); put('[data-rpx-new]', newHtml()); put('[data-rpx-oc]', fmtNum(st.old.length)); put('[data-rpx-nc]', fmtNum(st.neu.length)); put('[data-rpx-sum]', sumHtml()); }
+    if (part !== 'res') put('[data-rpx-pool]', poolHtml());
+    if (part !== 'pool') put('[data-rpx-res]', resHtml());
+  };
+
+  /* ── سياق الفتح: الجهاز المضغوط عليه يُختار، ورقمه التسلسلي إن كان وحيداً في مكانه ── */
+  if (assetId) { const p = D.pool.find((x) => x.assetId === assetId); if (p) addOld(p, true); }
+  else if (itemId) {
+    const mine = D.pool.filter((p) => p.itemId === itemId && p.assetId), here = unitId ? mine.filter((p) => p.unitId === unitId) : mine;
+    if (here.length === 1) addOld(here[0], true);
+    else if (here.length > 1 || mine.length) { st.oq = it(itemId).model || it(itemId).name || ''; if (!here.length) st.unitF = ''; st.hint = `${arCount(here.length || mine.length, AR_DEVICE)} من «${it(itemId).name}» — اختر المراد استبداله`; }
+    else if (nsHeld(itemId)) addOld({ key: `n:${itemId}`, itemId, assetId: '' }, true);
+  }
+  const p0 = st.old[0] && D.pool.find((x) => x.assetId === st.old[0].assetId);
+  const units = [...D.paths].map(([value, label]) => ({ value, label }));
+
+  return UI.modal({
+    title: 'استبدال أجهزة', icon: 'cx-replace', size: 'xl',
+    body: html`<div class="rpx">
+      <div class="rpx-scan"><span class="rpx-scic">${UI.icon('scan')}</span><div class="grow"><input data-rpx-scan autocomplete="off" spellcheck="false" placeholder="امسح شفرة أي جهاز أو اكتب رقمه التسلسلي ثم Enter" aria-label="مسح الشفرة"><small>ما في عهدة ${depName} يُضاف إلى «القديمة»، وما في المخزن إلى «الجديدة» بصنفه ومخزنه.</small></div><button type="button" class="btn btn-soft" data-rpx-cam>${UI.icon('photo')} بالكاميرا</button></div>
+      <div class="rpx-msg" data-rpx-msg${st.hint ? '' : raw(' hidden')}>${st.hint}</div>
+      <div class="rpx-cols">
+        <section class="rpx-col"><header><span class="rpx-step">1</span><b>الأجهزة المراد استبدالها</b><span class="chip" data-rpx-oc></span></header>
+          <div class="rpx-list" data-rpx-old></div>
+          <div class="rpx-find">${UI.icon('search')}<input type="search" data-rpx-oq value="${st.oq}" placeholder="ابحث في عهدة الإدارة: الموديل، الرقم التسلسلي، المكتب، الموظف" aria-label="بحث في عهدة الإدارة"></div>
+          <div class="rpx-pool" data-rpx-pool></div></section>
+        <section class="rpx-col new"><header><span class="rpx-step">2</span><b>الأجهزة الجديدة</b><span class="chip" data-rpx-nc></span></header>
+          <div class="rpx-list" data-rpx-new></div>
+          <div class="rpx-find">${UI.icon('search')}<input type="search" data-rpx-nq placeholder="أو ابحث في المخازن بالاسم أو الموديل" aria-label="بحث في المخازن"></div>
+          <div class="rpx-pool" data-rpx-res></div></section>
+      </div>
+      <p class="rpx-sum" data-rpx-sum></p>
+      <div class="form-grid">
+        ${UI.field({ name: 'unitId', label: 'مكتب الأجهزة الجديدة', type: 'select', placeholder: 'عهدة الإدارة (بلا مكتب)', options: units }, unitId || (p0 && p0.unitId) || '')}
+        ${UI.field({ name: 'holderId', label: 'المستلم', type: 'select', placeholder: 'بلا مستلم محدد', options: users.map((u) => ({ value: u.id, label: u.name })) }, (p0 && p0.holderId) || '')}
+        ${UI.field({ name: 'reason', label: 'سبب الاستبدال', type: 'select', placeholder: false, options: RPX.REASONS.map((r) => ({ value: r, label: r })) })}
+        ${UI.field({ name: 'warehouseId', label: 'تُرجع الأجهزة القديمة إلى مخزن', type: 'select', placeholder: false, options: UI.opts('warehouses') })}
+        ${UI.field({ name: 'note', label: 'ملاحظات', type: 'textarea', rows: 2, wide: true })}
+      </div></div>`,
+    onMount: (f) => {
+      form = f; paint();
+      const sc = f.querySelector('[data-rpx-scan]'); setTimeout(() => sc.focus(), 60);
+      sc.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const v = sc.value; sc.value = ''; scan(v).catch(UI.error); });
+      f.querySelector('[data-rpx-cam]').addEventListener('click', async () => { const c = await Pages.scanModal({ title: 'مسح شفرة جهاز', hint: 'امسح الجهاز القديم أو الجديد؛ يُعرف مكانه تلقائياً.' }); if (c) await scan(c); sc.focus(); });
+      const oq = f.querySelector('[data-rpx-oq]'), nq = f.querySelector('[data-rpx-nq]');
+      oq.addEventListener('input', () => { st.oq = oq.value; paint('pool'); });
+      nq.addEventListener('input', () => { st.nq = nq.value; paint('res'); });
+      /* Enter في البحث: إن بقيت نتيجة واحدة تُضاف، وإلا يُعامل كمسح */
+      oq.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const b = f.querySelectorAll('[data-rpx-po]:not(.on)'); if (b.length === 1) b[0].click(); else scan(oq.value).catch(UI.error); });
+      nq.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const b = f.querySelectorAll('[data-rpx-res] .rpx-pi'); if (b.length === 1) b[0].click(); else scan(nq.value).catch(UI.error); });
+      f.addEventListener('click', (e) => {
+        const t = e.target.closest('button'); if (!t || !f.contains(t)) return;
+        const card = t.closest('[data-k]'), key = card && card.dataset.k;
+        if (t.dataset.rpxPo) { const p = D.pool.find((x) => x.key === t.dataset.rpxPo), o = p && st.old.find((x) => (p.assetId ? x.assetId === p.assetId : !x.assetId && x.itemId === p.itemId)); if (o) dropOld(o.key); else if (p) addOld(p); paint(); }
+        else if (t.dataset.rpxNa) { const a = D.inStore.find((x) => x.id === t.dataset.rpxNa); if (a && addNewAsset(a)) { st.nq = ''; nq.value = ''; } paint(); }
+        else if (t.dataset.rpxNi) { if (addNewItem(t.dataset.rpxNi)) { st.nq = ''; nq.value = ''; } paint(); }
+        else if (t.hasAttribute('data-rpx-orm')) { dropOld(key); paint(); }
+        else if (t.hasAttribute('data-rpx-nrm')) { st.neu = st.neu.filter((n) => n.key !== key); paint(); }
+        else if (t.hasAttribute('data-rpx-uf')) { st.unitF = ''; paint('pool'); }
+      });
+      f.addEventListener('change', (e) => {
+        const t = e.target, card = t.closest('[data-k]'), key = card && card.dataset.k;
+        if (t.name && ['unitId', 'holderId', 'warehouseId'].includes(t.name)) { t.dataset.touched = '1'; return; }
+        const o = st.old.find((x) => x.key === key), n = st.neu.find((x) => x.key === key);
+        if (o && t.matches('[data-rpx-fate]')) { o.fate = t.value; return; }
+        if (o && t.matches('[data-rpx-osn]')) { const p = D.pool.find((x) => x.assetId === t.value); o.assetId = t.value; o.qty = 1; o.unitId = p ? p.unitId : ''; }
+        else if (o && t.matches('[data-rpx-oqty]')) o.qty = Math.min(nsHeld(o.itemId), Math.max(1, Math.floor(Number(t.value) || 1)));
+        else if (n && t.matches('[data-rpx-nsn]')) { if (t.value.startsWith('wh:')) { n.assetId = ''; n.warehouseId = t.value.slice(3); } else { const a = D.inStore.find((x) => x.id === t.value); n.assetId = t.value; n.warehouseId = a ? a.warehouseId : n.warehouseId; } n.qty = 1; }
+        else if (n && t.matches('[data-rpx-nqty]')) n.qty = Math.min(Math.max(1, nsFree(n.itemId, n.warehouseId, n)), Math.max(1, Math.floor(Number(t.value) || 1)));
+        else if (n && t.matches('[data-rpx-for]')) n.forKey = t.value;
+        else return;
+        paint();
+      });
+    },
+    actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تنفيذ الاستبدال وطباعة السند', kind: 'primary', icon: 'print', handler: async (f) => {
+      const v = UI.formValues(f);
+      if (!st.old.length) throw new AppError('اختر جهازاً قديماً واحداً على الأقل');
+      if (!st.neu.length) throw new AppError('امسح الجهاز الجديد أو اختره من المخزن');
+      if (!Data.c.warehouses.get(v.warehouseId)) throw new AppError('اختر المخزن الذي تُرجع إليه الأجهزة القديمة');
+      /* الأرصدة كما هي الآن، لا كما كانت عند فتح النافذة */
+      const sumBy = (rows, k) => rows.reduce((m, r) => m.set(k(r), (m.get(k(r)) || 0) + r.qty), new Map());
+      const oa = new Map(), na = new Map();
+      for (const o of st.old) if (o.assetId) { const a = await DB.get('assets', o.assetId); if (!a || a.status !== 'issued' || a.departmentId !== departmentId) throw new AppError(`الجهاز ${(a && a.serial) || ''} لم يعد في عهدة ${depName}`); oa.set(o.key, a); }
+      for (const [id, q] of sumBy(st.old, (o) => o.itemId)) { const h = ((await DB.get('deptStock', [departmentId, id])) || {}).qty || 0; if (q > h) throw new AppError(`في عهدة ${depName} من «${it(id).name}» ${fmtNum(h)} فقط`); }
+      for (const n of st.neu) if (n.assetId) { const a = await DB.get('assets', n.assetId); if (!a || a.status !== 'in_store') throw new AppError(`الجهاز ${(a && a.serial) || ''} لم يعد متاحاً في المخزن`); n.warehouseId = a.warehouseId; na.set(n.key, a); }
+      for (const [k, q] of sumBy(st.neu, (n) => `${n.itemId}|${n.warehouseId}`)) { const [id, w] = k.split('|'), s = ((await DB.get('stock', [w, id])) || {}).qty || 0; if (q > s) throw new AppError(`رصيد «${it(id).name}» في ${wh(w)}: ${fmtNum(s)} فقط`); }
+      const holder = v.holderId ? Data.userName(v.holderId) : '', unitLabel = v.unitId ? place(v.unitId) : '', fates = [...new Set(st.old.map((o) => o.fate))].join('، ');
+      const L = (row, a, info) => { const i = it(row.itemId); return { itemId: row.itemId, name: i.name, sku: i.sku, brand: i.brand, model: i.model, unit: i.unit, qty: row.qty, serials: a ? [a.serial] : [], info }; };
+      const forTxt = (n) => { const o = st.old.find((x) => x.key === n.forKey); return !o ? 'إضافة مع الاستبدال' : `بدلاً من ${oldSn(o) || it(o.itemId).name}`; };
+      const nOld = st.old.reduce((s, o) => s + o.qty, 0), nNew = st.neu.reduce((s, n) => s + n.qty, 0);
+      const ok = await OPC.ask({ kind: 'replace', head: `استبدال في ${depName}: ${arCount(nOld, AR_OLDDEV)} ← ${arCount(nNew, AR_NEWDEV)}`,
+        from: { icon: 'undo', label: arCount(nOld, AR_OLDDEV), sub: fates }, to: { icon: holder ? 'user' : 'building', label: holder || depName, sub: [holder ? depName : '', unitLabel].filter(Boolean).join(' — ') },
+        rows: [['سبب الاستبدال', v.reason], ['تُرجع القديمة إلى', wh(v.warehouseId)], ['ملاحظات', v.note]], linesTitle: st.neu.length > 1 ? 'الأجهزة الجديدة' : 'الجهاز الجديد', oldTitle: st.old.length > 1 ? 'الأجهزة القديمة' : 'الجهاز القديم',
+        lines: st.neu.map((n) => OPC.ln(it(n.itemId), n.qty, na.has(n.key) ? [na.get(n.key).serial] : [], { note: `${forTxt(n)} · من ${wh(n.warehouseId)}` })),
+        old: st.old.map((o) => OPC.ln(it(o.itemId), o.qty, oa.has(o.key) ? [oa.get(o.key).serial] : [], { note: o.fate })),
+        warn: [st.old.some((o) => !st.neu.some((n) => n.forKey === o.key)) ? 'بعض الأجهزة القديمة بلا بديل؛ تُرجع دون أن يُصرف مقابلها جهاز' : ''], voucher: VOUCHER_KIND.replace.title });
+      if (!ok) return false;
+      /* القديم: يعود إلى المخزن ويخرج من مكتبه ومحطته، ثم يأخذ مصيره */
+      for (const [id, q] of sumBy(st.old, (o) => o.itemId)) await Data.dept.returnToStore({ departmentId, itemId: id, warehouseId: v.warehouseId, qty: q, note: `استبدال: ${v.reason}`, party: holder });
+      for (const o of st.old) {
+        const a = oa.get(o.key), u = a ? a.unitId || '' : st.unitF && D.inUnit.has(`${st.unitF}|${o.itemId}`) ? st.unitF : '';
+        await CACT.unitDrop(u, o.itemId, o.qty);
+        if (wsId) await RPX.ws(wsId, o.itemId, -o.qty);
+        if (a) await Data.assets.assign([a.id], { status: RPX.status(o.fate), departmentId: '', holder: '', holderId: '', unitId: '', warehouseId: v.warehouseId });
+      }
+      for (const [id, q] of sumBy(st.old.filter((o) => o.fate === RPX.FATES[2]), (o) => o.itemId)) { const s = ((await DB.get('stock', [v.warehouseId, id])) || {}).qty || 0; await Data.inv.move({ type: 'adjust', itemId: id, warehouseId: v.warehouseId, qty: Math.max(0, s - q), note: `إخراج من الخدمة عند الاستبدال: ${v.reason}` }); }
+      /* الجديد: يُصرف من مخزنه إلى الإدارة ومكتبها ومستلمه */
+      const olds = st.old.map((o) => it(o.itemId).name).join('، ');
+      for (const [k, q] of sumBy(st.neu, (n) => `${n.itemId}|${n.warehouseId}`)) { const [id, w] = k.split('|'); await Data.inv.move({ type: 'issue', itemId: id, warehouseId: w, qty: q, departmentId, party: holder, note: `استبدال ${olds}` }); if (v.unitId) await Data.units.add(v.unitId, departmentId, id, q); }
+      const ids = [...na.values()].map((a) => a.id); if (ids.length) await Data.assets.assign(ids, { status: 'issued', departmentId, holder, holderId: v.holderId || '', unitId: v.unitId || '', warehouseId: '' });
+      if (wsId) { const w = await DB.get('workstations', wsId); if (w && w.unitId === v.unitId) for (const n of st.neu) await RPX.ws(wsId, n.itemId, n.qty); }
+      const voucher = await Pages.saveVoucher({ type: 'replace', holder, holderId: v.holderId || '', departmentId, unitLabel, reason: v.reason, oldFate: fates, note: v.note,
+        lines: st.neu.map((n) => L(n, na.get(n.key), `${forTxt(n)} · من ${wh(n.warehouseId)}`)), oldLines: st.old.map((o) => L(o, oa.get(o.key), o.fate)) });
+      UI.toast(`تم الاستبدال وإصدار السند ${voucher.number}`); UI.sound('success'); setTimeout(() => Pages.afterVoucher(voucher), 300); return voucher;
+    } }]
+  });
+};
+/* شريط إجراءات العهدة: الاستبدال يعرف المحطة ويحدّثها بنفسه */
+{ const run0 = CACT.run; CACT.run = async function (act, o) { if (act !== 'swap') return run0.call(this, act, o); const { unit, ws } = await CACT.where(o.at); const r = await Pages.replaceModal({ itemId: o.itemId, departmentId: o.dep, unitId: unit, wsId: ws }); if (r) Bus.emit('inventory', {}); return r; }; }
+
+/* ══════════ الجولة 109: خانتا نموذج الأحبار الاختياريتان ══════════
+   «حبر آخر غير مدرج» و«مكان الطابعة أو رقمها» مخفيتان افتراضياً، ويظهرهما مدير الإعدادات من زر «خانات النموذج» في النموذج نفسه. */
+const IRF = {
+  ROWS: [['free', 'حبر آخر غير مدرج', 'لكتابة رقم حبر ليس في قائمة الموديل. تبقى ظاهرة دائماً لموديل بلا أحبار مسجلة، لأنها حينها الطريقة الوحيدة لطلب الحبر.'], ['where', 'مكان الطابعة أو رقمها', 'خانة نصية لكل طابعة (مثال: مكتب 12).']],
+  async open() {
+    if (!Auth.can('settings')) throw new AppError('تغيير خانات النموذج لمن يملك صلاحية الإعدادات');
+    const cur = InkReq.F();
+    const v = await UI.modal({
+      title: 'خانات نموذج طلب الأحبار', icon: 'sliders', size: 'sm',
+      body: html`<p class="muted small" style="margin-top:0;line-height:1.8">الخانات الاختيارية في نموذج «طلب أحبار». الإظهار والإخفاء يسري على كل المستخدمين، ولا يمس البلاغات السابقة.</p>
+        <div class="irf">${IRF.ROWS.map(([k, l, h]) => UI.field({ name: k, type: 'switch', text: l, hint: h }, cur[k]))}</div>`,
+      actions: [{ label: 'إلغاء', kind: 'ghost', value: null }, { label: 'حفظ', kind: 'primary', icon: 'check', submit: true, handler: (f) => { const x = UI.formValues(f); return { free: x.free ? 1 : 0, where: x.where ? 1 : 0 }; } }]
+    });
+    if (!v) return;
+    await Data.saveSettings({ inkFields: v }, 'خانات نموذج طلب الأحبار');
+    /* النماذج المفتوحة تُرسم بالإعداد الجديد، وتُحدَّث قيمتها المحفوظة */
+    $$('.ir[data-inklines]').forEach((box) => InkReq.commit(box, InkReq.state(box), true));
+    const on = IRF.ROWS.filter(([k]) => v[k]).map(([, l]) => `«${l}»`);
+    UI.toast(on.length ? `ظاهر في النموذج: ${on.join(' و')}` : 'أُخفيت الخانتان الاختياريتان من نموذج الأحبار', 'ok', 4500);
+  }
+};
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-irfld]'); if (!b) return; e.preventDefault(); IRF.open().catch(UI.error); });
+
+/* ══════════ الجولة 109: مستندات فئات البلاغات — أكثر من مستند في الفئة ══════════
+   لكل فئة قائمة مستندات، ولكل مستند: اسم توضيحي يدل على الغرض منه، ووصف قصير اختياري، وإلزامية إرفاقه بعد تعبئته،
+   وما يُتاح منه للموظفين (الإظهار، المعاينة، التحميل، التعبئة الفورية).
+   السجل: category.docs = [{ id, title, note, req, opts: { hidden, view, dl, fill }, fillTpl?, file: { name, type, size, at, data } }]
+   الفئات المحفوظة بالشكل القديم (formFile واحد مع formRequired وdocOpts وfillTpl) تُقرأ مستنداً واحداً، وتُحوَّل عند أول حفظ. */
+const AR_DOC = ['مستند واحد', 'مستندان', 'مستندات', 'مستنداً', 'مستند'];
+const AR_REQDOC = ['مستند إلزامي واحد', 'مستندان إلزاميان', 'مستندات إلزامية', 'مستنداً إلزامياً', 'مستند إلزامي'];
+const CATD = {
+  MAX_FILE: 3 * 1024 * 1024, MAX_TOTAL: 8 * 1024 * 1024, MAX_N: 8,
+  ACCEPT: '.pdf,.doc,.docx,.xls,.xlsx,image/*',
+  KIND: { pdf: 'PDF', doc: 'Word', xls: 'Excel', img: 'صورة', file: 'ملف' },
+  LEGACY: ['formFile', 'formRequired', 'docOpts', 'fillTpl'],
+
+  kind(f) {
+    const t = String(f.type || '').toLowerCase(), n = String(f.name || '').toLowerCase();
+    if (t.includes('pdf') || n.endsWith('.pdf')) return 'pdf';
+    if (t.startsWith('image/')) return 'img';
+    if (t.includes('word') || /\.docx?$/.test(n)) return 'doc';
+    if (/sheet|excel/.test(t) || /\.xlsx?$/.test(n)) return 'xls';
+    return 'file';
+  },
+  ext: (f) => ((String(f.name || '').match(/\.([a-z0-9]{1,5})$/i) || [])[1] || '').toUpperCase(),
+  stem: (name) => String(name || '').replace(/\.[a-z0-9]{1,5}$/i, '').replace(/_+/g, ' ').trim(),
+  viewable: (f) => ['pdf', 'img'].includes(CATD.kind(f)),
+  /* الحجم معزولاً باتجاه لاتيني حتى لا ينقلب داخل النص العربي («587 B» لا «B 587») */
+  size: (n) => html`<bdi dir="ltr">${fmtBytes(n)}</bdi>`,
+  sizeText: (n) => `\u2066${fmtBytes(n)}\u2069`,
+  opts: (d) => ({ hidden: 0, view: 1, dl: 1, fill: 1, ...(d.opts || {}) }),
+
+  /* كل مستندات الفئة كما حُفظت */
+  all(catId) {
+    const c = Data.c.categories.get(catId) || {};
+    if (Array.isArray(c.docs)) return c.docs.filter((d) => d && d.file && d.file.data);
+    return c.formFile ? [{ id: 'legacy', title: CATD.stem(c.formFile.name), note: '', req: c.formRequired ? 1 : 0, opts: c.docOpts || {}, fillTpl: c.fillTpl, file: c.formFile }] : [];
+  },
+  /* ما يراه المستخدم الحالي: من يدير المستندات يرى الكل، والموظف يرى المُظهَر فقط،
+     ولا شيء إن أوقف المشرف تحميل المستند الورقي لصالح الاستمارة الإلكترونية */
+  shown(catId) {
+    if (canCatDocs()) return CATD.all(catId);
+    return docLocked(catId) ? [] : CATD.all(catId).filter((d) => !CATD.opts(d).hidden);
+  },
+  /* عدد المستندات التي يجب إرفاقها: الإلزامية المُظهَرة، ولا إلزام مع الاستمارة الإلكترونية */
+  need(catId) {
+    if (eformOn(catId) || docLocked(catId)) return 0;
+    return CATD.all(catId).filter((d) => d.req && !CATD.opts(d).hidden).length;
+  },
+  missMsg(catId) {
+    const n = CATD.need(catId);
+    return n === 1 ? 'أرفق مستند الفئة بعد تعبئته (إلزامي لهذه الفئة)' : `أرفق المستندات الإلزامية لهذه الفئة بعد تعبئتها — عددها ${fmtNum(n)}`;
+  },
+  countText(catId) { const n = CATD.all(catId).length; return `مستندات الفئة (${n ? arCount(n, AR_DOC) : 'لا يوجد'})`; },
+
+  /* هل يُتاح الإجراء للمستخدم الحالي؟ التحميل يُخفى إن أوقفه إعداد التعبئة الفورية وكانت التعبئة متاحة بدلاً منه */
+  can(d, act) {
+    const o = CATD.opts(d), m = canCatDocs(), fill = FF.on() && FF.fillable(d.file) && (m || !!o.fill);
+    if (act === 'fill') return fill;
+    if (act === 'view') return CATD.viewable(d.file) && (m || !!o.view);
+    if (act === 'dl') return (m || !!o.dl) && !(fill && FF.hideDl());
+    return false;
+  },
+  /* اسم الملف عند التحميل أو المعاينة: الاسم التوضيحي مع امتداد الملف الأصلي */
+  named(d) {
+    const x = CATD.ext(d.file).toLowerCase(), t = String(d.title || '').trim();
+    return { ...d.file, name: t ? `${t}${x ? `.${x}` : ''}` : d.file.name };
+  },
+
+  /* ── العرض ── */
+  paper(f) {
+    const k = CATD.kind(f);
+    return html`<span class="cdx-paper k-${k}" aria-hidden="true">${k === 'img' ? html`<img src="${f.data}" alt="">` : ''}<i>${CATD.ext(f) || CATD.KIND[k]}</i></span>`;
+  },
+  tile(catId, d, manage) {
+    const o = CATD.opts(d), f = d.file;
+    const off = manage ? [o.hidden && 'مخفي عن الموظفين', !o.view && CATD.viewable(f) && 'المعاينة موقوفة', !o.dl && 'التحميل موقوف', !o.fill && FF.fillable(f) && 'التعبئة موقوفة'].filter(Boolean) : [];
+    const btn = (act, kind, icon, label) => (CATD.can(d, act) ? html`<button type="button" class="btn btn-xs ${kind}" data-cdx="${act}">${UI.icon(icon)} ${label}</button>` : '');
+    return html`<article class="cdx-doc k-${CATD.kind(f)}${d.req ? ' req' : ''}${o.hidden ? ' off' : ''}" data-cat="${catId}" data-doc="${d.id}">
+      ${CATD.paper(f)}
+      <div class="cdx-body"><b class="cdx-t" title="${d.title}">${d.title}</b>${d.note ? html`<p class="cdx-note">${d.note}</p>` : ''}
+        <small class="cdx-meta"><span class="cdx-k">${CATD.KIND[CATD.kind(f)]}</span>${CATD.size(f.size)}${d.req ? html`<span class="cdx-req">${UI.icon('alert')}إلزامي</span>` : ''}</small>
+        ${off.length ? html`<div class="cdx-st">${UI.icon('eye-off')}${off.join(' · ')}</div>` : ''}
+        <div class="cdx-act">${btn('fill', 'btn-primary', 'edit', 'تعبئة فورية')}${btn('view', 'btn-ghost', 'eye', 'معاينة')}${btn('dl', 'btn-soft', 'download', 'تحميل')}</div></div></article>`;
+  },
+  blankTile: () => html`<article class="cdx-doc k-blank"><span class="cdx-paper k-blank" aria-hidden="true"><i>فارغة</i></span>
+    <div class="cdx-body"><b class="cdx-t">استمارة طلب بطاقة دخول وخروج</b><p class="cdx-note">نموذج فارغ للتعبئة اليدوية والتوقيع</p>
+      <div class="cdx-act"><button type="button" class="btn btn-xs btn-soft" data-blankcard>${UI.icon('print')} طباعة الاستمارة</button></div></div></article>`,
+  /* قسم المستندات وحده (يُعاد رسمه بعد الحفظ). compact: داخل لوحة صفحة البلاغ، بلا عنوان ولا إرشاد الإرفاق */
+  section(catId, compact = false) {
+    const manage = canCatDocs(), docs = CATD.shown(catId), card = catId === 'card';
+    if (!docs.length && !card && !manage) return '';
+    const need = CATD.need(catId), all = need === docs.length;
+    const reqTxt = !need ? '' : !all ? `منها ${arCount(need, AR_REQDOC)}` : need === 1 ? 'إلزامي' : need === 2 ? 'كلاهما إلزامي' : 'كلها إلزامية';
+    const sub = docs.length ? `${arCount(docs.length, AR_DOC)}${reqTxt ? ` — ${reqTxt}` : ''}` : card ? 'استمارة فارغة للطباعة' : 'لا توجد مستندات لهذه الفئة بعد';
+    return html`<section class="cdx${compact ? ' compact' : ''}" data-cdxbox="${catId}">
+      <header class="cdx-h"><span class="cdx-hic">${UI.icon('folder')}</span><div class="grow">${compact ? '' : html`<b>مستندات هذه الفئة</b>`}<small>${sub}</small></div>
+        ${manage ? html`<button type="button" class="btn btn-sm btn-ghost" data-catdoc="${catId}">${UI.icon(docs.length ? 'edit' : 'plus')} ${docs.length ? 'إدارة' : 'إضافة مستندات'}</button>` : ''}</header>
+      ${!compact && need ? html`<p class="cdx-tip">${UI.icon('info')}<span>${CATD.tip(docs)}</span></p>` : ''}
+      ${docs.length || card ? html`<div class="cdx-grid">${docs.map((d) => CATD.tile(catId, d, manage))}${card ? CATD.blankTile() : ''}</div>` : ''}</section>`;
+  },
+  /* إرشاد الإرفاق حسب عدد الإلزامي وكم منه تتاح تعبئته فورياً */
+  tip(docs) {
+    const req = docs.filter((d) => d.req && !CATD.opts(d).hidden), nf = req.filter((d) => CATD.can(d, 'fill')).length;
+    if (req.length === 1) return nf ? 'عبّئ المستند الإلزامي فورياً هنا ليُرفق تلقائياً، أو حمّله واملأه ثم أرفقه في المرفقات أدناه' : 'حمّل المستند الإلزامي واملأه، ثم أرفقه في المرفقات أدناه';
+    if (!nf) return 'حمّل المستندات الإلزامية واملأها، ثم أرفقها في المرفقات أدناه';
+    return nf === req.length ? 'عبّئ المستندات الإلزامية فورياً هنا لتُرفق تلقائياً، أو حمّلها واملأها ثم أرفقها في المرفقات أدناه'
+      : 'عبّئ فورياً ما تتاح تعبئته من المستندات الإلزامية ليُرفق تلقائياً، وحمّل البقية واملأها ثم أرفقها في المرفقات أدناه';
+  },
+  /* شريط الاستمارة الإلكترونية (إن فُعّلت) ثم قسم المستندات */
+  bar(catId, { compact = false } = {}) {
+    const ef = eformOf(catId);
+    const eBar = ef && ef.on ? html`<div class="form-bar eform">${UI.icon('paper')}<div class="grow"><b>${ef.title || 'استمارة إلكترونية'} <span class="chip tone-teal">إلكترونية</span></b><div class="t-sub">عبّئ الخانات أدناه، وتُنشأ الاستمارة الرسمية تلقائياً مع البلاغ دون تحميل أو رفع</div></div><button type="button" class="btn btn-sm btn-ghost" data-eformblank="${catId}">${UI.icon('eye')} شكل الاستمارة</button></div>` : '';
+    const sec = CATD.section(catId, compact);
+    return eBar || sec ? html`${eBar}${sec}` : '';
+  },
+  refresh(catId) {
+    $$(`[data-cdxbox="${CSS.escape(catId)}"]`).forEach((box) => { box.outerHTML = String(CATD.section(catId, box.classList.contains('compact'))); });
+    $$(`[data-cdxn="${CSS.escape(catId)}"]`).forEach((el) => { el.textContent = CATD.countText(catId); });
+  },
+
+  /* ── الإجراءات ── */
+  async run(act, catId, docId) {
+    const d = CATD.shown(catId).find((x) => x.id === docId);
+    if (!d) { UI.toast('هذا المستند لم يعد متاحاً', 'warn'); return; }
+    if (!CATD.can(d, act)) { UI.toast('أوقف المشرف هذا الخيار لهذا المستند', 'warn'); return; }
+    const f = CATD.named(d);
+    if (act === 'view') { Pages.previewFile(f, { dl: CATD.can(d, 'dl') }); return; }
+    if (act === 'dl') { downloadBlob(dataToBlob(f.data), f.name); UI.toast(`تم تحميل «${d.title}»`); return; }
+    const out = await Pages.formFill(f, { title: `تعبئة ${d.title}`, key: `cat:${catId}:${d.id}:${f.at || ''}`, tpl: d.fillTpl, saveTpl: canCatDocs() ? (a) => CATD.patch(catId, d.id, { fillTpl: a }) : null });
+    if (!out) return;
+    const drop = document.querySelector('#drop');
+    if (!drop) { downloadBlob(out, out.name); return; }
+    drop.dispatchEvent(new CustomEvent('sq:files', { detail: [out] }));
+    UI.toast(`أُرفق «${d.title}» معبّأً بالبلاغ`);
+    drop.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  },
+
+  /* ── الحفظ ── */
+  clean(d) {
+    const o = CATD.opts(d), out = { id: d.id, title: String(d.title || '').trim().slice(0, 80) || CATD.stem(d.file.name) || 'مستند', note: String(d.note || '').trim().slice(0, 140), req: d.req ? 1 : 0, opts: { hidden: o.hidden ? 1 : 0, view: o.view ? 1 : 0, dl: o.dl ? 1 : 0, fill: o.fill ? 1 : 0 }, file: d.file };
+    if (d.fillTpl) out.fillTpl = d.fillTpl;
+    return out;
+  },
+  async save(catId, docs) {
+    const cur = await DB.get('categories', catId); if (!cur) throw new AppError('الفئة غير موجودة');
+    const rec = { ...cur, docs: docs.map(CATD.clean) }; CATD.LEGACY.forEach((k) => delete rec[k]);
+    return Data.saveRecord('categories', rec, 'مستندات فئة');
+  },
+  patch: (catId, docId, p) => CATD.save(catId, CATD.all(catId).map((d) => (d.id === docId ? { ...d, ...p } : d))),
+  /* سبب رفض الملف، أو نص فارغ إن قُبل. used: مجموع أحجام البقية، n: عددها */
+  reject(f, used, n) {
+    if (CATD.kind(f) === 'file') return `«${f.name}»: النوع غير مدعوم (PDF أو Word أو Excel أو صورة)`;
+    if (n >= CATD.MAX_N) return `«${f.name}»: الحد ${arCount(CATD.MAX_N, AR_DOC)} للفئة`;
+    if (f.size > CATD.MAX_FILE) return `«${f.name}»: أكبر من ${CATD.sizeText(CATD.MAX_FILE)}`;
+    if (used + f.size > CATD.MAX_TOTAL) return `«${f.name}»: يتجاوز مجموع ${CATD.sizeText(CATD.MAX_TOTAL)} للفئة`;
+    return '';
+  },
+  read: async (f) => ({ name: f.name, type: f.type, size: f.size, at: now(), data: await fileToData(f) }),
+
+  /* ── نافذة الإدارة: التعديلات تُجمع وتُحفظ معاً بزر «حفظ»، و«إلغاء» يتركها كما كانت ── */
+  row(d, i, n) {
+    const f = d.file, o = d.opts;
+    const tg = (k, label, on, cls = '') => html`<label class="cdm-tg${cls}"><input type="checkbox" data-k="${k}"${on ? raw(' checked') : ''}><span>${UI.icon('check')}${label}</span></label>`;
+    return html`<div class="cdm-row k-${CATD.kind(f)}${d.req ? ' req' : ''}${o.hidden ? ' off' : ''}" data-i="${i}">
+      ${CATD.paper(f)}
+      <div class="cdm-main">
+        <input class="input cdm-title" data-k="title" value="${d.title}" maxlength="80" placeholder="الاسم التوضيحي — مثال: استمارة طلب صلاحية دخول" aria-label="الاسم التوضيحي للمستند">
+        <input class="input cdm-note" data-k="note" value="${d.note || ''}" maxlength="140" placeholder="وصف قصير يظهر تحت الاسم (اختياري)" aria-label="وصف المستند">
+        <div class="cdm-file">${UI.icon('clip')}<bdi>${f.name}</bdi><span>${CATD.size(f.size)}${f.at ? ` · ${timeAgo(f.at)}` : ''}</span>${CATD.viewable(f) ? html`<button type="button" class="cdm-lnk" data-pv>معاينة</button>` : ''}<label class="cdm-lnk">استبدال الملف<input type="file" data-k="file" accept="${CATD.ACCEPT}" hidden></label></div>
+        <div class="cdm-tgs">${tg('req', 'إرفاقه بعد تعبئته إلزامي', d.req, ' is-req')}${tg('show', 'ظاهر للموظفين', !o.hidden)}${CATD.viewable(f) ? tg('view', 'المعاينة', o.view) : ''}${tg('dl', 'التحميل', o.dl)}${FF.fillable(f) ? tg('fill', 'التعبئة الفورية', o.fill) : ''}</div>
+      </div>
+      <div class="cdm-side">
+        <button type="button" class="icon-btn" data-mv="-1" title="تقديم" aria-label="تقديم"${i ? '' : raw(' disabled')}>${UI.icon('chevron-up')}</button>
+        <button type="button" class="icon-btn" data-mv="1" title="تأخير" aria-label="تأخير"${i < n - 1 ? '' : raw(' disabled')}>${UI.icon('chevron-down')}</button>
+        <button type="button" class="icon-btn danger" data-del title="حذف" aria-label="حذف المستند">${UI.icon('trash')}</button></div></div>`;
+  },
+  async manage(catId) {
+    const cat = Data.c.categories.get(catId); if (!cat) return false;
+    if (!canCatDocs()) { UI.toast('لا تملك صلاحية إدارة مستندات الفئات', 'warn'); return false; }
+    const docs = CATD.all(catId).map((d) => ({ ...d, opts: CATD.opts(d) }));
+    const used = (skip) => docs.reduce((s, d) => s + (d === skip ? 0 : Number(d.file.size) || 0), 0);
+    const ok = await UI.modal({
+      title: `مستندات فئة ${cat.name}`, icon: 'file', size: 'lg',
+      body: html`<p class="muted cdm-lead">أضف مستنداً أو أكثر يطّلع عليه الموظفون عند تقديم بلاغ في هذه الفئة. اكتب لكل مستند اسماً توضيحياً يدل على الغرض منه، وحدّد هل إرفاقه بعد تعبئته إلزامي، وما يُتاح منه للموظفين.</p>
+        <div class="cdm-list" data-cdm-list></div>
+        <label class="cdm-drop" data-cdm-drop><input type="file" multiple accept="${CATD.ACCEPT}" data-cdm-add hidden>${UI.icon('upload')}<span><b>إضافة مستندات</b><small>اسحب الملفات إلى هنا أو اضغط للاختيار — PDF أو Word أو Excel أو صورة، حتى ${CATD.size(CATD.MAX_FILE)} للملف</small></span></label>
+        <div class="cdm-sum" data-cdm-sum></div>`,
+      onMount: (form) => {
+        const list = $('[data-cdm-list]', form), sum = $('[data-cdm-sum]', form), drop = $('[data-cdm-drop]', form);
+        const paintSum = () => {
+          const t = used(), pct = Math.min(100, Math.round((t / CATD.MAX_TOTAL) * 100)), r = docs.filter((d) => d.req && !d.opts.hidden).length;
+          sum.innerHTML = String(html`<span>${docs.length ? arCount(docs.length, AR_DOC) : 'لا مستندات'}${r ? ` — منها ${arCount(r, AR_REQDOC)}` : ''}</span><span class="cdm-meter${pct >= 90 ? ' full' : ''}"><i style="width:${pct}%"></i></span><span>${CATD.size(t)} من ${CATD.size(CATD.MAX_TOTAL)}</span>`);
+        };
+        const paint = () => {
+          list.innerHTML = String(docs.length ? html`${docs.map((d, i) => CATD.row(d, i, docs.length))}` : html`<div class="cdm-empty">${UI.icon('folder')}<span>لا توجد مستندات لهذه الفئة بعد</span></div>`);
+          paintSum();
+        };
+        const add = async (files) => {
+          const bad = [];
+          for (const f of files) {
+            const why = CATD.reject(f, used(), docs.length);
+            if (why) bad.push(why);
+            else docs.push({ id: uid('cd'), title: CATD.stem(f.name), note: '', req: 0, opts: CATD.opts({}), file: await CATD.read(f) });
+          }
+          paint();
+          if (bad.length) UI.toast(`لم يُضف: ${bad.join('، ')}`, 'warn');
+        };
+        const at = (el) => docs[Number(el.closest('[data-i]').dataset.i)];
+        UI.on(form, 'change', '[data-cdm-add]', async (e, el) => { await add([...el.files]); el.value = ''; });
+        drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+        drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+        drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); add([...(e.dataTransfer.files || [])]); });
+        UI.on(form, 'input', '[data-k="title"],[data-k="note"]', (e, el) => { at(el)[el.dataset.k] = el.value; });
+        UI.on(form, 'change', 'input[type="checkbox"][data-k]', (e, el) => {
+          const d = at(el), k = el.dataset.k, row = el.closest('[data-i]');
+          if (k === 'req') d.req = el.checked ? 1 : 0;
+          else if (k === 'show') d.opts.hidden = el.checked ? 0 : 1;
+          else d.opts[k] = el.checked ? 1 : 0;
+          row.classList.toggle('req', !!d.req); row.classList.toggle('off', !!d.opts.hidden); paintSum();
+        });
+        UI.on(form, 'change', 'input[type="file"][data-k="file"]', async (e, el) => {
+          const d = at(el), f = el.files && el.files[0]; el.value = ''; if (!f) return;
+          const why = CATD.reject(f, used(d), docs.length - 1); if (why) { UI.toast(why, 'warn'); return; }
+          if (!String(d.title || '').trim() || d.title === CATD.stem(d.file.name)) d.title = CATD.stem(f.name);
+          d.file = await CATD.read(f); delete d.fillTpl; paint();
+        });
+        UI.on(form, 'click', '[data-mv]', (e, el) => {
+          const i = Number(el.closest('[data-i]').dataset.i), j = i + Number(el.dataset.mv); if (j < 0 || j >= docs.length) return;
+          [docs[i], docs[j]] = [docs[j], docs[i]]; paint();
+          const b = $(`[data-i="${j}"] [data-mv="${el.dataset.mv}"]`, list); (b && !b.disabled ? b : $(`[data-i="${j}"] .cdm-title`, list)).focus();
+        });
+        UI.on(form, 'click', '[data-del]', (e, el) => { docs.splice(docs.indexOf(at(el)), 1); paint(); });
+        UI.on(form, 'click', '[data-pv]', (e, el) => Pages.previewFile(CATD.named(at(el))));
+        paint();
+      },
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'حفظ', kind: 'primary', icon: 'check', submit: true, handler: async () => {
+        if (!canCatDocs()) throw new AppError('لا تملك صلاحية إدارة مستندات الفئات');
+        if (used() > CATD.MAX_TOTAL) throw new AppError(`مجموع أحجام المستندات أكبر من ${CATD.sizeText(CATD.MAX_TOTAL)}`);
+        await CATD.save(catId, docs);
+        UI.toast(docs.length ? `حُفظت مستندات الفئة (${arCount(docs.length, AR_DOC)})` : 'أصبحت الفئة بلا مستندات');
+        return true;
+      } }]
+    });
+    if (ok) CATD.refresh(catId);
+    return !!ok;
+  }
+};
+Pages.categoryFormBar = (catId, o) => CATD.bar(catId, o);
+document.addEventListener('click', (e) => {
+  const m = e.target.closest && e.target.closest('[data-catdoc]');
+  if (m) { e.preventDefault(); CATD.manage(m.dataset.catdoc); return; }
+  const b = e.target.closest && e.target.closest('[data-cdx]'); if (!b) return;
+  e.preventDefault();
+  const t = b.closest('[data-doc]'); if (t) CATD.run(b.dataset.cdx, t.dataset.cat, t.dataset.doc);
+});
+
+/* ══════════ الجولة 109: تعيين كلمة مرور حساب آخر — كلمة المرور وحدها، ثابتة أو مؤقتة ══════════
+   - اسم الدخول لا يُطلب ولا يُعاد التحقق منه عند تعيين كلمة المرور (كانت أسماء قديمة لا تطابق القواعد الحالية تمنع الحفظ).
+   - مع كل تعيين خيار صريح: «ثابتة» يدخل بها صاحب الحساب كما هي، أو «مؤقتة» يُطلب منه تعيين كلمة جديدة عند دخوله التالي.
+   - العلامة pwTemp يضعها التعيين نفسه (والخادم وحده يغيّرها بعد ذلك)، فتسري ولو كانت سياسة الإلزام العامة موقوفة؛
+     وتبقى السياسة (pwForce) للعلامة القديمة mustChangePassword في الحسابات المستوردة، وقيمةً افتراضية للخيار.
+   - نافذة واحدة للتعيين الفردي تستعملها صفحة كلمات المرور وقائمة المستخدمين وبلاغ «إعادة تعيين كلمة المرور». */
+const PWD = {
+  MODES: {
+    fixed: { l: 'ثابتة', ic: 'lock', one: 'يدخل بها صاحب الحساب كما هي، دون طلب تغييرها', many: 'يدخل بها كل صاحب حساب كما هي، دون طلب تغييرها' },
+    temp: { l: 'مؤقتة', ic: 'refresh', one: 'يُطلب منه تعيين كلمة مرور جديدة خاصة به عند دخوله التالي', many: 'يُطلب من كل صاحب حساب تعيين كلمة مرور جديدة عند دخوله التالي' }
+  },
+  def: () => (pwForce() ? 'temp' : 'fixed'),
+  must: (mode) => (mode === 'temp' ? 1 : 0),
+  /* التعيين دون خادم: العلامتان معاً على السجل المحلي، ولا إلزام على الحسابات الأساسية */
+  apply(u, must) {
+    const m = must && !isSysAccount(u) ? 1 : 0;
+    u.mustChangePassword = m; if (m) u.pwTemp = 1; else delete u.pwTemp;
+    return u;
+  },
+  note: (must) => (must ? '، وسيُطلب منك تغييرها عند الدخول' : ''),
+  field(cur = PWD.def(), many = false) {
+    return html`<div class="pwm" role="radiogroup" aria-label="نوع كلمة المرور">${Object.entries(PWD.MODES).map(([k, m]) => html`<label class="pwm-${k}"><input type="radio" name="pwMode" value="${k}"${k === cur ? raw(' checked') : ''}><span>${UI.icon(m.ic)}<b>${m.l}</b><small>${many ? m.many : m.one}</small></span></label>`)}</div>`;
+  },
+  kindLine: (must, many = false) => html`<p class="pwm-done ${must ? 'temp' : 'fixed'}">${UI.icon(must ? 'refresh' : 'lock')}<span><b>${must ? 'مؤقتة' : 'ثابتة'}:</b> ${PWD.MODES[must ? 'temp' : 'fixed'][many ? 'many' : 'one']}</span></p>`,
+
+  /* التعيين الفردي: طريقة الإصدار، والكلمة، ونوعها؛ ثم تُعرض الكلمة مرة واحدة. ticketId: يُسجَّل الإجراء في البلاغ دون الكلمة */
+  async reset(uId, { ticketId = '' } = {}) {
+    const u = Data.c.users.get(uId); if (!u) return null;
+    if (!canSetPassword(Auth.user, u) || (isSysAccount(u) && Auth.user.role !== 'supervisor')) { UI.toast('لا تملك صلاحية تغيير كلمة مرور هذا الحساب', 'warn'); return null; }
+    const sys = isSysAccount(u), mil = String(u.militaryNo || '').trim();
+    const ways = [['random', 'توليد عشوائية', 'refresh'], ['military', 'الرقم العسكري', 'card'], ['manual', 'كتابة يدوية', 'edit']];
+    const out = await UI.modal({
+      title: `كلمة مرور جديدة: ${u.name}`, icon: 'key', size: 'md',
+      body: html`<div class="pwd-who">${UI.avatar(u)}<div class="grow"><b>${u.name}</b><small>${ROLES[u.role] || ''}${Data.nameOf('departments', u.departmentId, '') ? ` · ${Data.nameOf('departments', u.departmentId, '')}` : ''}</small></div><span class="pwd-keep">${UI.icon('user')}اسم الدخول يبقى كما هو</span></div>
+        <div class="field mt"><label>طريقة الإصدار</label><div class="seg">${ways.map(([k, l, ic]) => html`<label${k === 'military' && !mil ? raw(' title="لا يوجد رقم عسكري لهذا الحساب"') : ''}><input type="radio" name="way" value="${k}"${k === 'random' ? raw(' checked') : ''}${k === 'military' && !mil ? raw(' disabled') : ''}><span>${UI.icon(ic)}${l}</span></label>`)}</div></div>
+        ${UI.field({ name: 'pw', label: 'كلمة المرور', placeholder: 'تُملأ تلقائياً حسب الطريقة', dir: 'ltr', wide: true })}
+        ${sys ? html`<p class="hint mt">حساب أساسي: كلمة مروره ثابتة دائماً.</p>` : html`<div class="field mt"><label>نوع كلمة المرور</label>${PWD.field()}</div>`}
+        <p class="hint mt">تظهر كلمة المرور مرة واحدة بعد الحفظ لتسليمها لصاحب الحساب شخصياً${ticketId ? '، ولا تُكتب في البلاغ' : ''}.</p>`,
+      onMount: (form) => {
+        const pw = form.querySelector('[name="pw"]');
+        const sync = () => { const w = (form.querySelector('input[name="way"]:checked') || {}).value; pw.value = w === 'random' ? randomPw() : w === 'military' ? mil : ''; pw.readOnly = w !== 'manual'; if (w === 'manual') pw.focus(); };
+        UI.on(form, 'change', 'input[name="way"]', sync); sync();
+      },
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تعيين كلمة المرور', kind: 'primary', icon: 'check', submit: true, handler: async (form) => {
+        const v = UI.formValues(form), pw = String(v.pw || '').trim(), must = sys ? 0 : PWD.must(v.pwMode);
+        if (pw.length < 6) throw new AppError('كلمة المرور 6 أحرف على الأقل');
+        await Data.users.setPassword(u.id, pw, must);
+        return { pw, must };
+      } }]
+    });
+    if (!out) return null;
+    if (ticketId) { try { await Data.tickets.comment(ticketId, `أُعيد تعيين كلمة مرور حساب «${u.name}» في نظام البلاغات (${out.must ? 'مؤقتة' : 'ثابتة'}).`, true); } catch (e) { console.warn(e); } }
+    await UI.modal({
+      title: 'كلمة المرور الجديدة', icon: 'key', size: 'sm',
+      body: html`<p class="muted">سلّمها لصاحب الحساب <b>${u.name}</b> شخصياً:</p><div class="pw-show ltr">${out.pw}</div>${PWD.kindLine(out.must)}<p class="hint mt">لن تظهر مرة أخرى${ticketId ? '، ولم تُكتب في البلاغ' : ''}.</p>`,
+      actions: [{ label: 'نسخ', kind: 'soft', icon: 'copy', handler: () => { copyText(out.pw); UI.toast('نُسخت كلمة المرور'); return false; } }, { label: 'تم', kind: 'primary' }]
+    });
+    return out.pw;
+  }
+};
 /* ══════════ الجولة 107: قسم «بطاقات الدخول والخروج» — الإصدار والطباعة على طابعة البطاقات، وسجل البطاقات الصادرة ══════════
    - البطاقة بمقاس CR80 (85.6×54 مم) كالنموذج المعتمد: الوجه الأمامي بالشعار والجهة والبيانات ورمز QR يحمل الرقم العسكري
      كما يُطبع (p228383 في النموذج)، والخلفي بالشعار والجهة والتنبيه. القالب ونصوصه وشعاره وخطه قابلة للتعديل.
@@ -37414,26 +37879,56 @@ const ACD_BG = { src: 'خلفية التصميم الأصلي', lines: 'خطوط
 /* [المفتاح، الاسم، الأدنى، الأعلى]: الحد الأعلى يبقي العنصر داخل البطاقة ولا يغطي ما حوله */
 const ACD_SZ = [['sHead', 'عناوين الوجه الأمامي', 60, 140], ['sData', 'سطور البيانات', 60, 130], ['sCode', 'الرقم العسكري (من سطره)', 70, 160], ['sQR', 'رمز QR', 70, 118], ['sLogo', 'الشعار', 60, 115], ['sBack', 'عنوانا الوجه الخلفي', 60, 125], ['sWarn', 'التنبيه', 60, 140]];
 const ACD_INK = [['ink', 'عناوين البيانات'], ['inkV', 'البيانات'], ['inkH', 'عناوين الوجه الأمامي'], ['inkB', 'نصوص الوجه الخلفي'], ['inkW', 'كلمة «تنبيه»']];
+const ACD_FW = [400, 700, 800, 900];
+/* مواضع الخط في البطاقة: لكل موضع خطه وسُمكه إن اختيرا، وإلا أخذ خط البطاقة. الثالث: نص لاتيني */
+const ACD_FP = [['hA', 'عناوين الأمامي'], ['hE', 'العنوان الإنجليزي', 1], ['dK', 'عناوين البيانات'], ['dV', 'البيانات'], ['dC', 'الرقم العسكري', 1], ['bT', 'عنوانا الخلفي'], ['wA', 'التنبيه']];
+const ACD_JOIN = new Set(['بن', 'بنت', 'ابن', 'ابو', 'ام', 'ال', 'عبد', 'ذو', 'ذي'].map((x) => normalizeAr(x)));
+const ACD_FPL = new Set(ACD_FP.filter((x) => x[2]).map((x) => x[0]));
 const ACD_ECL = [['L', 'منخفض (7%)'], ['M', 'متوسط (15%) — كالنموذج'], ['Q', 'عالٍ (25%)'], ['H', 'الأعلى (30%)']];
 /* فئة الرتبة كما في النموذج («ضابط صف»)، ويمكن تغيير ما يُطبع لكل رتبة من القالب */
 const ACD_RCAT = [[/^(فريق|لواء|عميد|عقيد|مقدم|رائد|نقيب|ملازم)/, 'ضابط'], [/^(وكيل|رقيب|عريف|نائب عريف)/, 'ضابط صف'], [/^(شرطي|جندي|فرد)/, 'فرد'], [/^(مدني|موظف)/, 'مدني']];
 const ACD_TKIND = { 'إصدار بطاقة جديدة': 'new', 'بدل فاقد': 'lost', 'بدل تالف': 'damaged', 'تجديد بطاقة منتهية': 'renew', 'تم الترقية': 'promo' };
+/* مواضع التصميم الأصلي بالمليمتر كما في ملف Canva (صفحة 88.9×50.8)، مقيسة من خطوط القاعدة وحواف النصوص فيه.
+   البطاقات المطبوعة سابقاً طُبع فيها التصميم بمقاسه الحقيقي في منتصف البطاقة (85.6×54)، فنافذة الرسم تبدأ من 1.65 مم أفقياً و−1.6 مم رأسياً */
+const ACD_GEO = {
+  vb: '1.65 -1.6 85.6 54', bg: [0, 0.249, 88.9, 50.55],
+  /* العناوين: [المنتصف، أقصى اليسار، أقصى اليمين] وخط القاعدة الأوسط ونصف المسافة بين السطرين؛ يمين العنوان العربي لا يتجاوز 85 مم من البطاقة (كان يُقص في المطبوع) */
+  ar: [73.88, 53.6, 86.2], en: [16.33, 2.25, 37.6], hY: 9.6735, hG: 1.6775,
+  logo: [45.6, 10.43, 12.96, 18.04], blogo: [44.27, 14.355, 19.22, 26.73],
+  /* QR: المنتصف، المربع الأبيض، مساحة النقاط */
+  q: [17.53, 34.55, 28.9, 23.93], qMin: 2.25, qMax: 51.8,
+  dR: 85.43, dY: [29.384, 37.009, 44.635],
+  bt: [44.27, 2.25, 86.3], btY: 32.4145, btG: 1.9825,
+  w: [39.76, 43.3005, 1.5125], wt: [68.93, 43.341], wGap: 0.72, wL: 2.4, wR: 86.3
+};
+/* معايرة الخط: [حجم الأصل، [النص، عرضه في الأصل بالمليمتر]، موضع الخط إن اختلف عن اسم المجموعة] */
+const ACD_CAL = {
+  hA: [2.516, [['سلطنة عمان', 14.96], ['شرطة عمان السلطانية', 26.92]]],
+  hE: [2.516, [['Sultanate Of Oman', 26.18], ['Royal Oman Police', 24.84]]],
+  dK: [2.86, [['الرقم العسكري: ', 23.51], ['الرتبة: ', 8.73], ['الإسم: ', 9.71]]],
+  dV: [2.86, [['ضابط صف', 13.14], ['عيسى بن سعيد السليماني', 38.05]]],
+  dC: [2.86, [['p228383', 14.62]]],
+  bT: [2.974, [['شرطة عمان السلطانية', 31.82], ['أكاديمية السلطان قابوس لعلوم الشرطة', 57.76]]],
+  wA: [2.269, [['يمنع منعاً باتاً نسخ هذه البطاقة لأي غرض وعلى', 50.25], ['من يعثر عليها تسليمها إلى أقرب مركز شرطة', 48.07]]],
+  wT: [2.516, [['تنبيه:', 6.65]], 'wA']
+};
 
 const ACD = {
   DEF: {
     ar1: 'سلطنة عمان', ar2: 'شرطة عمان السلطانية', en1: 'Sultanate Of Oman', en2: 'Royal Oman Police', lNo: 'الرقم العسكري', lRank: 'الرتبة', lName: 'الإسم',
     b1: 'شرطة عمان السلطانية', b2: 'أكاديمية السلطان قابوس لعلوم الشرطة', warnT: 'تنبيه:', warn: 'يمنع منعاً باتاً نسخ هذه البطاقة لأي غرض وعلى من يعثر عليها تسليمها إلى أقرب مركز شرطة',
-    prefix: 'p', ecl: 'M', font: 'Noto Kufi Arabic', fontx: '', fw: 800, ink: '#072b5b', inkV: '#000000', inkH: '#000000', inkB: '#000000', inkW: '#c31e23', bg: 'src', bgOp: 100, bgBack: 1, sHead: 100, sData: 100, sCode: 118, sQR: 100, sLogo: 100, sBack: 100, sWarn: 100, logo: '', rankMode: 'cat', rankMap: {}, fx: 0, fy: 0, bx: 0, by: 0, brot: 0, sides: 'both'
+    prefix: 'p', ecl: 'M', font: 'Cairo', fontx: '', fw: 900, ff: {}, bold: 35, ink: '#072b5b', inkV: '#000000', inkH: '#000000', inkB: '#000000', inkW: '#c31e23', bg: 'src', bgOp: 100, bgBack: 1, sHead: 100, sData: 100, sCode: 100, sQR: 100, sLogo: 100, sBack: 100, sWarn: 100, logo: '', rankMode: 'cat', rankMap: {}, fx: 0, fy: 0, bx: 0, by: 0, brot: 0, sides: 'both'
   },
   /* القالب المحفوظ، وفوقه ما غُيّر لبطاقة بعينها قبل طباعتها (ov) */
   cfg(ov) {
-    const s = Data.c.cardCfg || {}, o = ov && typeof ov === 'object' && !Array.isArray(ov) ? ov : {}, c = { ...ACD.DEF, ...s, ...o };
+    const s = ACD.mig(Data.c.cardCfg || {}), o = ov && typeof ov === 'object' && !Array.isArray(ov) ? ov : {}, c = { ...ACD.DEF, ...s, ...o };
     if (!s.bg && s.pattern === 0 && !o.bg) c.bg = 'plain';
     if (String(s.ink || '').toLowerCase() === '#1b2a6e' && !o.ink) c.ink = ACD.DEF.ink;
     c.font = VTF.clean(c.font) || ACD.DEF.font; c.fontx = VTF.clean(c.fontx || '').slice(0, 60);
     if (!ACD_BG[c.bg] || (c.bg === 'img' && !ACD.bgImg('front'))) c.bg = 'src';
     c.bgOp = c.bgOp === '' || c.bgOp == null || !Number.isFinite(Number(c.bgOp)) ? 100 : clamp(Math.round(Number(c.bgOp)), 0, 100);
-    c.bgBack = c.bgBack ? 1 : 0; c.fw = [400, 700, 800].includes(Number(c.fw)) ? Number(c.fw) : 800;
+    c.bgBack = c.bgBack ? 1 : 0; c.fw = ACD_FW.includes(Number(c.fw)) ? Number(c.fw) : ACD.DEF.fw;
+    c.bold = clamp(Math.round(Number(c.bold) || 0), 0, 100); c.ff = ACD.ffClean(c.ff);
     ACD_SZ.forEach(([k, , lo, hi]) => { const v = Number(c[k]); c[k] = Number.isFinite(v) && v > 0 ? clamp(Math.round(v), lo, hi) : ACD.DEF[k]; });
     ACD_INK.forEach(([k]) => { if (!/^#[0-9a-f]{6}$/i.test(c[k] || '')) c[k] = ACD.DEF[k]; });
     if (!['L', 'M', 'Q', 'H'].includes(c.ecl)) c.ecl = 'M';
@@ -37443,9 +37938,17 @@ const ACD = {
     return c;
   },
   cfgFor: (r) => ACD.cfg(r && r.ov),
+  /* قوالب ما قبل مطابقة الأصل: خطها وسُمكها وحجم الرقم العسكري كانت الافتراضية القديمة، فتأخذ الجديدة (القاهرة الأسود بحجم الأصل) */
+  mig(s) { if (Number(s.v) >= 2) return s; const n = { ...s }; if (!n.font || n.font === 'Noto Kufi Arabic') delete n.font; if (!n.fw || Number(n.fw) === 800) delete n.fw; if (Number(n.sCode) === 118) delete n.sCode; return n; },
   /* ما غُيّر في التصميم عن القالب قبل الطباعة: يُحفظ مع البطاقة لتُعاد طباعتها كما طُبعت */
-  OVK: ['font', 'fontx', 'fw', 'bg', 'bgOp', 'bgBack', 'sHead', 'sData', 'sCode', 'sQR', 'sLogo', 'sBack', 'sWarn', 'ink', 'inkV', 'inkH', 'inkB', 'inkW'],
-  diff(c) { const b = ACD.cfg(), o = {}; ACD.OVK.forEach((k) => { if (c[k] !== undefined && c[k] !== b[k]) o[k] = c[k]; }); return Object.keys(o).length ? o : null; },
+  OVK: ['font', 'fontx', 'fw', 'ff', 'bold', 'bg', 'bgOp', 'bgBack', 'sHead', 'sData', 'sCode', 'sQR', 'sLogo', 'sBack', 'sWarn', 'ink', 'inkV', 'inkH', 'inkB', 'inkW'],
+  diff(c) { const b = ACD.cfg(), o = {}, J = JSON.stringify; ACD.OVK.forEach((k) => { if (c[k] !== undefined && J(c[k]) !== J(b[k])) o[k] = c[k]; }); return Object.keys(o).length ? o : null; },
+  /* خطوط المواضع: { موضع: { f: الخط ('' = خط البطاقة)، w: الوزن (0 = وزن البطاقة) } } */
+  ffClean(v) {
+    const o = {}; if (!v || typeof v !== 'object' || Array.isArray(v)) return o;
+    for (const [p] of ACD_FP) { const x = v[p]; if (!x || typeof x !== 'object') continue; const f = VTF.clean(x.f || '').slice(0, 60), w = ACD_FW.includes(Number(x.w)) ? Number(x.w) : 0; if (f || w) o[p] = { f, w }; }
+    return o;
+  },
   async load() {
     try { const r = await DB.get('meta', 'cardcfg'); Data.c.cardCfg = (r && r.value) || {}; } catch (_) { /* الافتراضي */ }
     try { const b = await DB.get('meta', 'cardbg'); Data.c.cardBg = (b && b.value) || {}; } catch (_) { /* بلا صورة */ }
@@ -37454,12 +37957,12 @@ const ACD = {
   /* صورة الخلفية المرفوعة (منفصلة عن القالب لحجمها): للوجهين، أو صورة خاصة بالخلفي */
   bgImg: (side, c) => { const b = (c && c._bg) || Data.c.cardBg || {}; return String((side === 'back' && b.back) || b.front || ''); },
   async saveBg(v) { await DB.put('meta', { key: 'cardbg', value: v }); Data.c.cardBg = v; await Data.log('update', 'settings', 'cardbg', 'خلفية بطاقة الدخول والخروج'); },
-  async saveCfg(v) { await DB.put('meta', { key: 'cardcfg', value: v }); Data.c.cardCfg = v; await Data.log('update', 'settings', 'cardcfg', 'قالب بطاقة الدخول والخروج'); Bus.emit('cards', {}); },
+  async saveCfg(v) { v = { ...v, v: 2 }; await DB.put('meta', { key: 'cardcfg', value: v }); Data.c.cardCfg = v; await Data.log('update', 'settings', 'cardcfg', 'قالب بطاقة الدخول والخروج'); Bus.emit('cards', {}); },
   can: () => !!Auth.user && Auth.can('cards|cards.manage'),
   canManage: () => !!Auth.user && Auth.can('cards.manage|settings'),
   /* الخط المختار، أو خط مثبت على جهاز الطباعة (كخط التصميم الأصلي) وبديله المختار إن لم يوجد */
   fam: (c) => c.fontx || c.font,
-  fams: (c) => [c.font, c.fontx].filter(Boolean),
+  fams: (c) => [...new Set([c.font, c.fontx, ...Object.values(c.ff || {}).map((x) => x.f)].filter(Boolean))],
   font: (c) => (c.fontx ? `'${VTF.clean(c.fontx)}',${VTF.css(c.font)}` : VTF.css(c.font)),
   cfont: (c) => (c.fontx ? `"${VTF.clean(c.fontx)}", ${VTF.canvas(c.font)}` : VTF.canvas(c.font)),
   /* مفتاح المقارنة: الأرقام بعد حذف البادئة الحرفية (p228383 و228383 شخص واحد) */
@@ -37479,8 +37982,12 @@ const ACD = {
     return `CRD-${new Date().getFullYear()}-${pad(seq, 5)}`;
   },
   /* نسخة في الذاكرة لما يحتاجه البلاغ وغيره دون انتظار */
-  all: [],
-  async refresh() { try { ACD.all = ACD.can() ? await DB.getAll('accessCards') : []; } catch (_) { ACD.all = []; } return ACD.all; },
+  all: [], loaded: false, _rf: null,
+  /* طلب واحد في كل مرة: ما يطلبه البلاغ وتسجيل الدخول معاً لا يقرأ الجدول مرتين */
+  refresh() {
+    if (!ACD._rf) ACD._rf = (async () => { try { ACD.all = ACD.can() ? await DB.getAll('accessCards') : []; ACD.loaded = ACD.can(); } catch (_) { ACD.all = []; } finally { ACD._rf = null; } return ACD.all; })();
+    return ACD._rf;
+  },
   /* شخص الطلب كما ورد فيه (الاسم والرقم الأصليان): يبقى مرتبطاً ببطاقته وإن صُحّح رقمه أو اسمه قبل الطباعة */
   tpk: (name, no) => `${normalizeAr(String(name || '').trim())}|${latinDigits(no || '').replace(/\D/g, '')}`,
   ofPerson: (t, p) => ACD.all.filter((r) => r.ticketId === t.id && r.status !== 'void' && ((p.tpk && r.tpk === p.tpk) || (r.key === ACD.key(p.code) && normalizeAr(r.name) === normalizeAr(p.name)))),
@@ -37504,78 +38011,213 @@ const ACD = {
   async ready(c = ACD.cfg()) {
     if (!ASSETS.cardLogo) await ACD.prepLogo();
     await VTF.ready(ACD.fams(c));
-    if (document.fonts && document.fonts.load && c.fw === 800) await Promise.race([Promise.all(ACD.fams(c).map((f) => document.fonts.load(`800 24px "${VTF.clean(f)}"`, 'سلطنة Oman 123'))), new Promise((r) => setTimeout(r, 2000))]).catch(() => {});
+    /* خط كل موضع بوزنه وحروفه العربية واللاتينية (VTF يحمّل 400 و700 فقط) */
+    if (document.fonts && document.fonts.load) await Promise.race([Promise.all([...new Map(ACD_FP.map(([p]) => ACD.fo(c, p)).map((f) => [`${f.w} 24px "${VTF.clean(f.fam)}"`, 1])).keys()].map((k) => document.fonts.load(k, 'سلطنة Oman p123'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
   },
-  /* الخلفية: صورة التصميم الأصلي، أو المرسومة، أو المرفوعة، أو بيضاء؛ وشدتها قابلة للتخفيف */
+  /* الخلفية خلف الرسم: الصورة المرفوعة (تغطي البطاقة) أو المرسومة. خلفية التصميم الأصلي تُرسم داخل الرسم بمقاسها الحقيقي (srcBg) */
   bgHtml(side, c) {
     if (side === 'back' && !c.bgBack) return '';
-    const op = c.bgOp / 100; if (!op || c.bg === 'plain') return '';
-    const st = op < 1 ? ` style="opacity:${ACD.n(op)}"` : '', src = c.bg === 'img' ? ACD.bgImg(side, c) : c.bg === 'src' ? ASSETS.cardBg || '' : '';
+    const op = c.bgOp / 100; if (!op || c.bg === 'plain' || (c.bg === 'src' && ASSETS.cardBg)) return '';
+    const st = op < 1 ? ` style="opacity:${ACD.n(op)}"` : '', src = c.bg === 'img' ? ACD.bgImg(side, c) : '';
     if (src) return `<img class="acd-bgi" src="${esc(src)}" alt=""${st}>`;
     return op < 1 ? `<div class="acd-bgw"${st}>${ACD.bg(side)}</div>` : ACD.bg(side);
   },
-  /* قياس النص بالخط نفسه: كل سطر يُصغَّر ليتسع لمكانه بدل أن يخرج عن البطاقة */
-  _g: null,
-  tw(text, c, wt = (c && c.fw) || 700) { const g = ACD._g || (ACD._g = document.createElement('canvas').getContext('2d')); g.font = `${wt} 100px ${ACD.cfont(c)}`; return g.measureText(String(text || '')).width / 100; },
-  fs(text, size, max, c, wt = (c && c.fw) || 700) { const w = ACD.tw(text, c, wt) * size; return w > max * 0.97 ? Math.max(size * 0.5, (size * max * 0.97) / w) : size; },
+  /* خلفية التصميم الأصلي بمقاس صفحته (88.9×50.8 مم)، والشريطان الزائدان من البطاقة أعلاها وأسفلها انعكاس لحافتيها فلا يظهر بينهما فاصل */
+  srcBg(side, c) {
+    if ((side === 'back' && !c.bgBack) || c.bg !== 'src' || !ASSETS.cardBg || !c.bgOp) return '';
+    const [x, y, w, h] = ACD_GEO.bg, u = esc(ASSETS.cardBg), im = (t) => `<image href="${u}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${t ? ` transform="matrix(1 0 0 -1 0 ${ACD.r(t)})"` : ''}/>`;
+    return `<g${c.bgOp < 100 ? ` opacity="${ACD.n(c.bgOp / 100)}"` : ''}>${im(0)}${im(2 * y)}${im(2 * (y + h))}</g>`;
+  },
   n: (v) => Math.round(v * 100) / 100,
-  lns(arr, size, max, c, dir = 'rtl') { const t = arr.map((x) => String(x || '').trim()).filter(Boolean); if (!t.length) return ''; const s = ACD.n(Math.min(...t.map((x) => ACD.fs(x, size, max, c)))); return t.map((x) => html`<b dir="${dir}" style="font-size:calc(var(--u)*${s})">${x}</b>`); },
-  ln(text, size, max, c, dir = 'rtl') { const t = String(text || '').trim(); if (!t) return ''; return html`<b dir="${dir}" style="font-size:calc(var(--u)*${ACD.n(ACD.fs(t, size, max, c))})">${t}</b>`; },
-  kv(label, val, c, ltr, wrap) {
-    const B = (2.75 * c.sData) / 100, M = 63.9 - (13.94 * c.sQR) / 100, cq = c.sCode / 100, k = String(label || '').trim().replace(/[:：]\s*$/, ''), v = String(val || '').trim(), wq = (k ? ACD.tw(`${k}: `, c) : 0) + ACD.tw(v, c) * (ltr ? cq : 1), s = ACD.n(wq * B > M * 0.97 ? Math.max(B * 0.5, (M * 0.97) / wq) : B);
-    if (wrap && s < B * 0.8 && /\s/.test(v)) {
-      const w = v.split(/\s+/), kw = k ? ACD.tw(`${k}: `, c) : 0; let best = null;
-      for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(kw + ACD.tw(a, c), ACD.tw(b, c)); if (!best || m < best[0]) best = [m, a, b]; }
-      const s2 = ACD.n(Math.max(B * 0.5, Math.min(B * 0.92, (M * 0.97) / best[0])));
-      if (s2 > s * 1.1) return html`<p class="w2" style="font-size:calc(var(--u)*${s2})"><span>${k ? html`<span class="k">${k}:</span> ` : ''}<span class="v">${best[1]}</span></span><span class="v" style="padding-inline-start:calc(var(--u)*${ACD.n(kw * s2)})">${best[2]}</span></p>`;
+  r: (v) => Math.round(v * 1000) / 1000,
+  /* ── خط كل موضع: ما اختير للموضع (ff)، وإلا خط البطاقة. css لقائمة SVG، وcv لقياس اللوحة ──
+     لاتيني «القاهرة» الثقيل أسمك من لاتيني الأصل، فيُطبع بوزن 700 ما لم يُختر للموضع وزن (مقيس على ملف التصميم) */
+  fo(c, p) {
+    const o = (p && c.ff[p]) || {}, fam = o.f || ACD.fam(c), w0 = o.w || c.fw, w = !o.w && ACD_FPL.has(p) && fam === 'Cairo' ? Math.min(w0, 700) : w0;
+    return o.f ? { fam, css: VTF.css(o.f), cv: VTF.canvas(o.f), w } : { fam, css: ACD.font(c), cv: ACD.cfont(c), w };
+  },
+  fa(c, p) { const f = ACD.fo(c, p); return ` data-fp="${p}" font-family="${esc(f.css)}" font-weight="${f.w}"`; },
+  /* بصمة خطوط البطاقة (لمعايرتها وتحميلها مرة لكل تصميم) */
+  fkey: (c) => ACD_FP.map(([p]) => { const f = ACD.fo(c, p); return `${f.cv}@${f.w}`; }).join('|'),
+  /* قياس النص بخط موضعه: عرضه لكل مليمتر من حجمه */
+  _g: null,
+  tw(text, c, p) { const f = ACD.fo(c, p), g = ACD._g || (ACD._g = document.createElement('canvas').getContext('2d')); g.font = `${f.w} 100px ${f.cv}`; return g.measureText(String(text || '')).width / 100; },
+  /* معايرة الحجم لأي خط: نصوص التصميم الأصلي تأخذ بالخط المختار عرضها نفسه في الأصل، فيبقى كل سطر في مساحته كما في البطاقة الأصلية */
+  _cal: new Map(),
+  cal(c) {
+    const k = ACD.fkey(c); if (ACD._cal.has(k)) return ACD._cal.get(k);
+    const o = {};
+    for (const [g, [e0, refs, p = g]] of Object.entries(ACD_CAL)) { const w = refs.reduce((s, x) => s + x[1], 0), t = refs.reduce((s, x) => s + ACD.tw(x[0], c, p), 0); o[g] = t > 0 ? clamp(w / t, e0 * 0.8, e0 * 1.35) : e0; }
+    /* لا تُحفظ المعايرة قبل اكتمال تحميل الخطوط، وإلا بقيت بمقاس الخط البديل */
+    let ok = true; try { ok = !document.fonts || ACD_FP.every(([p]) => { const f = ACD.fo(c, p); return document.fonts.check(`${f.w} 12px "${VTF.clean(f.fam)}"`, 'سلطنة Oman p1'); }); } catch (_) { ok = false; }
+    if (ok) ACD._cal.set(k, o); return o;
+  },
+  /* السماكة الإضافية: حدّ بلون الحرف يُرسم تحته فيزيد سُمكه دون أن يغيّر شكله */
+  sw: (c, e) => (c.bold ? ACD.r((e * c.bold) / 2000) : 0),
+  pt: (col, sw) => (sw ? `fill="${col}" stroke="${col}" stroke-width="${sw}"` : `fill="${col}"`),
+  /* سطر في موضعه من التصميم: x نقطة الارتكاز (يمين السطر العربي أو منتصفه)، y خط القاعدة، e حجم الخط بالمليمتر */
+  txt(x, y, e, body, o = {}) { return `<text${o.cls ? ` class="${o.cls}"` : ''} x="${ACD.r(x)}" y="${ACD.r(y)}" font-size="${ACD.r(e)}" direction="${o.ltr ? 'ltr' : 'rtl'}" text-anchor="${o.mid ? 'middle' : 'start'}"${o.at || ''}>${body}</text>`; },
+  /* سطرا عنوان يتوسطان مكانهما بحجم واحد، ويُصغَّران معاً إن طال أحدهما عن المساحة */
+  pair(lines, e, [cx, lo, hi], [y, gap], c, p, col, o = {}) {
+    const t = lines.map((x) => String(x || '').trim()).filter(Boolean); if (!t.length) return '';
+    const w0 = Math.max(...t.map((x) => ACD.tw(x, c, p))), f = w0 * e > (hi - lo) * 0.98 ? Math.max(0.5, ((hi - lo) * 0.98) / (w0 * e)) : 1, s = e * f, w = w0 * s;
+    const x = clamp(cx, lo + w / 2, hi - w / 2), ys = t.length > 1 ? [y - gap, y + gap] : [y + s * 0.3], at = ` ${ACD.pt(col, ACD.sw(c, s))}${ACD.fa(c, p)}`;
+    return t.slice(0, 2).map((v, i) => ACD.txt(x, ys[i], s, esc(v), { mid: 1, ltr: o.ltr, at })).join('');
+  },
+  /* سطر بيانات: العنوان بلونه وخطه ثم القيمة، ملاصقاً لحافة التصميم اليمنى؛ ويُصغَّر إن طال، والاسم الطويل يُقسم سطرين */
+  kv(label, val, c, mode, y, max) {
+    const G = ACD.cal(c), K = ACD_GEO, pv = mode === 'code' ? 'dC' : 'dV', eA = (G.dK * c.sData) / 100, eV = ((mode === 'code' ? G.dC * c.sCode / 100 : G.dV) * c.sData) / 100;
+    const k = String(label || '').trim().replace(/[:：]\s*$/, ''), v = String(val || '').trim(), kt = k ? `${k}: ` : '', kw = k ? ACD.tw(kt, c, 'dK') : 0, vw = ACD.tw(v, c, pv);
+    const all = kw * eA + vw * eV, f = all > max * 0.98 ? Math.max(0.5, (max * 0.98) / all) : 1;
+    const K1 = (e) => (k ? `<tspan class="k" font-size="${ACD.r(e)}" ${ACD.pt(c.ink, ACD.sw(c, e))}${ACD.fa(c, 'dK')}>${esc(kt)}</tspan>` : '');
+    const V1 = (s, e) => `<tspan class="v${mode === 'code' ? ' c' : ''}"${mode === 'code' ? ' direction="ltr"' : ''} font-size="${ACD.r(e)}" ${ACD.pt(c.inkV, ACD.sw(c, e))}${ACD.fa(c, pv)}>${esc(s)}</tspan>`;
+    if (mode === 'wrap' && f < 0.8 && /\s/.test(v)) {
+      /* الاسم سطران: الأول بعد العنوان، والثاني تحت القيمة؛ بأقرب طولين متساويين */
+      const w = v.split(/\s+/), r = eV / eA, cut = ACD.cuts(w); let best = null;
+      for (const i of cut) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = kw + r * Math.max(ACD.tw(a, c, pv), ACD.tw(b, c, pv)); if (!best || m < best[0]) best = [m, a, b]; }
+      const e2 = Math.max(eA * 0.5, Math.min(eA * 0.92, (max * 0.98) / best[0]));
+      if (e2 > eA * f * 1.1) {
+        const ls = e2 * 1.22, b1 = y - eA * 0.3 + e2 * 0.3 - ls / 2;
+        return ACD.txt(K.dR, b1, e2, `${K1(e2)}${V1(best[1], e2 * r)}`, { cls: 'acd-l w2' }) + ACD.txt(K.dR - kw * e2, b1 + ls, e2 * r, V1(best[2], e2 * r), { cls: 'acd-l w2' });
+      }
     }
-    return html`<p style="font-size:calc(var(--u)*${s})">${k ? html`<span class="k">${k}:</span> ` : ''}${ltr ? html`<bdi class="v c" dir="ltr" style="font-size:${ACD.n(cq)}em">${v}</bdi>` : html`<span class="v">${v}</span>`}</p>`;
+    return ACD.txt(K.dR, y, eA * f, `${K1(eA * f)}${v ? V1(v, eV * f) : ''}`, { cls: 'acd-l' });
+  },
+  /* مواضع قسمة الاسم: لا يُفصل «بن» و«آل» و«عبد» وأمثالها عن الاسم الذي يليها */
+  cuts(w) { const all = w.map((_, i) => i).slice(1), ok = all.filter((i) => !ACD_JOIN.has(normalizeAr(w[i - 1]))); return ok.length ? ok : all; },
+  /* تقسيم التنبيه سطرين: كما كُتب (سطر جديد)، أو كالأصل للنص الافتراضي، أو بأقرب طولين متساويين */
+  split2(text, c) {
+    const s = String(text || '').trim(); if (!s) return [];
+    if (s.includes('\n')) { const p = s.split(/\s*\n\s*/).filter(Boolean); return p.length > 2 ? [p[0], p.slice(1).join(' ')] : p; }
+    if (s === ACD.DEF.warn) return [ACD_CAL.wA[1][0][0], ACD_CAL.wA[1][1][0]];
+    const w = s.split(/\s+/); if (w.length < 4) return [s];
+    let best = null; for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(ACD.tw(a, c, 'wA'), ACD.tw(b, c, 'wA')); if (!best || m < best[0]) best = [m, a, b]; }
+    return [best[1], best[2]];
   },
   bg(side) {
     const L = side === 'back' ? 'M235 0L856 560M856 60L370 540M0 290L250 540M0 130L130 0M590 0L856 270' : 'M330 0L856 520M856 40L355 540M0 225L315 540M0 470L70 540M610 0L856 245';
     const D = side === 'back' ? [[630, 255, 175], [185, 385, 125], [770, 485, 95], [420, 55, 85]] : [[645, 290, 165], [780, 470, 100], [150, 115, 95], [470, 505, 72]];
     return `<svg class="acd-bg" viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true">${D.map(([x, y, r], i) => `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z" fill="${i % 2 ? '#f2f3f6' : '#eceef2'}"/>`).join('')}<path d="${L}" fill="none" stroke="#bcc1c9" stroke-width="2.2" stroke-opacity=".75"/></svg>`;
   },
+  img(src, [cx, cy, w, h], s, cls) { const W = w * s, H = h * s; return `<image class="${cls}" href="${esc(src)}" x="${ACD.r(cx - W / 2)}" y="${ACD.r(cy - H / 2)}" width="${ACD.r(W)}" height="${ACD.r(H)}" preserveAspectRatio="xMidYMid meet"/>`; },
   front(d, c) {
-    const code = String(d.code || '').trim();
-    let qr = ''; try { qr = code ? QRC.svg(code, c.ecl, 2) : ''; } catch (_) { qr = ''; }
-    const H = (2.43 * c.sHead) / 100;
-    return html`<div class="acd-ar">${ACD.lns([c.ar1, c.ar2], H, 28, c)}</div>
-      <img class="acd-logo" src="${ACD.logo(c)}" alt="">
-      <div class="acd-en">${ACD.lns([c.en1, c.en2], H, 28, c, 'ltr')}</div>
-      <div class="acd-qr">${qr ? raw(qr) : html`<i class="acd-qr0">QR</i>`}</div>
-      <div class="acd-dl">${ACD.kv(c.lNo, code, c, true)}${ACD.kv(c.lRank, d.rank, c)}${ACD.kv(c.lName, d.name, c, false, true)}</div>`;
+    const G = ACD.cal(c), K = ACD_GEO, code = String(d.code || '').trim(), qs = c.sQR / 100, sh = c.sHead / 100;
+    /* رمز QR: مربعه الأبيض ونقاطه بمقاس الأصل، ويبقى داخل البطاقة إن كُبّر */
+    const [qx, qy, qw, qd] = K.q, W = qw * qs, D = qd * qs, cx = Math.max(qx, K.qMin + W / 2), cy = Math.min(qy, K.qMax - W / 2);
+    let qr = ''; try { qr = code ? QRC.svg(code, c.ecl, 0) : ''; } catch (_) { qr = ''; }
+    const box = `<rect x="${ACD.r(cx - W / 2)}" y="${ACD.r(cy - W / 2)}" width="${ACD.r(W)}" height="${ACD.r(W)}"`;
+    const Q = qr ? `<g class="acd-qr">${box} fill="#fff"/>${qr.replace('<svg ', `<svg x="${ACD.r(cx - D / 2)}" y="${ACD.r(cy - D / 2)}" width="${ACD.r(D)}" height="${ACD.r(D)}" `)}</g>`
+      : `<g class="acd-qr0">${box} rx="1" fill="#fff" fill-opacity=".85" stroke="#c3c8d1" stroke-width=".35" stroke-dasharray="1.2 .9"/><text x="${ACD.r(cx)}" y="${ACD.r(cy + 1.5)}" font-size="4.4" text-anchor="middle" direction="ltr" fill="#a3aab6" font-family="sans-serif">QR</text></g>`;
+    const max = K.dR - (cx + W / 2) - 1.5;
+    return `${ACD.img(ACD.logo(c), K.logo, c.sLogo / 100, 'acd-logo')}${Q}
+      <g class="acd-ar">${ACD.pair([c.ar1, c.ar2], G.hA * sh, K.ar, [K.hY, K.hG * sh], c, 'hA', c.inkH)}</g>
+      <g class="acd-en">${ACD.pair([c.en1, c.en2], G.hE * sh, K.en, [K.hY, K.hG * sh], c, 'hE', c.inkH, { ltr: 1 })}</g>
+      <g class="acd-dl">${ACD.kv(c.lNo, code, c, 'code', K.dY[0], max)}${ACD.kv(c.lRank, d.rank, c, '', K.dY[1], max)}${ACD.kv(c.lName, d.name, c, 'wrap', K.dY[2], max)}</g>`;
   },
   back(c) {
-    /* التنبيه سطران متوازنان في وسطهما كلمة «تنبيه» بالأحمر، كما في التصميم */
-    const w = String(c.warn || '').trim(), t = String(c.warnT || '').trim(), W = (2.19 * c.sWarn) / 100, ws = ACD.n(Math.max(W * 0.6, Math.min(W, (2 * 48.6 * 0.93) / (ACD.tw(w, c) || 1))));
-    return html`<img class="acd-blogo" src="${ACD.logo(c)}" alt="">
-      <div class="acd-bt">${ACD.lns([c.b1, c.b2], (2.86 * c.sBack) / 100, 78, c)}</div>
-      ${w || t ? html`<div class="acd-warn" style="font-size:calc(var(--u)*${ws})">${t ? html`<b style="font-size:${ACD.n((2.43 * c.sWarn) / 100 / ws)}em">${t}</b>` : ''}${w ? html`<p>${w}</p>` : ''}</div>` : ''}`;
+    const G = ACD.cal(c), K = ACD_GEO, sb = c.sBack / 100, sw = c.sWarn / 100, t = String(c.warnT || '').trim(), ls = ACD.split2(c.warn, c);
+    /* «تنبيه» بالأحمر في موضعه، والتنبيه سطران يتوسطان ما على يساره */
+    let T = '', right = K.wR;
+    if (t) { const e = G.wT * sw, w = ACD.tw(t, c, 'wA') * e; T = ACD.txt(K.wt[0], K.wt[1], e, esc(t), { mid: 1, cls: 'acd-wt', at: ` ${ACD.pt(c.inkW, ACD.sw(c, e))}${ACD.fa(c, 'wA')}` }); right = K.wt[0] - w / 2 - K.wGap; }
+    let W = '';
+    if (ls.length) {
+      const e0 = G.wA * sw, w0 = Math.max(...ls.map((x) => ACD.tw(x, c, 'wA'))), room = right - K.wL, f = w0 * e0 > room * 0.99 ? Math.max(0.6, (room * 0.99) / (w0 * e0)) : 1, e = e0 * f, w = w0 * e;
+      const x = Math.max(K.wL + w / 2, Math.min(K.w[0], right - w / 2)), ys = ls.length > 1 ? [K.w[1] - K.w[2] * sw, K.w[1] + K.w[2] * sw] : [K.w[1] + e * 0.3], at = ` ${ACD.pt(c.inkB, ACD.sw(c, e))}${ACD.fa(c, 'wA')}`;
+      W = ls.map((v, i) => ACD.txt(x, ys[i], e, esc(v), { mid: 1, at })).join('');
+    }
+    return `${ACD.img(ACD.logo(c), K.blogo, c.sLogo / 100, 'acd-blogo')}
+      <g class="acd-bt">${ACD.pair([c.b1, c.b2], G.bT * sb, K.bt, [K.btY, K.btG * sb], c, 'bT', c.inkB)}</g>
+      ${T || W ? `<g class="acd-warn">${T}${W}</g>` : ''}`;
   },
-  /* وجه البطاقة: الوحدة --u مليمتر واحد عند الطباعة، وتُصغَّر للمعاينة، فيبقى التصميم واحداً */
+  /* وجه البطاقة (85.6×54 مم): رسم واحد بمليمترات التصميم الأصلي، موضوعاً في منتصف البطاقة بمقاسه الحقيقي كما طُبعت البطاقات السابقة */
   face(d, side, c, o = {}) {
     const off = side === 'back' ? [c.bx, c.by] : [c.fx, c.fy], rot = !!(o.print && side === 'back' && c.brot);
     const tf = o.print && (off[0] || off[1] || rot) ? `transform:translate(calc(var(--u)*${ACD.n(off[0])}),calc(var(--u)*${ACD.n(off[1])}))${rot ? ' rotate(180deg)' : ''}` : '';
-    return html`<div class="acd acd-${side}${o.cls ? ` ${o.cls}` : ''}" dir="rtl" style="--ink:${c.ink};--inkv:${c.inkV};--inkh:${c.inkH};--inkb:${c.inkB};--inkw:${c.inkW};--qs:${c.sQR / 100};--ls:${c.sLogo / 100};--fw:${c.fw};font-family:${ACD.font(c)}"><div class="acd-in"${tf ? raw(` style="${tf}"`) : ''}>${raw(ACD.bgHtml(side, c))}${side === 'back' ? ACD.back(c) : ACD.front(d, c)}${o.calib ? raw('<i class="acd-cal"></i><i class="acd-calx"></i>') : ''}</div></div>`;
+    const sv = `<svg class="acd-sv" viewBox="${ACD_GEO.vb}" preserveAspectRatio="none" aria-hidden="true">${ACD.srcBg(side, c)}<g paint-order="stroke" stroke-linejoin="round">${side === 'back' ? ACD.back(c) : ACD.front(d, c)}</g></svg>`;
+    return html`<div class="acd acd-${side}${o.cls ? ` ${o.cls}` : ''}" dir="rtl" style="font-family:${ACD.font(c)}"><div class="acd-in"${tf ? raw(` style="${tf}"`) : ''}>${raw(ACD.bgHtml(side, c))}${raw(sv)}${o.calib ? raw('<i class="acd-cal"></i><i class="acd-calx"></i>') : ''}</div></div>`;
   },
   /* ── الطباعة: صفحة بمقاس البطاقة لكل وجه (الأمامي ثم الخلفي)، فتطبع طابعة البطاقات الوجهين حين يُفعَّل ذلك في إعدادها ── */
   PCSS: '@page{size:85.6mm 54mm;margin:0}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important;min-width:0!important}#print-root{margin:0!important;padding:0!important}.acd-pg{width:85.6mm;height:54mm;overflow:hidden;position:relative;margin:0;break-after:page;page-break-after:always;break-inside:avoid}.acd-pg:last-child{break-after:auto;page-break-after:auto}.acd-pg .acd{--u:1mm;border-radius:0!important;box-shadow:none!important;outline:0!important}}',
   A4CSS: '@page{size:A4 portrait;margin:10mm}@media print{#print-root{padding:0!important}.acd-a4{direction:rtl;font-family:sans-serif}.acd-a4 h3{margin:0 0 2mm;font-size:12pt}.acd-a4 .acd-a4n{margin:0 0 5mm;font-size:9pt;color:#444}.acd-a4 .acd-pair{display:flex;gap:8mm;justify-content:center;margin:0 0 6mm;break-inside:avoid}.acd-a4 .acd{--u:1mm;border-radius:0!important;box-shadow:none!important;outline:.25mm dashed #888;outline-offset:0}}',
-  async print(cards, o = {}) {
-    /* لكل بطاقة تصميمها: القالب، أو ما غُيّر لها قبل طباعتها */
-    const c = o.cfg || (await ACD.load()), cf = (d) => (o.cfg ? c : d && d.ov ? ACD.cfg(d.ov) : c);
-    await ACD.ready(c); for (const x of new Map(cards.map((d) => cf(d)).map((x) => [`${ACD.fams(x).join('|')}:${x.fw}`, x])).values()) if (x !== c) await ACD.ready(x);
-    const sides = ACD_SIDES[o.sides] ? o.sides : c.sides, root = $('#print-root'); if (!root) throw new AppError('تعذرت الطباعة في هذا المتصفح');
-    const f = (d, s) => ACD.face(d, s, cf(d), { print: true, calib: o.calib });
-    const body = o.a4
-      ? html`<div class="acd-a4"><h3>${o.calib ? 'بطاقة المعايرة' : 'بطاقات الدخول والخروج'} — بالمقاس الفعلي (85.6×54 مم)</h3><p class="acd-a4n">ورق A4 للتجربة: قارن المقاس والمحاذاة قبل الطباعة على البطاقات. اطبع بمقياس 100% (الحجم الفعلي).</p>${cards.map((d) => html`<div class="acd-pair">${sides !== 'back' ? f(d, 'front') : ''}${sides !== 'front' ? f(d, 'back') : ''}</div>`)}</div>`
-      : html`${cards.flatMap((d) => [sides !== 'back' ? f(d, 'front') : '', sides !== 'front' ? f(d, 'back') : ''].filter(Boolean)).map((x) => html`<div class="acd-pg">${x}</div>`)}`;
-    root.innerHTML = String(html`<style>${raw(o.a4 ? ACD.A4CSS : ACD.PCSS)}</style>${body}`);
+  /* ── الطباعة على الوجهين ──
+     طابعة تطبع الوجهين: صفحتان متتاليتان لكل بطاقة (الأمامي ثم الخلفي) فتخرجان على البطاقة نفسها.
+     طابعة بوجه واحد: الأماميات أولاً، ثم تُقلب البطاقات وتُعاد لتُطبع خلفياتها بالترتيب نفسه.
+     الاختيار يخص طابعة هذا الجهاز، فيُحفظ فيه لا في القالب. */
+  DPX: { auto: 'تطبع الوجهين تلقائياً', manual: 'وجه واحد — قلب يدوي' },
+  dpx: () => (lsGet('sq_acd_dpx', 'auto') === 'manual' ? 'manual' : 'auto'),
+  setDpx: (v) => lsSet('sq_acd_dpx', v === 'manual' ? 'manual' : 'auto'),
+  /* يضع الصفحات في منطقة الطباعة ويفتح نافذة الطباعة؛ يعود بعد إرسالها */
+  async out(body, css) {
+    const root = $('#print-root'); if (!root) throw new AppError('تعذرت الطباعة في هذا المتصفح');
+    root.innerHTML = String(html`<style>${raw(css)}</style>${body}`);
     document.body.classList.add('printing');
     const tok = (UI._printTok = (UI._printTok || 0) + 1);
     await Promise.all($$('img', root).filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = r; i.onerror = r; setTimeout(r, 1500); })));
-    setTimeout(() => { if (tok === UI._printTok) UI.printNow(tok, root); }, 80);
+    await new Promise((r) => setTimeout(r, 80));
+    if (tok === UI._printTok) UI.printNow(tok, root);
+  },
+  /* دليل تفعيل الوجهين في الطابعة: مرة لكل جهاز، ومنه يُختار «وجه واحد» إن لم تدعمه الطابعة */
+  async dpxGuide() {
+    if (ACD.dpx() === 'manual') return 'manual';
+    if (lsGet('sq_acd_dpx_ok', 0)) return 'auto';
+    let keep = 1;
+    const v = await UI.modal({
+      title: 'طباعة الوجهين على البطاقة نفسها', icon: 'print', size: 'sm',
+      body: html`<div class="acd-dg">
+        <p>تُرسل المنصة لكل بطاقة صفحتين متتاليتين: <b>الأمامي ثم الخلفي</b>. لتخرجا على البطاقة نفسها فعّل الطباعة على الوجهين في الطابعة:</p>
+        <ol>
+          <li>في نافذة الطباعة اختر طابعة البطاقات، والمقياس <b>100%</b>، والهوامش <b>بلا</b>.</li>
+          <li>من «مزيد من الإعدادات» فعّل <b>«الطباعة على الوجهين»</b> إن ظهر.</li>
+          <li>إن لم يظهر: «الطباعة باستخدام مربع حوار النظام» <kbd dir="ltr">Ctrl+Shift+P</kbd> ← تفضيلات الطابعة ← <bdi dir="ltr">Card</bdi> ← <bdi dir="ltr">Print Both Sides</bdi>.</li>
+        </ol>
+        <p class="faint small">يحفظ المتصفح هذا الإعداد للطابعة. إن خرج الخلفي مقلوباً ففعّل «قلب الوجه الخلفي 180°» في إعدادات البطاقات.</p>
+        <label class="acd-dgk"><input type="checkbox" data-dgk checked><span>لا تُظهر هذا الدليل مجدداً على هذا الجهاز</span></label>
+      </div>`,
+      actions: [{ label: 'طابعتي بوجه واحد', kind: 'ghost', value: 'manual' }, { label: 'متابعة الطباعة', kind: 'primary', icon: 'print', value: 'auto', submit: true }],
+      onMount: (form) => form.querySelector('[data-dgk]').addEventListener('change', (e) => { keep = e.target.checked ? 1 : 0; })
+    });
+    if (v === 'manual') { ACD.setDpx('manual'); return 'manual'; }
+    if (keep) lsSet('sq_acd_dpx_ok', 1);
+    return 'auto';
+  },
+  /* بين وجهي الطباعة اليدوية: يرجع هل تُعكس الخلفيات، أو null إن أُجّلت.
+     الخلفي بلا بيانات شخصية، فترتيبه لا يهم إلا إن اختلف تصميمه بين البطاقات */
+  async flipAsk(n, same) {
+    const many = n > 1, ord = many && !same;
+    let rev = lsGet('sq_acd_dpx_rev', 0) ? 1 : 0;
+    const v = await UI.modal({
+      title: many ? 'اقلب البطاقات لطباعة الوجه الخلفي' : 'اقلب البطاقة لطباعة الوجه الخلفي', icon: 'refresh', size: 'sm',
+      body: html`<div class="acd-dg">
+        <p>${many ? html`أُرسلت الأوجه الأمامية (<b>${arCount(n, AR_CARD)}</b>)` : 'أُرسل الوجه الأمامي للبطاقة'}. بعد خروجها من الطابعة:</p>
+        <ol>
+          <li>${many ? 'خذ البطاقات من درج الإخراج دون تغيير ترتيبها.' : 'خذ البطاقة من درج الإخراج.'}</li>
+          <li>أعدها إلى درج التغذية <b>مقلوبة</b> (الوجه المطبوع للأسفل) وبالاتجاه نفسه.</li>
+          <li>اضغط «طباعة الخلفي».</li>
+        </ol>
+        ${ord ? html`<label class="acd-dgk"><input type="checkbox" data-dgr${rev ? raw(' checked') : ''}><span>اطبع الخلفيات بترتيب معكوس (إن كانت أول بطاقة تخرج في أسفل الرزمة)</span></label>` : many ? html`<p class="faint small">الوجه الخلفي واحد لكل البطاقات، فلا يهم ترتيبها، المهم أن تُقلب كلها بالاتجاه نفسه.</p>` : ''}
+        <p class="faint small">يمكن طباعة الخلفي لاحقاً من سجل البطاقات بخيار «الخلفي فقط».</p>
+      </div>`,
+      actions: [{ label: 'لاحقاً', kind: 'ghost', value: null }, { label: 'طباعة الخلفي', kind: 'primary', icon: 'print', value: 'go', submit: true }],
+      onMount: (form) => { const k = form.querySelector('[data-dgr]'); if (k) k.addEventListener('change', (e) => { rev = e.target.checked ? 1 : 0; }); }
+    });
+    if (v !== 'go') return null;
+    if (ord) lsSet('sq_acd_dpx_rev', rev);
+    return ord && !!rev;
+  },
+  async print(cards, o = {}) {
+    /* لكل بطاقة تصميمها: القالب، أو ما غُيّر لها قبل طباعتها */
+    const c = o.cfg || (await ACD.load()), cf = (d) => (o.cfg ? c : d && d.ov ? ACD.cfg(d.ov) : c);
+    await ACD.ready(c); for (const x of new Map(cards.map((d) => cf(d)).map((x) => [ACD.fkey(x), x])).values()) if (x !== c) await ACD.ready(x);
+    const sides = ACD_SIDES[o.sides] ? o.sides : c.sides;
+    if (!$('#print-root')) throw new AppError('تعذرت الطباعة في هذا المتصفح');
+    const f = (d, s) => ACD.face(d, s, cf(d), { print: true, calib: o.calib });
+    if (o.a4) return ACD.out(html`<div class="acd-a4"><h3>${o.calib ? 'بطاقة المعايرة' : 'بطاقات الدخول والخروج'} — بالمقاس الفعلي (85.6×54 مم)</h3><p class="acd-a4n">ورق A4 للتجربة: قارن المقاس والمحاذاة قبل الطباعة على البطاقات. اطبع بمقياس 100% (الحجم الفعلي).</p>${cards.map((d) => html`<div class="acd-pair">${sides !== 'back' ? f(d, 'front') : ''}${sides !== 'front' ? f(d, 'back') : ''}</div>`)}</div>`, ACD.A4CSS);
+    const pages = (list) => html`${list.map(([d, s]) => html`<div class="acd-pg">${f(d, s)}</div>`)}`;
+    if (sides !== 'both') return ACD.out(pages(cards.map((d) => [d, sides])), ACD.PCSS);
+    if ((await ACD.dpxGuide()) === 'auto') return ACD.out(pages(cards.flatMap((d) => [[d, 'front'], [d, 'back']])), ACD.PCSS);
+    await ACD.out(pages(cards.map((d) => [d, 'front'])), ACD.PCSS);
+    const rev = await ACD.flipAsk(cards.length, new Set(cards.map((d) => String(f(d, 'back')))).size === 1); if (rev == null) return;
+    await ACD.out(pages((rev ? [...cards].reverse() : cards).map((d) => [d, 'back'])), ACD.PCSS);
   },
   /* ── الإصدار: رقم لكل بطاقة، واستبدال البطاقة السارية السابقة لنفس الرقم العسكري ── */
   async issue(items, o = {}) {
@@ -38016,7 +38658,7 @@ Pages.acdEdit = async (r) => {
 /* ── قالب البطاقة: النصوص والشعار والخط والرتبة المطبوعة ومعايرة الطابعة، بمعاينة حية ── */
 /* ── لوحة التصميم: في القالب (للجميع)، وفي مراجعة ما قبل الطباعة (لهذه الطباعة وحدها) ── */
 const ACDD = {
-  FW: [[400, 'عادي'], [700, 'عريض'], [800, 'عريض جداً (كالتصميم الأصلي)']],
+  FW: [[400, 'عادي'], [700, 'عريض'], [800, 'عريض جداً'], [900, 'أسود (الأقرب للتصميم الأصلي)']],
   rng: (k, label, v, lo, hi, step = 2) => html`<label class="acd-rng"><span>${label}</span><input type="range" name="${k}" min="${lo}" max="${hi}" step="${step}" value="${v}"><output>${v}%</output></label>`,
   fx(f) {
     f = VTF.clean(f || '');
@@ -38033,7 +38675,8 @@ const ACDD = {
     const img = !!(o.bgSrc && o.bgSrc.front);
     return html`<div class="acd-dz">
       <h4>${UI.icon('edit')} الخط</h4>
-      <div class="acd-dzr"><div class="field grow"><label>نوع الخط</label><select name="font">${VTF.options(c.font)}</select></div><div class="field"><label>السُّمك</label><select name="fw">${ACDD.FW.map(([v, l]) => html`<option value="${v}"${c.fw === v ? raw(' selected') : ''}>${l}</option>`)}</select></div></div>
+      ${ACDD.fpHtml(c)}
+      ${ACDD.rng('bold', 'سماكة إضافية للحروف', c.bold, 0, 100, 5)}
       ${o.tpl ? html`<div class="field"><label>خط مثبت على جهاز الطباعة (اختياري)</label><input name="fontx" dir="ltr" value="${c.fontx}" maxlength="60" placeholder="29LT Bukra Bold" autocomplete="off"><small class="hint" data-dfx>${ACDD.fx(c.fontx)}</small></div>` : ''}
       ${VFU.can() ? html`<button type="button" class="btn btn-ghost btn-sm acd-dfu" data-d="font">${UI.icon('upload')} رفع ملف خط (مثل خط التصميم الأصلي)</button>` : ''}
       <h4>${UI.icon('photo')} الخلفية</h4>
@@ -38052,13 +38695,112 @@ const ACDD = {
     const o = {}, num = (x, d) => (x !== '' && x != null && Number.isFinite(Number(x)) ? Number(x) : d);
     if (v.font != null) o.font = VTF.clean(v.font) || base.font;
     if (v.fontx != null) o.fontx = VTF.clean(v.fontx).slice(0, 60);
-    if (v.fw != null) o.fw = [400, 700, 800].includes(Number(v.fw)) ? Number(v.fw) : base.fw;
+    if (v.fw != null) o.fw = ACD_FW.includes(Number(v.fw)) ? Number(v.fw) : base.fw;
+    if (v.bold != null) o.bold = clamp(Math.round(num(v.bold, base.bold)), 0, 100);
+    if (v.ff != null) { try { o.ff = ACD.ffClean(JSON.parse(v.ff || '{}')); } catch (_) { o.ff = base.ff; } }
     if (v.bg != null) o.bg = ACD_BG[v.bg] ? v.bg : base.bg;
     if (v.bgOp != null) o.bgOp = clamp(Math.round(num(v.bgOp, base.bgOp)), 0, 100);
     if (v.bgBack != null) o.bgBack = Number(v.bgBack) ? 1 : 0;
     ACD_SZ.forEach(([k, , lo, hi]) => { if (v[k] != null) o[k] = clamp(Math.round(num(v[k], base[k])), lo, hi); });
     ACD_INK.forEach(([k]) => { if (/^#[0-9a-f]{6}$/i.test(v[k] || '')) o[k] = String(v[k]).toLowerCase(); });
     return { ...base, ...o };
+  },
+  /* ── الخط لكل موضع: «مكان الخط» ثم قائمة بمعاينة حية؛ المرور على خط يعرضه على البطاقة فوراً، والضغط يعتمده ──
+     القيم المعتمدة في حقول مخفية (font وfw لكامل البطاقة، وff لخطوط المواضع) فتقرؤها المعاينة والحفظ كبقية الحقول */
+  fpHtml(c) {
+    return html`<div class="acd-fp" data-fp>
+      <input type="hidden" name="font" value="${c.font}"><input type="hidden" name="fw" value="${c.fw}"><input type="hidden" name="ff" value="${JSON.stringify(c.ff || {})}">
+      <div class="acd-fpl" role="radiogroup" aria-label="مكان الخط">${[['', 'كامل البطاقة'], ...ACD_FP].map(([p, l]) => html`<button type="button" class="acd-fpc" data-fpp="${p}" role="radio" aria-checked="false">${l}</button>`)}</div>
+      <div class="acd-dzr">
+        <div class="field grow"><label>الخط <small data-fpwhere></small></label>
+          <div class="acd-fpk"><button type="button" class="acd-fpb" data-fpb aria-haspopup="listbox" aria-expanded="false"><span data-fpbl></span>${UI.icon('chevron-down')}</button>
+            <div class="acd-fpm" data-fpm hidden><div class="search-box">${UI.icon('search')}<input type="search" data-fpq placeholder="ابحث عن خط: كوفي، نسخ، Bukra…" autocomplete="off"></div><div class="acd-fpo" role="listbox" aria-label="الخطوط" data-fpo></div></div></div></div>
+        <div class="field"><label>السُّمك</label><select data-fpw aria-label="السُّمك"></select></div>
+      </div>
+      <small class="hint">${UI.icon('info')} اختر «مكان الخط» لتغيير جزء واحد من البطاقة، ثم مرّر المؤشر على الخطوط لتراها عليه فوراً، واضغط الخط لاعتماده.</small>
+    </div>`;
+  },
+  fpList(q, cur, place) {
+    const qn = normalizeAr(String(q || '').trim());
+    const opt = (v, l, sub, css) => html`<div class="acd-fpi${v === cur ? ' on' : ''}" role="option" data-fpv="${v}" aria-selected="${v === cur ? 'true' : 'false'}"><b${css ? raw(` style="font-family:${esc(css)}"`) : ''}>${l}</b>${sub ? html`<small>${sub}</small>` : ''}${v === cur ? UI.icon('check') : ''}</div>`;
+    const G = VTF.GROUPS.map((g) => [g, g.fonts.map(([f]) => VTF.get(f)).filter((x) => x && (!qn || SRCH.has(`${x.f} ${x.l} ${x.d}`, qn)))]).filter(([, xs]) => xs.length);
+    const extra = cur && !VTF.get(cur) && (!qn || SRCH.has(cur, qn)) ? opt(cur, cur, 'خط مثبت على الجهاز', VTF.css(cur)) : '';
+    const body = html`${place && !qn ? opt('', 'كخط البطاقة', 'يأخذ هذا الجزء خط كامل البطاقة', '') : ''}${extra}${G.map(([g, xs]) => html`<div class="acd-fpg" role="presentation">${g.t}</div>${xs.map((x) => opt(x.f, x.l, x.g === 'sys' && !VTF.has(x.f) ? `غير مثبت — يُطبع بـ ${VTF.label(x.fb)}` : x.g === 'up' ? 'خط مرفوع' : '', VTF.css(x.f)))}`)}`;
+    return String(body).trim() ? body : html`<p class="acd-fpn">${UI.icon('search')} لا يوجد خط بهذا الاسم</p>`;
+  },
+  fpBind(form, root, o) {
+    const q = (s) => root.querySelector(s), inF = form.querySelector('[name="font"]'), inW = form.querySelector('[name="fw"]'), inFF = form.querySelector('[name="ff"]');
+    const menu = q('[data-fpm]'), list = q('[data-fpo]'), btn = q('[data-fpb]'), srch = q('[data-fpq]'), wsel = q('[data-fpw]');
+    const st = { p: '', saved: null, shown: null };
+    const ff = () => { try { return ACD.ffClean(JSON.parse(inFF.value || '{}')); } catch (_) { return {}; } };
+    const curF = () => (st.p ? (ff()[st.p] || {}).f || '' : inF.value);
+    const curW = () => (st.p ? (ff()[st.p] || {}).w || 0 : Number(inW.value));
+    const name = (p) => (ACD_FP.find((x) => x[0] === p) || [, 'كامل البطاقة'])[1];
+    /* يكتب خط المكان المختار أو وزنه (null = يبقى كما هو) */
+    const put = (f, w) => {
+      if (!st.p) { if (f != null) inF.value = f; if (w != null) inW.value = w; return; }
+      const m = ff(), x = { f: '', w: 0, ...m[st.p] }; if (f != null) x.f = f; if (w != null) x.w = w;
+      if (x.f || x.w) m[st.p] = x; else delete m[st.p];
+      inFF.value = JSON.stringify(m);
+    };
+    const snap = () => ({ f: inF.value, w: inW.value, ff: inFF.value });
+    const back = (v) => { inF.value = v.f; inW.value = v.w; inFF.value = v.ff; };
+    /* إبراز الجزء المختار على المعاينة (يخفت ما سواه) */
+    const mark = (p) => { if (p) form.dataset.fpsel = p; else delete form.dataset.fpsel; };
+    const sync = () => {
+      const f = curF(), l = q('[data-fpbl]');
+      l.textContent = f ? VTF.label(f) : `كخط البطاقة (${VTF.label(inF.value)})`; l.style.fontFamily = VTF.css(f || inF.value);
+      q('[data-fpwhere]').textContent = st.p ? `لـ«${name(st.p)}» فقط` : 'لكامل البطاقة';
+      wsel.innerHTML = String(html`${st.p ? html`<option value="0">كسُمك البطاقة</option>` : ''}${ACDD.FW.map(([v, t]) => html`<option value="${v}">${t}</option>`)}`); wsel.value = String(curW());
+      const m = ff();
+      $$('[data-fpp]', root).forEach((b) => {
+        const p = b.dataset.fpp, x = p && m[p], on = p === st.p; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.classList.toggle('has', !!x);
+        b.title = x ? `${x.f ? VTF.label(x.f) : 'خط البطاقة'}${x.w ? ` · ${(ACDD.FW.find((y) => y[0] === x.w) || [, x.w])[1]}` : ''}` : p ? 'بخط البطاقة' : '';
+      });
+    };
+    const draw = () => { list.innerHTML = String(ACDD.fpList(srch.value, curF(), st.p)); st.shown = null; };
+    const show = (v) => { if (st.shown === v) return; st.shown = v; back(st.saved); put(v, null); o.change(); };
+    const close = (keep) => {
+      if (menu.hidden) return;
+      if (!keep && st.saved) { back(st.saved); if (st.shown != null) o.change(); }
+      menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); st.saved = null; st.shown = null; mark(''); sync();
+    };
+    const open = () => {
+      st.saved = snap(); srch.value = ''; draw(); menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); mark(st.p || 'all');
+      const on = list.querySelector('.acd-fpi.on'); if (on) on.scrollIntoView({ block: 'center' }); srch.focus({ preventScroll: true });
+    };
+    const pick = (v) => { if (st.saved) back(st.saved); put(v, null); close(true); o.change(); };
+    const step = (d) => {
+      const xs = $$('.acd-fpi', list); if (!xs.length) return;
+      const i = xs.findIndex((x) => x.classList.contains('hot')), n = xs[(i + d + xs.length) % xs.length];
+      xs.forEach((x) => x.classList.toggle('hot', x === n)); n.scrollIntoView({ block: 'nearest' }); show(n.dataset.fpv);
+    };
+    btn.addEventListener('click', () => (menu.hidden ? open() : close()));
+    list.addEventListener('pointerover', (e) => { const it = e.target.closest('.acd-fpi'); if (!it) return; $$('.acd-fpi.hot', list).forEach((x) => x.classList.remove('hot')); it.classList.add('hot'); show(it.dataset.fpv); });
+    /* خروج المؤشر من القائمة: تعود المعاينة إلى الخط المعتمد */
+    list.addEventListener('pointerleave', () => { if (!st.saved || st.shown == null) return; st.shown = null; back(st.saved); o.change(); });
+    list.addEventListener('click', (e) => { const it = e.target.closest('.acd-fpi'); if (it) pick(it.dataset.fpv); });
+    srch.addEventListener('input', (e) => { e.stopPropagation(); draw(); });
+    menu.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); }
+      else if (e.key === 'Enter') { e.preventDefault(); const h = list.querySelector('.acd-fpi.hot') || list.querySelector('.acd-fpi'); if (h) pick(h.dataset.fpv); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); btn.focus(); }
+    });
+    /* الضغط خارج القائمة يغلقها دون تغيير */
+    form.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('.acd-fpk, [data-fpp]')) close(); });
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-fpp]'); if (!b) return;
+      /* تغيير المكان والقائمة مفتوحة: تُلغى معاينة المكان السابق وتبدأ للجديد */
+      const was = !menu.hidden && st.shown != null; if (st.saved) back(st.saved);
+      st.p = b.dataset.fpp; sync();
+      if (!menu.hidden) { st.saved = snap(); draw(); mark(st.p || 'all'); }
+      if (was) o.change();
+    });
+    root.addEventListener('pointerover', (e) => { const b = e.target.closest('[data-fpp]'); if (b && menu.hidden) mark(b.dataset.fpp || 'all'); });
+    root.addEventListener('pointerout', (e) => { const b = e.target.closest('[data-fpp]'); if (b && menu.hidden && !b.contains(e.relatedTarget)) mark(''); });
+    wsel.addEventListener('change', (e) => { e.stopPropagation(); put(null, Number(wsel.value) || 0); sync(); o.change(); });
+    root._fp = { sync, pick: (f) => { put(f, null); sync(); o.change(); } };
+    sync();
   },
   /* صورة الخلفية بمقاس البطاقة عند 300 نقطة في البوصة، مضغوطة لتُحفظ وتُزامن */
   async pickBg() {
@@ -38079,6 +38821,7 @@ const ACDD = {
   },
   /* o.change(): إعادة رسم المعاينة؛ o.bg: الصور المرفوعة (في القالب) */
   bind(form, o) {
+    const fp = form.querySelector('[data-fp]'); if (fp) ACDD.fpBind(form, fp, o);
     form.addEventListener('input', (e) => {
       const r = e.target.closest('.acd-rng input'); if (r) { const out = r.parentElement.querySelector('output'); if (out) out.textContent = `${r.value}%`; }
       if (e.target.name === 'fontx') { const h = form.querySelector('[data-dfx]'); if (h) h.textContent = ACDD.fx(e.target.value); }
@@ -38090,11 +38833,12 @@ const ACDD = {
         const k = b.dataset.d;
         if (k === 'font') {
           const fam = await VFU.upload(); if (!fam) return;
-          const sel = form.querySelector('[name="font"]'); if (sel) { sel.innerHTML = String(VTF.options(fam)); sel.value = fam; }
           await VTF.ready([fam]);
+          const fp = form.querySelector('[data-fp]'); if (fp && fp._fp) fp._fp.pick(fam);
         }
         if (k === 'def') {
-          const D = ACD.DEF; ['font', 'fw', 'fontx', 'bg', 'bgOp', 'bgBack', ...ACD_SZ.map((x) => x[0]), ...ACD_INK.map((x) => x[0])].forEach((n) => ACDD.set(form, n, D[n]));
+          const D = ACD.DEF; ['font', 'fw', 'bold', 'fontx', 'bg', 'bgOp', 'bgBack', ...ACD_SZ.map((x) => x[0]), ...ACD_INK.map((x) => x[0])].forEach((n) => ACDD.set(form, n, D[n]));
+          ACDD.set(form, 'ff', '{}'); const fp = form.querySelector('[data-fp]'); if (fp && fp._fp) fp._fp.sync();
           const u = form.querySelector('[data-dbg]'); if (u) u.hidden = true;
         }
         if (o.bg && /^bg[FB]0?$/.test(k)) {
@@ -38106,8 +38850,15 @@ const ACDD = {
         o.change();
       } catch (err) { UI.error(err); }
     });
-  }
+  },
+  /* طابعة هذا الجهاز: تُحفظ فيه لا في القالب، فلا اسم لها في النموذج */
+  dpxSel: () => html`<select class="input" data-dpx aria-label="طابعة هذا الجهاز">${Object.entries(ACD.DPX).map(([k, l]) => html`<option value="${k}"${ACD.dpx() === k ? raw(' selected') : ''}>${l}</option>`)}</select>`
 };
+/* العودة إلى «تطبع الوجهين» تُظهر دليل الإعداد مرة أخرى عند الطباعة التالية */
+document.addEventListener('change', (e) => {
+  const t = e.target; if (!(t instanceof HTMLSelectElement) || !t.matches('[data-dpx]')) return;
+  ACD.setDpx(t.value); if (t.value === 'auto') lsSet('sq_acd_dpx_ok', 0);
+});
 
 Pages.acdTemplate = async () => {
   if (!ACD.canManage()) throw new AppError('تعديل القالب لمن يملك «إدارة قسم البطاقات»');
@@ -38143,7 +38894,7 @@ Pages.acdTemplate = async () => {
       ${sec('معايرة الطابعة', 'sliders', html`<p class="muted small" style="margin-top:0">إن انزاحت الطباعة عن حواف البطاقة أدخل الإزاحة بالمليمتر (موجب = يمين أو أسفل)، ثم اطبع «بطاقة المعايرة»: إطارها الأحمر يجب أن يبعد 1 مم عن الحواف من كل جهة.</p>
         <div class="form-grid acd-calg">${N('fx', 'الأمامي أفقياً (مم)')}${N('fy', 'الأمامي رأسياً (مم)')}${N('bx', 'الخلفي أفقياً (مم)')}${N('by', 'الخلفي رأسياً (مم)')}</div>
         ${UI.field({ name: 'brot', type: 'switch', text: 'قلب الوجه الخلفي 180° (إن خرج مقلوباً عند الطباعة على الوجهين)' }, c0.brot)}
-        <div class="form-grid">${UI.field({ name: 'sides', label: 'الوجه المطبوع افتراضياً', type: 'select', placeholder: false, options: Object.entries(ACD_SIDES).map(([value, label]) => ({ value, label })) }, c0.sides)}</div>
+        <div class="form-grid">${UI.field({ name: 'sides', label: 'الوجه المطبوع افتراضياً', type: 'select', placeholder: false, options: Object.entries(ACD_SIDES).map(([value, label]) => ({ value, label })) }, c0.sides)}<div class="field"><label>طابعة هذا الجهاز</label>${ACDD.dpxSel()}<small class="hint">تُحفظ على هذا الجهاز فقط. مع «وجه واحد» تُطبع الأماميات ثم يُطلب قلب البطاقات لطباعة الخلفيات.</small></div></div>
         <div class="acd-acts"><button type="button" class="btn btn-sm" data-t="cal">${UI.icon('print')} طباعة بطاقة المعايرة</button><button type="button" class="btn btn-ghost btn-sm" data-t="cal4">${UI.icon('paper')} المعايرة على A4</button></div>`)}
       <button type="button" class="btn btn-ghost btn-sm" data-t="reset">${UI.icon('undo')} استعادة نصوص النموذج الأصلية</button>
     </div><aside class="acd-tpv"><div class="acd-tpvi" data-tpv></div><p class="faint small">معاينة ببيانات تجريبية بمقاس CR80 ‏(85.6×54 مم).</p></aside></div>`,
@@ -38155,7 +38906,8 @@ Pages.acdTemplate = async () => {
     } }],
     onMount: (form) => {
       const box = form.querySelector('[data-tpv]');
-      const render = async () => { const c = read(form); await ACD.ready(c); const d = sample(c); box.innerHTML = String(html`<figure>${ACD.face(d, 'front', c)}<figcaption>الأمامي</figcaption></figure><figure>${ACD.face(d, 'back', c)}<figcaption>الخلفي</figcaption></figure>`); const m = form.querySelector('.acd-rkmap'); if (m) m.hidden = c.rankMode === 'exact'; };
+      let tok = 0;
+      const render = async () => { const my = ++tok, c = read(form); await ACD.ready(c); if (my !== tok) return; const d = sample(c); box.innerHTML = String(html`<figure>${ACD.face(d, 'front', c)}<figcaption>الأمامي</figcaption></figure><figure>${ACD.face(d, 'back', c)}<figcaption>الخلفي</figcaption></figure>`); const m = form.querySelector('.acd-rkmap'); if (m) m.hidden = c.rankMode === 'exact'; };
       const later = debounce(render, 160);
       form.addEventListener('input', later); form.addEventListener('change', later);
       ACDD.bind(form, { change: render, bg: st.bg });
@@ -38217,6 +38969,7 @@ Pages.acdReview = async (items, o = {}) => {
       </div>
       <aside class="acd-rvp">
         <div class="acd-rvbar">${multi ? html`<button type="button" class="icon-btn" data-rvgo="-1" aria-label="السابقة">${UI.icon('arrowUp')}</button><span data-rvpos></span><button type="button" class="icon-btn" data-rvgo="1" aria-label="التالية">${UI.icon('arrowUp')}</button>` : ''}<div class="seg acd-rvsd" role="radiogroup" aria-label="الوجه المطبوع">${Object.entries(ACD_SIDES).map(([k, l]) => html`<label><input type="radio" name="sides" value="${k}"${st.sides === k ? raw(' checked') : ''}><span>${l}</span></label>`)}</div></div>
+        <label class="acd-dpx" data-rvdpx${st.sides === 'both' ? '' : raw(' hidden')}>${UI.icon('print')}<span>طابعة هذا الجهاز</span>${ACDD.dpxSel()}</label>
         <div class="acd-tpvi" data-rvpv></div>
         <p class="faint small" data-rvsum></p>
       </aside>
@@ -38241,12 +38994,14 @@ Pages.acdReview = async (items, o = {}) => {
         const sides = ACD_SIDES[(UI.formValues(f).sides)] ? UI.formValues(f).sides : st.sides;
         return { c, sides, items: on.map(([x]) => { const y = { ...x }; delete y.on; return test ? { ...y, ov: ACD.diff(c) } : y; }), save: !test && !!Number(UI.formValues(f).saveDef || 0) };
       };
+      let tok = 0;
       const pvw = async () => {
-        const c = ACDD.read(UI.formValues(form), base); st.c = c; await ACD.ready(c);
+        const my = ++tok, c = ACDD.read(UI.formValues(form), base); await ACD.ready(c); if (my !== tok) return; st.c = c;
         const x = norm(st.rows[st.i] || st.rows[0]), sides = UI.formValues(form).sides || st.sides;
         $r('[data-rvpv]').innerHTML = String(html`${sides !== 'back' ? html`<figure>${ACD.face(x, 'front', c)}<figcaption>الأمامي</figcaption></figure>` : ''}${sides !== 'front' ? html`<figure>${ACD.face(x, 'back', c)}<figcaption>الخلفي</figcaption></figure>` : ''}`);
         const n = st.rows.filter((y) => y.on).length, pg = n * (sides === 'both' ? 2 : 1), d = ACD.diff(c);
-        $r('[data-rvsum]').innerHTML = String(html`${arCount(n, AR_CARD)} · ${ACD_SIDES[sides]}: ${arCount(pg, AR_PAGE)} بمقاس البطاقة${d ? html`<br>${UI.icon('palette')} ${Object.keys(d).length} ${Object.keys(d).length > 10 ? 'تعديلاً' : 'تعديلات'} على تصميم القالب تُحفظ مع ${n > 1 ? 'البطاقات' : 'البطاقة'} لإعادة طباعتها كما هي` : ''}`);
+        const dp = $r('[data-rvdpx]'); if (dp) dp.hidden = sides !== 'both';
+        $r('[data-rvsum]').innerHTML = String(html`${arCount(n, AR_CARD)} · ${ACD_SIDES[sides]}: ${arCount(pg, AR_PAGE)} بمقاس البطاقة${sides === 'both' && ACD.dpx() === 'manual' ? '، على دفعتين: الأماميات ثم الخلفيات بعد قلب البطاقات' : ''}${d ? html`<br>${UI.icon('palette')} ${arCount(Object.keys(d).length, ['تعديل واحد', 'تعديلان', 'تعديلات', 'تعديلاً', 'تعديل'])} على تصميم القالب تُحفظ مع ${n > 1 ? 'البطاقات' : 'البطاقة'} لإعادة طباعتها كما هي` : ''}`);
         const pos = $r('[data-rvpos]'); if (pos) pos.textContent = `${st.i + 1} / ${st.rows.length}`;
         const cnt = $r('[data-rvn]'); if (cnt) cnt.textContent = `(${n} من ${st.rows.length})`;
       };
@@ -38299,6 +39054,8 @@ Pages.acdTicketPrint = async (t) => {
   const hero0 = ACX.hero;
   ACX.hero = function (t) {
     const h = hero0.call(this, t); if (!h || !ACD.can()) return h;
+    /* فُتح البلاغ قبل تحميل سجل البطاقات: يُحمَّل ثم يُعاد رسم البلاغ، فلا يظهر «لم تصدر» لبطاقات صدرت */
+    if (!ACD.loaded) { ACD.refresh().then(() => { if (ACD.loaded) Bus.local('tickets', { id: t.id }); }).catch(() => {}); return h; }
     /* الزر يطبع مباشرة من البلاغ: ويبين كم بقي، أو أن الكل صدر */
     let ppl = []; try { ppl = ACD.fromTicket(t); } catch (_) { ppl = []; }
     const done = ppl.filter((p) => ACD.ofPerson(t, p).length).length, left = ppl.length - done;
@@ -38312,8 +39069,9 @@ Pages.acdTicketPrint = async (t) => {
     const key = ACD.key(p.no || ''); if (!own && (!key || !/\d/.test(key))) return h;
     const nm = normalizeAr(p.name || ''), same = (x) => normalizeAr(x.name || '') === nm;
     const all = own ? [own] : ACD.all.filter((x) => x.key === key).sort((a, b) => b.issuedAt - a.issuedAt), r = own || all.find((x) => x.ticketId === t.id && same(x)) || all.find(same) || all[0]; if (!r) return h;
-    const mine = !!own || (r.ticketId === t.id && same(r)), other = !mine && !same(r);
-    const tag = html`<a class="acx-issued${mine ? '' : other ? ' warn' : ' old'}" href="#/cards?q=${encodeURIComponent(r.number)}">${UI.icon(mine ? 'check' : other ? 'alert' : 'card')}<span>${mine ? 'صدرت بطاقته' : other ? html`هذا الرقم صدرت به بطاقة باسم «${r.name}»` : 'آخر بطاقة له'} <bdi class="ltr">${r.number}</bdi> · ${fmtDate(r.issuedAt)}${!mine && r.status !== 'active' ? ` (${(ACD_ST[r.status] || ACD_ST.active)[0]})` : ''}</span></a>`;
+    const mine = !!own || (r.ticketId === t.id && same(r)), other = !mine && !same(r), voided = mine && r.status === 'void';
+    /* بطاقة الطلب الملغاة لا تُعرض «صادرة»: الشخص عاد إلى المتبقي في زر الطباعة */
+    const tag = html`<a class="acx-issued${voided ? ' old' : mine ? '' : other ? ' warn' : ' old'}" href="#/cards?q=${encodeURIComponent(r.number)}">${UI.icon(voided ? 'x' : mine ? 'check' : other ? 'alert' : 'card')}<span>${voided ? 'أُلغيت بطاقته' : mine ? 'صدرت بطاقته' : other ? html`هذا الرقم صدرت به بطاقة باسم «${r.name}»` : 'آخر بطاقة له'} <bdi class="ltr">${r.number}</bdi> · ${fmtDate(r.issuedAt)}${r.status !== 'active' && !voided ? ` (${(ACD_ST[r.status] || ACD_ST.active)[0]})` : ''}</span></a>`;
     return raw(String(h).replace(/<\/article>\s*$/, `${String(tag)}</article>`));
   };
 }

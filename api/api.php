@@ -1009,7 +1009,7 @@ function strip_user(array $data): array { unset($data['pass']); return $data; }
 /** سجل مستخدم آخر كما يراه الموظف أو شاشة العرض: بلا الرقم العسكري واسم الدخول (وهو الرقم العسكري لمن استُورد) وآخر دخول؛
     ويبقى للفنيين ما يلزم الإسناد التلقائي والتواصل (الفئات والصلاحيات والهاتف) */
 function strip_user_public(array $d): array {
-  unset($d['pass'], $d['militaryNo'], $d['username'], $d['lastLoginAt'], $d['passChangedAt'], $d['mustChangePassword'], $d['imported'], $d['profilePending'], $d['selfEditLock']);
+  unset($d['pass'], $d['militaryNo'], $d['username'], $d['lastLoginAt'], $d['passChangedAt'], $d['mustChangePassword'], $d['pwTemp'], $d['imported'], $d['profilePending'], $d['selfEditLock']);
   if (!in_array($d['role'] ?? '', ['technician', 'support_manager', 'supervisor'], true)) unset($d['phone'], $d['email'], $d['extraPerms'], $d['deniedPerms'], $d['categories']);
   return $d;
 }
@@ -1797,9 +1797,10 @@ case 'passwd': {
   $self = $tid === (string) $user['id'];
   $next = (string) ($b['next'] ?? '');
   if ($self) {
-    /* عند الإلزام بالتغيير (أول دخول وسياسة الإلزام مفعّلة) تكفي الجلسة التي فُتحت بكلمة المرور المؤقتة للتو؛
+    /* عند الإلزام بالتغيير (كلمة عُيّنت «مؤقتة»، أو علامة قديمة وسياسة الإلزام مفعّلة) تكفي الجلسة التي فُتحت بها للتو؛
        وفي غير ذلك تُطلب كلمة المرور الحالية دائماً */
-    if (!(pw_force() && !empty($target['mustChangePassword'])) && !verify_password((string) ($b['current'] ?? ''), $target['pass'] ?? null)) fail('كلمة المرور الحالية غير صحيحة', 403);
+    $forced = !empty($target['pwTemp']) || (pw_force() && !empty($target['mustChangePassword']));
+    if (!$forced && !verify_password((string) ($b['current'] ?? ''), $target['pass'] ?? null)) fail('كلمة المرور الحالية غير صحيحة', 403);
     if (($e = pw_policy($next)) !== null) fail($e);
     if (verify_password($next, $target['pass'] ?? null)) fail('اختر كلمة مرور مختلفة عن الحالية');
     $must = 0;
@@ -1809,10 +1810,12 @@ case 'passwd': {
     if (!can_set_password($user, $target)) fail('لا تملك صلاحية تغيير كلمة مرور هذا الحساب', 403);
     $next = trim($next);
     if (pw_len($next) < 6) fail('كلمة المرور 6 أحرف على الأقل');
-    $must = pw_force() && !is_sys_account($target, $tid) && !empty($b['mustChange']) ? 1 : 0;
+    /* «مؤقتة» أو «ثابتة» يختارها من يعيّن الكلمة صراحة، فتسري ولو كانت سياسة الإلزام العامة موقوفة */
+    $must = !is_sys_account($target, $tid) && !empty($b['mustChange']) ? 1 : 0;
   }
   $t = now_ms();
   $target['pass'] = make_pass($next); $target['mustChangePassword'] = $must; $target['updatedAt'] = $t; $target['passChangedAt'] = $t;
+  if ($must) $target['pwTemp'] = 1; else unset($target['pwTemp']);
   $pdo = db(); $pdo->beginTransaction();
   try {
     $rev = bump_rev();
@@ -1833,7 +1836,7 @@ case 'passwd_bulk': {
   $items = is_array($b['items'] ?? null) ? $b['items'] : [];
   if (!$items) fail('لم تُحدد الحسابات');
   if (count($items) > 300) fail('الدفعة كبيرة جداً، أرسلها على دفعات');
-  $mustReq = pw_force() && !empty($b['mustChange']);
+  $mustReq = !empty($b['mustChange']);
   $pdo = db(); $t = now_ms(); $done = []; $denied = [];
   $pdo->beginTransaction();
   try {
@@ -1852,6 +1855,7 @@ case 'passwd_bulk': {
       $salt = random_bytes(16);
       $target['pass'] = ['algo' => 'pbkdf2-sha256', 'iter' => 10000, 'salt' => bin2hex($salt), 'hash' => bin2hex(hash_pbkdf2('sha256', $next, $salt, 10000, 32, true))];
       $target['mustChangePassword'] = $mustReq && !is_sys_account($target, $tid) ? 1 : 0; $target['updatedAt'] = $t; $target['passChangedAt'] = $t;
+      if ($target['mustChangePassword']) $target['pwTemp'] = 1; else unset($target['pwTemp']);
       $upd->execute([$rev, $t, json_encode($target, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), $tid]);
       $kill->execute([$tid]);
       $done[] = $tid;
@@ -2090,9 +2094,11 @@ case 'push': {
         $data = $op['data'] ?? null;
         if ($store === 'users' && is_array($data) && $cur && !(int) $cur['deleted']) {
           $old = json_decode($cur['data'], true) ?: [];
-          /* كلمة المرور لا تتغير إلا عبر passwd: نسخة قديمة محفوظة في متصفح ما لا تعيد كلمة مرور سابقة */
+          /* كلمة المرور ونوعها (مؤقتة) لا يتغيران إلا عبر passwd: نسخة قديمة محفوظة في متصفح ما لا تعيد كلمة مرور سابقة،
+             ولا يُسقط صاحب الحساب إلزامه بالتغيير بكتابة سجله */
           if (isset($old['pass'])) $data['pass'] = $old['pass']; else unset($data['pass']);
           if (isset($old['passChangedAt'])) $data['passChangedAt'] = $old['passChangedAt'];
+          if (!empty($old['pwTemp'])) $data['pwTemp'] = 1; else unset($data['pwTemp']);
         }
         $json = null;
         if (!$deleted && $store !== 'users' && is_array($orig) && $allowed === $orig) { $oo = $objOps[$op['__oi'] ?? -1] ?? null; if (is_object($oo) && isset($oo->data) && is_object($oo->data)) $json = json_encode($oo->data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); }
