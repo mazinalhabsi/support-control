@@ -266,7 +266,7 @@ function survey_private_rows(array $rows, array $user): array {
  * كان كل جهاز يستلم نسخة كاملة من قاعدة البيانات (كل البلاغات والمحادثات والإشعارات وسجل النشاط)،
  * فتكبر قاعدة كل جهاز بلا حد ويعيد كل جهاز رسم صفحاته مع كل تغيير في أي مكان.
  */
-const SELF_SKIP = ['activity', 'worklog', 'workFolders', 'workItems', 'movements', 'stock', 'deptStock', 'unitStock', 'workstations', 'backups', 'handles', 'extmaint', 'mtrack', 'vault', 'noteGroups', 'noteReads', 'leaves'];
+const SELF_SKIP = ['activity', 'worklog', 'workFolders', 'workItems', 'movements', 'stock', 'deptStock', 'unitStock', 'workstations', 'backups', 'handles', 'extmaint', 'mtrack', 'vault', 'noteGroups', 'noteReads', 'leaves', 'accessCards'];
 /*
  * الموظف الذي مُنح صلاحيات إضافية: ما تحتاجه صلاحياته من الجداول كاملاً، وبقية البيانات له وحده كأي موظف.
  * كان يُعامل كالفنيين فيستلم جهازه بلاغات الجميع واستفساراتهم وإشعاراتهم وسجل النشاط، ولو مُنح صلاحية صغيرة مثل كتابة المقالات.
@@ -286,6 +286,8 @@ function pull_full(array $u): array {
   $grant(['maint.work'], ['maintenance', 'assets']);
   $grant(['vault.read', 'vault.manage'], ['vault', 'noteGroups', 'noteReads']);
   $grant(['leaves', 'leaves.manage'], ['leaves']);
+  /* بطاقات الدخول والخروج الصادرة: لمن يصدرها أو يدير قسمها */
+  $grant(['cards', 'cards.manage'], ['accessCards']);
   $grant(['surveys.manage', 'reports'], ['surveyResponses', 'surveyMarks']);
   $grant(['org.manage'], ['orgLog']);
   return $full;
@@ -942,7 +944,7 @@ function server_empty(): bool { return !(bool) db()->query("SELECT 1 FROM docs W
 const SETUP_LOCAL_MSG = 'الخادم جديد ولم يُجهَّز بعد. افتح النظام أول مرة من جهاز الخادم نفسه (http://localhost/…)، أو اسمح بالتجهيز من أي جهاز بالإعداد allow_remote_setup في config.php';
 
 /** العدادات التي تحجزها الواجهة. غيرها لا يُنشأ (كان يمكن إنشاء عدادات بلا حد أو القفز بأرقام البلاغات) */
-const SEQ_NAMES = ['ticket', 'item', 'loan', 'voucher', 'extmaint', 'mtrack'];
+const SEQ_NAMES = ['ticket', 'item', 'loan', 'voucher', 'extmaint', 'mtrack', 'card'];
 
 /** هل يحق لصاحب نطاق «بياناته فقط» تنزيل هذا الملف؟ ما رفعه بنفسه، أو مرفق بلاغ هو صاحبه */
 function file_visible(array $u, string $fid, array $row): bool {
@@ -1017,8 +1019,8 @@ const TECH_PERMS = ['dashboard', 'tickets.view', 'tickets.create', 'tickets.work
 function role_perms(string $role): array {
   switch ($role) {
     case 'department': return ['dashboard', 'tickets.view', 'tickets.create', 'kb.read', 'forms', 'profile', 'notifications'];
-    case 'technician': return array_merge(TECH_PERMS, ['vault.read', 'vault.manage', 'maint.work', 'leaderboard', 'leaves']);
-    case 'support_manager': return array_merge(TECH_PERMS, ['reports', 'worklog.all', 'works', 'vault.read', 'vault.manage', 'extmaint.read', 'extmaint.manage', 'maint.work', 'leaderboard', 'leaves', 'leaves.manage']);
+    case 'technician': return array_merge(TECH_PERMS, ['vault.read', 'vault.manage', 'maint.work', 'leaderboard', 'leaves', 'cards']);
+    case 'support_manager': return array_merge(TECH_PERMS, ['reports', 'worklog.all', 'works', 'vault.read', 'vault.manage', 'extmaint.read', 'extmaint.manage', 'maint.work', 'leaderboard', 'leaves', 'leaves.manage', 'cards', 'cards.manage']);
     case 'supervisor': return ['*'];
     case 'monitor': return ['monitor'];
   }
@@ -1308,6 +1310,14 @@ function authorize(array $user, string $store, ?array $old, $new, bool $deleted)
     case 'leaves': return leave_write($user, $old, $new, $deleted);
     /* قسم الإرسال إلى الصيانة: الكتابة لمن يملك إدارته فقط، والعرض وحده لا يكتب شيئاً */
     case 'mtrack': return can($user, 'mtrack.manage') ? $new : null;
+    /* بطاقات الدخول والخروج: الإصدار والطباعة وإعادة الطباعة لمن يملك «إصدار البطاقات»، والحذف النهائي لمن يدير القسم.
+       رقم البطاقة ووقت إصدارها ومُصدرها لا تتغير بعد الإنشاء */
+    case 'accessCards': {
+      if (!can_any($user, ['cards', 'cards.manage'])) return null;
+      if ($deleted) return can($user, 'cards.manage') ? $new : null;
+      if ($old) return keep_fields($data, $old, ['number', 'issuedAt', 'issuedBy', 'createdAt']);
+      return $new;
+    }
     /* الملاحظات: الإضافة والتعديل لمن يملك «إضافة الملاحظات وتعديلها» ويرى الملاحظة. من يرى الملاحظة يعدّل محتواها (مثل إنجاز مهمة)،
        ومن يراها ومدتها وكاتبها لا يغيّرها إلا كاتبها. والحذف لكاتبها (وللمشرف) */
     case 'vault': {
@@ -1390,6 +1400,8 @@ function authorize(array $user, string $store, ?array $old, $new, bool $deleted)
       if ($key === 'ratingcfg') return can_any($user, ['settings', 'ratings.manage']) ? $new : null;
       if ($key === 'xmcfg') return can_any($user, ['settings', 'extmaint.manage']) ? $new : null;
       if ($key === 'mtcfg') return can_any($user, ['settings', 'mtrack.manage']) ? $new : null;
+      /* قالب بطاقة الدخول والخروج (النصوص والشعار ومعايرة الطابعة) */
+      if ($key === 'cardcfg') return can_any($user, ['settings', 'cards.manage']) ? $new : null;
       if ($key === 'navnames') return can_any($user, ['settings', 'nav.manage']) ? $new : null;
       if ($key === 'invkits') return can_any($user, ['settings', 'inventory.manage']) ? $new : null;
       /* ترتيب الطابعات وأحبارها في «تصفح المخزن» */
@@ -2240,6 +2252,7 @@ case 'wipe': {
     'announcements' => ['announcements'],
     'extmaint' => ['extmaint'],
     'mtrack' => ['mtrack'],
+    'cards' => ['accessCards'],
     'vault' => ['vault', 'noteGroups', 'noteReads'],
     'leaves' => ['leaves'],
     'org' => ['departments', 'deptUnits', 'locations', 'orgLog'],
@@ -2248,7 +2261,7 @@ case 'wipe': {
     'forms' => ['forms'],
     'activity' => ['activity'],
   ];
-  $seqOf = ['tickets' => ['seq:ticket'], 'inventory' => ['seq:item', 'seq:loan', 'seq:voucher'], 'extmaint' => ['seq:extmaint'], 'mtrack' => ['seq:mtrack']];
+  $seqOf = ['tickets' => ['seq:ticket'], 'inventory' => ['seq:item', 'seq:loan', 'seq:voucher'], 'extmaint' => ['seq:extmaint'], 'mtrack' => ['seq:mtrack'], 'cards' => ['seq:card']];
   $pick = array_values(array_intersect(array_keys($groups), array_map('strval', (array) ($b['groups'] ?? []))));
   $userIds = array_values(array_filter(array_map('strval', (array) ($b['userIds'] ?? []))));
   $users = !empty($b['users']) || $userIds;

@@ -37289,5 +37289,753 @@ document.addEventListener('click', (e) => {
   try { CIMP.xl(A, CIMP.lastRes && CIMP.lastRes.A === A ? CIMP.lastRes.res : null); UI.toast('نُزّل كشف المقارنة'); } catch (er) { UI.error(er); }
 });
 
+/* ══════════ الجولة 107: قسم «بطاقات الدخول والخروج» — الإصدار والطباعة على طابعة البطاقات، وسجل البطاقات الصادرة ══════════
+   - البطاقة بمقاس CR80 (85.6×54 مم) كالنموذج المعتمد: الوجه الأمامي بالشعار والجهة والبيانات ورمز QR يحمل الرقم العسكري
+     كما يُطبع (p228383 في النموذج)، والخلفي بالشعار والجهة والتنبيه. القالب ونصوصه وشعاره وخطه قابلة للتعديل.
+   - الطباعة من المتصفح مباشرة على طابعة البطاقات (FARGO DTC4500e): صفحة بمقاس البطاقة لكل وجه (الأمامي ثم الخلفي)،
+     فتطبع الطابعة الوجهين حين تُفعَّل «الطباعة على الوجهين» في إعدادها. ومعايرة للإزاحة وقلب الخلفي، وتجربة على A4.
+   - كل بطاقة تُحفظ في سجل برقم (CRD-السنة-التسلسل): لمن، ومن أصدرها ومتى ولماذا، وكل مرة أعيدت طباعتها وسببها.
+   - البحث في السجل بالاسم أو الرقم العسكري أو رقم البطاقة أو الإدارة أو الطلب، أو بمسح رمز البطاقة بالقارئ.
+   - إصدار بطاقة لمن له بطاقة سارية يستبدلها تلقائياً، فلا تبقى بطاقتان ساريتان لرقم عسكري واحد.
+   - طلب «بطاقات الدخول والخروج»: زره يفتح القسم بأشخاص الطلب في قائمة الطباعة، وتظهر في الطلب البطاقة الصادرة لكل شخص.
+   - رمز QR يُولَّد داخل المنصة (بلا مكتبات ولا اتصال خارجي). */
+/* ── رمز QR داخل المنصة: ترميز بايت (UTF-8)، تصحيح أخطاء L/M/Q/H، الإصدارات 1–40، واختيار القناع الأفضل.
+   لا يحتاج مكتبة ولا اتصالاً بالإنترنت، فيعمل على شبكة الأكاديمية الداخلية ── */
+const QRC = (() => {
+  const EC = {
+    L: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+    Q: [-1, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    H: [-1, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
+  };
+  const NB = {
+    L: [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
+    M: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
+    Q: [-1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
+    H: [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81]
+  };
+  const FB = { L: 1, M: 0, Q: 3, H: 2 };
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 0xff; };
+  const divisor = (deg) => { const r = new Array(deg).fill(0); r[deg - 1] = 1; let root = 1; for (let i = 0; i < deg; i++) { for (let j = 0; j < r.length; j++) { r[j] = mul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; };
+  const remainder = (data, div) => { const r = div.map(() => 0); for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); } return r; };
+  const rawMods = (v) => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
+  const dataCw = (v, e) => Math.floor(rawMods(v) / 8) - EC[e][v] * NB[e][v];
+  const alignPos = (v) => { if (v === 1) return []; const n = Math.floor(v / 7) + 2, size = v * 4 + 17, step = Math.floor((v * 8 + n * 3 + 5) / (n * 4 - 4)) * 2, r = [6]; for (let p = size - 7; r.length < n; p -= step) r.splice(1, 0, p); return r; };
+  const MASKS = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0, (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0];
+  const penalty = (M, n) => {
+    let p = 0, dark = 0;
+    const rows = [], cols = [];
+    for (let y = 0; y < n; y++) { let r = '', c = ''; for (let x = 0; x < n; x++) { r += M[y][x] ? '1' : '0'; c += M[x][y] ? '1' : '0'; if (M[y][x]) dark++; } rows.push(r); cols.push(c); }
+    for (const s of [...rows, ...cols]) {
+      for (const m of s.match(/0{5,}|1{5,}/g) || []) p += m.length - 2;
+      for (const pat of ['10111010000', '00001011101']) { let i = s.indexOf(pat); while (i >= 0) { p += 40; i = s.indexOf(pat, i + 1); } }
+    }
+    for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) { const c = M[y][x]; if (c === M[y][x + 1] && c === M[y + 1][x] && c === M[y + 1][x + 1]) p += 3; }
+    return p + Math.floor(Math.abs((dark * 100) / (n * n) - 50) / 5) * 10;
+  };
+  function encode(text, ecl = 'M') {
+    const e = EC[ecl] ? ecl : 'M', bytes = [...new TextEncoder().encode(String(text))];
+    let v = 1; for (; v <= 40; v++) if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= dataCw(v, e) * 8) break;
+    if (v > 40) throw new Error('qr: data too long');
+    const cap = dataCw(v, e) * 8, bits = [], put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach((b) => put(b, 8));
+    put(0, Math.min(4, cap - bits.length)); put(0, (8 - (bits.length % 8)) % 8);
+    for (let pb = 0xec; bits.length < cap; pb ^= 0xec ^ 0x11) put(pb, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+    const nb = NB[e][v], el = EC[e][v], rawCw = Math.floor(rawMods(v) / 8), nShort = nb - (rawCw % nb), sLen = Math.floor(rawCw / nb), div = divisor(el), blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) { const d = data.slice(k, k + sLen - el + (i < nShort ? 0 : 1)); k += d.length; const ec = remainder(d, div); if (i < nShort) d.push(0); blocks.push(d.concat(ec)); }
+    const all = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== sLen - el || j >= nShort) all.push(b[i]); });
+    const size = v * 4 + 17, M = [...Array(size)].map(() => new Array(size).fill(false)), F = [...Array(size)].map(() => new Array(size).fill(false));
+    const set = (x, y, d) => { M[y][x] = d; F[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    [[3, 3], [size - 4, 3], [3, size - 4]].forEach(([x, y]) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)), xx = x + dx, yy = y + dy; if (xx >= 0 && xx < size && yy >= 0 && yy < size) set(xx, yy, d !== 2 && d !== 4); } });
+    const ap = alignPos(v), na = ap.length;
+    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) { if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ap[i] + dx, ap[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+    const fmt = (mask) => {
+      const d = (FB[e] << 3) | mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412, g = (i) => ((b >>> i) & 1) !== 0;
+      for (let i = 0; i <= 5; i++) set(8, i, g(i));
+      set(8, 7, g(6)); set(8, 8, g(7)); set(7, 8, g(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, g(i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, g(i));
+      for (let i = 8; i < 15; i++) set(8, size - 15 + i, g(i));
+      set(8, size - 8, true);
+    };
+    fmt(0);
+    if (v >= 7) { let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25); const b = (v << 12) | r; for (let i = 0; i < 18; i++) { const bit = ((b >>> i) & 1) !== 0, a = size - 11 + (i % 3), c = Math.floor(i / 3); set(a, c, bit); set(c, a, bit); } }
+    let bi = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!F[y][x] && bi < all.length * 8) { M[y][x] = ((all[bi >>> 3] >>> (7 - (bi & 7))) & 1) !== 0; bi++; }
+      }
+    }
+    const apply = (m) => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!F[y][x] && MASKS[m](x, y)) M[y][x] = !M[y][x]; };
+    let best = 0, bestP = Infinity;
+    for (let m = 0; m < 8; m++) { apply(m); fmt(m); const p = penalty(M, size); if (p < bestP) { bestP = p; best = m; } apply(m); }
+    apply(best); fmt(best);
+    return { size, M, version: v, ecl: e, mask: best };
+  }
+  const cache = new Map();
+  /* SVG بمربعات متصلة أفقياً (ملف صغير وحواف حادة عند الطباعة) وهامش أبيض حول الرمز */
+  function svg(text, ecl = 'M', quiet = 1) {
+    const k = `${ecl}|${quiet}|${text}`; if (cache.has(k)) return cache.get(k);
+    const q = encode(text, ecl), n = q.size + quiet * 2; let d = '';
+    for (let y = 0; y < q.size; y++) for (let x = 0; x < q.size; x++) { if (!q.M[y][x]) continue; let w = 1; while (x + w < q.size && q.M[y][x + w]) w++; d += `M${x + quiet} ${y + quiet}h${w}v1h-${w}z`; x += w - 1; }
+    const out = `<svg class="qrc" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+    if (cache.size > 400) cache.clear(); cache.set(k, out); return out;
+  }
+  return { encode, svg, info: (text, ecl = 'M') => { const q = encode(text, ecl); return { version: q.version, size: q.size, ecl: q.ecl, mask: q.mask }; } };
+})();
+
+/* ── بيانات القسم ── */
+DB.SCHEMA.accessCards = { key: 'id', idx: { key: 'key', status: 'status', issuedAt: 'issuedAt', ticketId: 'ticketId' } };
+SYNC_SCOPED.push('accessCards');
+STORE_EVENTS.accessCards = ['cards'];
+{ const g = WIPE_GROUPS.find((x) => x[0] === 'cards'); if (!g) WIPE_GROUPS.splice(Math.max(0, WIPE_GROUPS.findIndex((x) => x[0] === 'vault')), 0, ['cards', 'بطاقات الدخول والخروج الصادرة وسجل طباعتها', 'card', ['accessCards']]); }
+/* الصلاحيتان: الإصدار (للفنيين والإداريين افتراضياً، ويمكن حجبها عن أي منهم) والإدارة (القالب والمعايرة والحذف) */
+PERM_GROUPS.push({ title: 'بطاقات الدخول والخروج', icon: 'card', items: [
+  ['cards', 'إصدار بطاقات الدخول والخروج', 'إصدار البطاقة وطباعتها على طابعة البطاقات، والبحث في البطاقات الصادرة وإعادة طباعتها'],
+  ['cards.manage', 'إدارة قسم البطاقات', 'تعديل قالب البطاقة ونصوصها وشعارها ومعايرة الطابعة، وحذف البطاقات من السجل']] });
+['cards', 'cards.manage'].forEach((k) => { PERM_KEYS.add(k); });
+PERM_LABEL.cards = 'إصدار بطاقات الدخول والخروج'; PERM_LABEL['cards.manage'] = 'إدارة قسم البطاقات';
+PERMS.technician.push('cards'); PERMS.support_manager.push('cards', 'cards.manage');
+try { PERM_PRESETS.push({ id: 'cards', label: 'إصدار بطاقات الدخول والخروج', icon: 'card', perms: ['cards'] }); } catch (_) { /* لا قوالب */ }
+
+const AR_PAGE = ['صفحة واحدة', 'صفحتان', 'صفحات', 'صفحة', 'صفحة'];
+const AR_CARD = ['بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة', 'بطاقة'];
+const ACD_WHY = { new: ['إصدار جديد', 'teal', 'plus'], lost: ['بدل فاقد', 'red', 'alert'], damaged: ['بدل تالف', 'amber', 'refresh'], renew: ['تجديد', 'sky', 'clock'], promo: ['ترقية', 'violet', 'shield'], data: ['تصحيح بيانات', 'slate', 'edit'] };
+const ACD_ST = { active: ['سارية', 'green', 'check'], replaced: ['استُبدلت', 'slate', 'swap'], void: ['ملغاة', 'red', 'x'] };
+const ACD_RP = ['خطأ في الطباعة', 'بدل فاقد', 'بدل تالف', 'نسخة إضافية'];
+const ACD_SIDES = { both: 'الوجهان', front: 'الأمامي فقط', back: 'الخلفي فقط' };
+const ACD_FONTS = [['Noto Kufi Arabic', 'كوفي (الأقرب لخط النموذج)'], ['Alexandria', 'Alexandria'], ['Readex Pro', 'Readex Pro'], ['Noto Sans Arabic', 'Noto Sans Arabic'], ['Vazirmatn', 'Vazirmatn']];
+const ACD_ECL = [['L', 'منخفض (7%)'], ['M', 'متوسط (15%) — كالنموذج'], ['Q', 'عالٍ (25%)'], ['H', 'الأعلى (30%)']];
+/* فئة الرتبة كما في النموذج («ضابط صف»)، ويمكن تغيير ما يُطبع لكل رتبة من القالب */
+const ACD_RCAT = [[/^(فريق|لواء|عميد|عقيد|مقدم|رائد|نقيب|ملازم)/, 'ضابط'], [/^(وكيل|رقيب|عريف|نائب عريف)/, 'ضابط صف'], [/^(شرطي|جندي|فرد)/, 'فرد'], [/^(مدني|موظف)/, 'مدني']];
+const ACD_TKIND = { 'إصدار بطاقة جديدة': 'new', 'بدل فاقد': 'lost', 'بدل تالف': 'damaged', 'تجديد بطاقة منتهية': 'renew', 'تم الترقية': 'promo' };
+
+const ACD = {
+  DEF: {
+    ar1: 'سلطنة عمان', ar2: 'شرطة عمان السلطانية', en1: 'Sultanate Of Oman', en2: 'Royal Oman Police', lNo: 'الرقم العسكري', lRank: 'الرتبة', lName: 'الإسم',
+    b1: 'شرطة عمان السلطانية', b2: 'أكاديمية السلطان قابوس لعلوم الشرطة', warnT: 'تنبيه:', warn: 'يمنع منعاً باتاً نسخ هذه البطاقة لأي غرض وعلى من يعثر عليها تسليمها إلى أقرب مركز شرطة',
+    prefix: 'p', ecl: 'M', font: 'Noto Kufi Arabic', ink: '#1b2a6e', pattern: 1, logo: '', rankMode: 'cat', rankMap: {}, fx: 0, fy: 0, bx: 0, by: 0, brot: 0, sides: 'both'
+  },
+  cfg() {
+    const c = { ...ACD.DEF, ...(Data.c.cardCfg || {}) };
+    if (!ACD_FONTS.some(([f]) => f === c.font)) c.font = ACD.DEF.font;
+    if (!['L', 'M', 'Q', 'H'].includes(c.ecl)) c.ecl = 'M';
+    if (!/^#[0-9a-f]{6}$/i.test(c.ink || '')) c.ink = ACD.DEF.ink;
+    if (!ACD_SIDES[c.sides]) c.sides = 'both';
+    c.rankMap = c.rankMap && typeof c.rankMap === 'object' && !Array.isArray(c.rankMap) ? c.rankMap : {};
+    ['fx', 'fy', 'bx', 'by'].forEach((k) => { c[k] = clamp(Number(c[k]) || 0, -8, 8); });
+    return c;
+  },
+  async load() { try { const r = await DB.get('meta', 'cardcfg'); Data.c.cardCfg = (r && r.value) || {}; } catch (_) { /* الافتراضي */ } return ACD.cfg(); },
+  async saveCfg(v) { await DB.put('meta', { key: 'cardcfg', value: v }); Data.c.cardCfg = v; await Data.log('update', 'settings', 'cardcfg', 'قالب بطاقة الدخول والخروج'); Bus.emit('cards', {}); },
+  can: () => !!Auth.user && Auth.can('cards|cards.manage'),
+  canManage: () => !!Auth.user && Auth.can('cards.manage|settings'),
+  font: (c) => `'${c.font}','IBM Plex Sans Arabic','Noto Sans Arabic',sans-serif`,
+  /* مفتاح المقارنة: الأرقام بعد حذف البادئة الحرفية (p228383 و228383 شخص واحد) */
+  key(code) { const s = latinDigits(code).toLowerCase().replace(/[^a-z0-9]/g, ''); return s.replace(/^[a-z]+(?=\d)/, '') || s; },
+  codeOf(mil, c = ACD.cfg()) { const s = latinDigits(mil).replace(/[\s\-_.\/\\]+/g, ''); if (!s) return ''; return /^[a-z]/i.test(s) ? s : `${c.prefix || ''}${s}`; },
+  rankCat(name) { const n = String(name || '').trim(); for (const [re, t] of ACD_RCAT) if (re.test(n)) return t; return n; },
+  rankRec(v) { const all = Data.list('ranks'), n = normalizeAr(v || ''); return all.find((x) => x.id === v) || (n ? all.find((x) => normalizeAr(x.name) === n) : null) || null; },
+  rankOf(v, c = ACD.cfg()) {
+    const r = ACD.rankRec(v), name = r ? r.name : String(v || '').trim(); if (!name) return '';
+    if (c.rankMode === 'exact') return name;
+    const m = r ? String(c.rankMap[r.id] || '').trim() : ''; return m || ACD.rankCat(name);
+  },
+  async nextNumber() {
+    try { if (Sync.on) await Sync.reserve('card'); } catch (_) { /* يكمل محلياً */ }
+    const rec = (await DB.get('meta', 'seq:card')) || { value: 0 }, seq = Number(rec.value || 0) + 1;
+    await DB.put('meta', { key: 'seq:card', value: seq });
+    return `CRD-${new Date().getFullYear()}-${pad(seq, 5)}`;
+  },
+  /* نسخة في الذاكرة لما يحتاجه البلاغ وغيره دون انتظار */
+  all: [],
+  async refresh() { try { ACD.all = ACD.can() ? await DB.getAll('accessCards') : []; } catch (_) { ACD.all = []; } return ACD.all; },
+  activeOf: (key, except = '') => ACD.all.filter((r) => r.status === 'active' && r.key === key && r.id !== except),
+  text: (r) => [r.number, r.name, r.rank, r.code, r.key, Data.nameOf('departments', r.departmentId, ''), r.ticketNo, Data.userName(r.issuedBy), (ACD_WHY[r.reason] || [''])[0], r.note].filter(Boolean).join(' '),
+  /* ── الشعار: يُقص الهامش الشفاف حوله ليتوسط البطاقة ── */
+  logoSrc: '',
+  async crop(src) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+    const w = img.naturalWidth, h = img.naturalHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 10 && !(d[i] > 246 && d[i + 1] > 246 && d[i + 2] > 246)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+    if (x1 < 0 || (x0 === 0 && y0 === 0 && x1 === w - 1 && y1 === h - 1)) return src;
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+    return o.toDataURL('image/png');
+  },
+  async prepLogo() { if (!ACD.logoSrc && ASSETS.logo) { try { ACD.logoSrc = await ACD.crop(ASSETS.logo); } catch (_) { ACD.logoSrc = ASSETS.logo; } } return ACD.logoSrc; },
+  logo: (c) => c.logo || ACD.logoSrc || ASSETS.logo,
+  async ready(c = ACD.cfg()) {
+    await ACD.prepLogo();
+    if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load(`700 20px '${c.font}'`, 'سلطنة Oman'), document.fonts.load(`400 20px '${c.font}'`, 'سلطنة Oman')]), new Promise((r) => setTimeout(r, 2200))]).catch(() => {});
+  },
+  /* قياس النص بالخط نفسه: كل سطر يُصغَّر ليتسع لمكانه بدل أن يخرج عن البطاقة */
+  _g: null,
+  tw(text, c, wt = 700) { const g = ACD._g || (ACD._g = document.createElement('canvas').getContext('2d')); g.font = `${wt} 100px ${ACD.font(c)}`; return g.measureText(String(text || '')).width / 100; },
+  fs(text, size, max, c, wt = 700) { const w = ACD.tw(text, c, wt) * size; return w > max * 0.97 ? Math.max(size * 0.5, (size * max * 0.97) / w) : size; },
+  n: (v) => Math.round(v * 100) / 100,
+  lns(arr, size, max, c, dir = 'rtl') { const t = arr.map((x) => String(x || '').trim()).filter(Boolean); if (!t.length) return ''; const s = ACD.n(Math.min(...t.map((x) => ACD.fs(x, size, max, c)))); return t.map((x) => html`<b dir="${dir}" style="font-size:calc(var(--u)*${s})">${x}</b>`); },
+  ln(text, size, max, c, dir = 'rtl') { const t = String(text || '').trim(); if (!t) return ''; return html`<b dir="${dir}" style="font-size:calc(var(--u)*${ACD.n(ACD.fs(t, size, max, c))})">${t}</b>`; },
+  kv(label, val, c, ltr, wrap) {
+    const B = 2.75, M = 52, k = String(label || '').trim().replace(/[:：]\s*$/, ''), v = String(val || '').trim(), wq = (k ? ACD.tw(`${k}: `, c) : 0) + ACD.tw(v, c) * (ltr ? 1.2 : 1), s = ACD.n(wq * B > M * 0.97 ? Math.max(B * 0.5, (M * 0.97) / wq) : B);
+    if (wrap && s < B * 0.8 && /\s/.test(v)) {
+      const w = v.split(/\s+/), kw = k ? ACD.tw(`${k}: `, c) : 0; let best = null;
+      for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(kw + ACD.tw(a, c), ACD.tw(b, c)); if (!best || m < best[0]) best = [m, a, b]; }
+      const s2 = ACD.n(Math.max(B * 0.5, Math.min(B * 0.92, (M * 0.97) / best[0])));
+      if (s2 > s * 1.1) return html`<p class="w2" style="font-size:calc(var(--u)*${s2})"><span>${k ? html`<span class="k">${k}:</span> ` : ''}<span class="v">${best[1]}</span></span><span class="v" style="padding-inline-start:calc(var(--u)*${ACD.n(kw * s2)})">${best[2]}</span></p>`;
+    }
+    return html`<p style="font-size:calc(var(--u)*${s})">${k ? html`<span class="k">${k}:</span> ` : ''}${ltr ? html`<bdi class="v c" dir="ltr">${v}</bdi>` : html`<span class="v">${v}</span>`}</p>`;
+  },
+  bg(side) {
+    const L = side === 'back' ? 'M235 0L856 560M856 60L370 540M0 290L250 540M0 130L130 0M590 0L856 270' : 'M330 0L856 520M856 40L355 540M0 225L315 540M0 470L70 540M610 0L856 245';
+    const D = side === 'back' ? [[630, 255, 175], [185, 385, 125], [770, 485, 95], [420, 55, 85]] : [[645, 290, 165], [780, 470, 100], [150, 115, 95], [470, 505, 72]];
+    return `<svg class="acd-bg" viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true">${D.map(([x, y, r], i) => `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z" fill="${i % 2 ? '#f2f3f6' : '#eceef2'}"/>`).join('')}<path d="${L}" fill="none" stroke="#bcc1c9" stroke-width="2.2" stroke-opacity=".75"/></svg>`;
+  },
+  front(d, c) {
+    const code = String(d.code || '').trim();
+    let qr = ''; try { qr = code ? QRC.svg(code, c.ecl) : ''; } catch (_) { qr = ''; }
+    return html`<div class="acd-ar">${ACD.lns([c.ar1, c.ar2], 2.45, 25.5, c)}</div>
+      <img class="acd-logo" src="${ACD.logo(c)}" alt="">
+      <div class="acd-en">${ACD.lns([c.en1, c.en2], 2.7, 28, c, 'ltr')}</div>
+      <div class="acd-qr">${qr ? raw(qr) : html`<i class="acd-qr0">QR</i>`}</div>
+      <div class="acd-dl">${ACD.kv(c.lNo, code, c, true)}${ACD.kv(c.lRank, d.rank, c)}${ACD.kv(c.lName, d.name, c, false, true)}</div>`;
+  },
+  back(c) {
+    const w = String(c.warn || '').trim(), t = String(c.warnT || '').trim(), tw = t ? ACD.tw(t, c) : 0, ww = ACD.tw(w, c), ws = ACD.n(Math.max(1.4, Math.min(2.35, (1.8 * (60 - 1.1)) / (ww + 1.8 * tw || 1))));
+    return html`<img class="acd-blogo" src="${ACD.logo(c)}" alt="">
+      <div class="acd-bt">${ACD.lns([c.b1, c.b2], 2.6, 74, c)}</div>
+      ${w || t ? html`<div class="acd-warn" style="font-size:calc(var(--u)*${ws})">${t ? html`<b>${t}</b>` : ''}<p>${w}</p></div>` : ''}`;
+  },
+  /* وجه البطاقة: الوحدة --u مليمتر واحد عند الطباعة، وتُصغَّر للمعاينة، فيبقى التصميم واحداً */
+  face(d, side, c, o = {}) {
+    const off = side === 'back' ? [c.bx, c.by] : [c.fx, c.fy], rot = !!(o.print && side === 'back' && c.brot);
+    const tf = o.print && (off[0] || off[1] || rot) ? `transform:translate(calc(var(--u)*${ACD.n(off[0])}),calc(var(--u)*${ACD.n(off[1])}))${rot ? ' rotate(180deg)' : ''}` : '';
+    return html`<div class="acd acd-${side}${o.cls ? ` ${o.cls}` : ''}" dir="rtl" style="--ink:${c.ink};font-family:${ACD.font(c)}"><div class="acd-in"${tf ? raw(` style="${tf}"`) : ''}>${c.pattern ? raw(ACD.bg(side)) : ''}${side === 'back' ? ACD.back(c) : ACD.front(d, c)}${o.calib ? raw('<i class="acd-cal"></i><i class="acd-calx"></i>') : ''}</div></div>`;
+  },
+  /* ── الطباعة: صفحة بمقاس البطاقة لكل وجه (الأمامي ثم الخلفي)، فتطبع طابعة البطاقات الوجهين حين يُفعَّل ذلك في إعدادها ── */
+  PCSS: '@page{size:85.6mm 54mm;margin:0}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important;min-width:0!important}#print-root{margin:0!important;padding:0!important}.acd-pg{width:85.6mm;height:54mm;overflow:hidden;position:relative;margin:0;break-after:page;page-break-after:always;break-inside:avoid}.acd-pg:last-child{break-after:auto;page-break-after:auto}.acd-pg .acd{--u:1mm;border-radius:0!important;box-shadow:none!important;outline:0!important}}',
+  A4CSS: '@page{size:A4 portrait;margin:10mm}@media print{#print-root{padding:0!important}.acd-a4{direction:rtl;font-family:sans-serif}.acd-a4 h3{margin:0 0 2mm;font-size:12pt}.acd-a4 .acd-a4n{margin:0 0 5mm;font-size:9pt;color:#444}.acd-a4 .acd-pair{display:flex;gap:8mm;justify-content:center;margin:0 0 6mm;break-inside:avoid}.acd-a4 .acd{--u:1mm;border-radius:0!important;box-shadow:none!important;outline:.25mm dashed #888;outline-offset:0}}',
+  async print(cards, o = {}) {
+    const c = o.cfg || (await ACD.load()); await ACD.ready(c);
+    const sides = ACD_SIDES[o.sides] ? o.sides : c.sides, root = $('#print-root'); if (!root) throw new AppError('تعذرت الطباعة في هذا المتصفح');
+    const f = (d, s) => ACD.face(d, s, c, { print: true, calib: o.calib });
+    const body = o.a4
+      ? html`<div class="acd-a4"><h3>${o.calib ? 'بطاقة المعايرة' : 'بطاقات الدخول والخروج'} — بالمقاس الفعلي (85.6×54 مم)</h3><p class="acd-a4n">ورق A4 للتجربة: قارن المقاس والمحاذاة قبل الطباعة على البطاقات. اطبع بمقياس 100% (الحجم الفعلي).</p>${cards.map((d) => html`<div class="acd-pair">${sides !== 'back' ? f(d, 'front') : ''}${sides !== 'front' ? f(d, 'back') : ''}</div>`)}</div>`
+      : html`${cards.flatMap((d) => [sides !== 'back' ? f(d, 'front') : '', sides !== 'front' ? f(d, 'back') : ''].filter(Boolean)).map((x) => html`<div class="acd-pg">${x}</div>`)}`;
+    root.innerHTML = String(html`<style>${raw(o.a4 ? ACD.A4CSS : ACD.PCSS)}</style>${body}`);
+    document.body.classList.add('printing');
+    const tok = (UI._printTok = (UI._printTok || 0) + 1);
+    await Promise.all($$('img', root).filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = r; i.onerror = r; setTimeout(r, 1500); })));
+    setTimeout(() => { if (tok === UI._printTok) UI.printNow(tok, root); }, 80);
+  },
+  /* ── الإصدار: رقم لكل بطاقة، واستبدال البطاقة السارية السابقة لنفس الرقم العسكري ── */
+  async issue(items, o = {}) {
+    /* نسخة عمل محلية: التحديث المؤجل للسجل أثناء الحلقة لا يُسقط بطاقة صدرت قبل لحظات */
+    const me = Auth.user, out = [], all = (await ACD.refresh()).slice();
+    for (const it of items) {
+      const t = now(), key = ACD.key(it.code), old = all.filter((r) => r.status === 'active' && r.key === key), number = await ACD.nextNumber(), id = uid('acd');
+      const rec = { id, number, name: String(it.name || '').trim(), rank: String(it.rank || '').trim(), code: String(it.code || '').trim(), key, userId: it.userId || '', departmentId: it.departmentId || '', reason: ACD_WHY[it.reason] ? it.reason : 'new', note: String(it.note || '').trim().slice(0, 300), status: 'active', ticketId: it.ticketId || '', ticketNo: it.ticketNo || '', replaces: old.map((r) => r.number).join('، '), issuedAt: t, issuedBy: me.id, prints: o.print ? [{ at: t, by: me.id, why: 'الإصدار', sides: o.sides || 'both' }] : [], printCount: o.print ? 1 : 0, lastPrintAt: o.print ? t : 0, createdAt: t, updatedAt: t };
+      for (const r of old) { const n = { ...r, status: 'replaced', replacedBy: number, replacedAt: t, updatedAt: t }; await DB.put('accessCards', n); all[all.findIndex((x) => x.id === r.id)] = n; }
+      await DB.put('accessCards', rec); all.push(rec);
+      await Data.log('create', 'card', id, `إصدار بطاقة دخول وخروج ${number} — ${rec.name}${old.length ? ` (بدل ${rec.replaces})` : ''}`);
+      out.push(rec);
+    }
+    ACD.all = all;
+    Bus.emit('cards', {});
+    if (o.print && out.length) await ACD.print(out, { sides: o.sides });
+    return out;
+  },
+  async reprint(ids, why, sides, a4) {
+    const t = now(), out = [];
+    for (const id of ids) {
+      const r = await DB.get('accessCards', id); if (!r) continue;
+      const n = { ...r, prints: [...(r.prints || []), { at: t, by: Auth.user.id, why: String(why || '').slice(0, 120), sides, a4: a4 ? 1 : 0 }].slice(-80), printCount: (r.printCount || 0) + (a4 ? 0 : 1), lastPrintAt: a4 ? r.lastPrintAt || 0 : t, updatedAt: t };
+      await DB.put('accessCards', n); out.push(n);
+    }
+    if (!out.length) return [];
+    await Data.log('update', 'card', out[0].id, `${a4 ? 'تجربة طباعة' : 'إعادة طباعة'} ${out.length === 1 ? `البطاقة ${out[0].number} — ${out[0].name}` : arCount(out.length, AR_CARD)}${why ? ` (${why})` : ''}`);
+    await ACD.refresh(); Bus.emit('cards', {});
+    await ACD.print(out, { sides, a4 });
+    return out;
+  },
+  async setStatus(id, status, why = '') {
+    const r = await DB.get('accessCards', id); if (!r) throw new AppError('البطاقة غير موجودة');
+    if (status === 'active' && ACD.activeOf(r.key, r.id).length) throw new AppError(`لهذا الرقم العسكري بطاقة سارية أخرى (${ACD.activeOf(r.key, r.id).map((x) => x.number).join('، ')}). ألغِها أولاً.`);
+    const t = now(), n = { ...r, status, updatedAt: t, ...(status === 'void' ? { voidAt: t, voidBy: Auth.user.id, voidWhy: String(why || '').trim().slice(0, 200) } : { voidAt: 0, voidBy: '', voidWhy: '' }) };
+    await DB.put('accessCards', n);
+    await Data.log('update', 'card', id, `${status === 'void' ? 'إلغاء' : 'إعادة تفعيل'} البطاقة ${r.number} — ${r.name}${why ? ` (${why})` : ''}`);
+    await ACD.refresh(); Bus.emit('cards', {}); return n;
+  },
+  /* مسودة النموذج وقائمة الطباعة على هذا الجهاز (لا تضيع بالتنقل بين الصفحات) */
+  qGet: () => { const q = lsGet('sq_acdq', []); return Array.isArray(q) ? q.filter((x) => x && x.qid && x.name) : []; },
+  qSet: (q) => lsSet('sq_acdq', q),
+  /* أشخاص طلب البطاقات بصيغة الإصدار: الحساب المطابق للرقم العسكري يكمل الرتبة والإدارة */
+  fromTicket(t, c = ACD.cfg()) {
+    const kind = ACD_TKIND[ACX.get(t, 'kind')] || 'new';
+    return cardPeople(t).map((p) => {
+      const mk = milKey(p.militaryNo || ''), u = mk ? Data.list('users').find((x) => x.militaryNo && milKey(x.militaryNo) === mk) : null;
+      return { qid: uid('q'), name: String(p.name || '').trim(), rank: ACD.rankOf(String(p.rank || '').trim() || (u && u.rankId) || '', c), code: ACD.codeOf(p.militaryNo || (u && u.militaryNo) || '', c), userId: u ? u.id : '', departmentId: (u && u.departmentId) || t.departmentId || '', reason: kind, note: '', ticketId: t.id, ticketNo: t.number };
+    }).filter((x) => x.name);
+  }
+};
+/* تحميل القالب مع بقية الإعدادات، والسجل عند الدخول ومع كل تغيير */
+{
+  const xl0 = XCFG.load.bind(XCFG);
+  XCFG.load = async function () { await xl0(); try { const r = await DB.get('meta', 'cardcfg'); Data.c.cardCfg = (r && r.value) || {}; } catch (_) { /* الافتراضي */ } };
+  Bus.on('session', () => setTimeout(() => { ACD.refresh().catch(() => {}); ACD.prepLogo().catch(() => {}); }, 1200));
+  Bus.on('cards', debounce(() => { ACD.load().then(() => ACD.refresh()).catch(() => {}); }, 300));
+}
+/* القائمة الجانبية: بعد «إرسال إلى الصيانة» في «العمليات» */
+{
+  const na0 = Shell.navAll.bind(Shell);
+  Shell.navAll = function () {
+    const g = na0(), ops = g.find((x) => (x.origGroup || x.group) === 'العمليات') || g[0];
+    if (ops && !ops.items.some((i) => i.path === '/cards')) { let at = ops.items.findIndex((i) => i.path === '/send-maint'); if (at < 0) at = ops.items.findIndex((i) => i.path === '/maintenance'); ops.items.splice(at < 0 ? ops.items.length : at + 1, 0, { path: '/cards', label: 'بطاقات الدخول والخروج', icon: 'card', perm: 'cards|cards.manage' }); }
+    return g;
+  };
+  NAV3.C['/cards'] = ['#7ed0ff', '#1d4f9e'];
+}
+
+/* ── صفحة القسم: إصدار البطاقات (نموذج ومعاينة حية وقائمة طباعة)، وسجل البطاقات الصادرة ── */
+Pages.accessCards = async (ctx) => {
+  if (!ACD.can()) throw new AppError('لا تملك صلاحية قسم بطاقات الدخول والخروج');
+  let c = await ACD.load(); await ACD.ready(c); await ACD.refresh();
+  const blank = () => ({ qid: '', name: '', rank: '', code: '', userId: '', departmentId: '', reason: 'new', note: '', ticketId: '', ticketNo: '' });
+  const st = { tab: ctx.query.tab === 'reg' ? 'reg' : 'issue', q: String(ctx.query.q || ''), stat: 'all', dept: '', sort: 'new', view: lsGet('sq_acdview', 'grid') === 'list' ? 'list' : 'grid', lim: 24, sel: new Set(), queue: ACD.qGet(), f: blank(), uq: '', side: 'both', sides: c.sides, tk: null, tkDone: 0 };
+  if (st.q) st.tab = 'reg';
+  const deps = () => Data.list('departments').filter((d) => d && d.name).sort((a, b) => AR_COLL.compare(a.name, b.name));
+  const users = () => Data.list('users').filter((u) => u && u.active !== false && u.active !== 0 && u.role !== 'monitor');
+  /* من طلب «بطاقات الدخول والخروج»: أشخاص الطلب في قائمة الطباعة، إلا من صدرت بطاقته من الطلب نفسه */
+  if (ctx.query.ticket) {
+    const t = await DB.get('tickets', ctx.query.ticket);
+    if (t) {
+      st.tk = t; st.tab = 'issue';
+      const ppl = ACD.fromTicket(t, c), done = ppl.filter((p) => ACD.all.some((r) => r.ticketId === t.id && r.key === ACD.key(p.code) && normalizeAr(r.name) === normalizeAr(p.name)));
+      const add = ppl.filter((p) => !done.includes(p) && !st.queue.some((x) => x.ticketId === t.id && ACD.key(x.code) === ACD.key(p.code) && normalizeAr(x.name) === normalizeAr(p.name)));
+      st.tkDone = done.length; st.queue.push(...add); ACD.qSet(st.queue);
+      if (add.length) setTimeout(() => UI.toast(`أُضيف ${arCount(add.length, AR_CARD)} من الطلب ${t.number} إلى قائمة الطباعة`, 'info', 3500), 250);
+    }
+  }
+  const rankOpts = () => [...new Set(['ضابط', 'ضابط صف', 'فرد', 'مدني', ...Data.list('ranks').map((r) => r.name)].filter(Boolean))];
+  const pickUser = (u) => { Object.assign(st.f, { name: String(u.name || '').trim(), rank: ACD.rankOf(u.rankId || '', c), code: ACD.codeOf(u.militaryNo || '', c), userId: u.id, departmentId: u.departmentId || st.f.departmentId || '' }); st.uq = ''; };
+  const sug = () => {
+    const q = st.uq.trim(), dq = latinDigits(q).replace(/\D/g, ''); if (!q) return [];
+    return users().filter((u) => SRCH.has([u.name, u.username, u.militaryNo].filter(Boolean).join(' '), q) || (dq.length >= 3 && latinDigits(u.militaryNo || '').includes(dq))).slice(0, 7);
+  };
+  const sugHtml = () => {
+    if (!st.uq.trim()) return '';
+    const S = sug(); if (!S.length) return html`<div class="acd-sn">${UI.icon('info')} لا يوجد حساب مطابق — اكتب البيانات يدوياً في الخانات أدناه.</div>`;
+    return html`${S.map((u, i) => { const rk = u.rankId ? Data.nameOf('ranks', u.rankId, '') : '', has = u.militaryNo ? ACD.activeOf(ACD.key(u.militaryNo)) : []; return html`<button type="button" class="acd-si${i === 0 ? ' first' : ''}" data-acdpick="${u.id}">${UI.avatar(u, 'av-sm')}<span class="grow"><b>${u.name}</b><small>${[rk, Data.nameOf('departments', u.departmentId, '')].filter(Boolean).join(' · ') || ROLES[u.role] || ''}</small></span>${u.militaryNo ? html`<bdi class="ltr acd-code">${u.militaryNo}</bdi>` : ''}${has.length ? html`<span class="chip tone-green">${UI.icon('card')}لديه بطاقة</span>` : ''}</button>`; })}`;
+  };
+  const readForm = (f0 = st.f) => ({ ...f0, name: String(f0.name || '').trim().replace(/\s+/g, ' '), rank: String(f0.rank || '').trim(), code: latinDigits(f0.code || '').replace(/\s+/g, ''), note: String(f0.note || '').trim() });
+  const check = (f) => (!f.name ? 'اكتب اسم حامل البطاقة' : !/\d/.test(f.code) ? 'اكتب الرقم العسكري: يُطبع على البطاقة ويُرمَّز في رمز QR' : '');
+  const dupHtml = () => {
+    const k = ACD.key(st.f.code); if (!k || !/\d/.test(k)) return '';
+    const act = ACD.activeOf(k), qd = st.queue.find((x) => x.qid !== st.f.qid && ACD.key(x.code) === k);
+    return html`${act.map((r) => html`<div class="acd-dup">${UI.icon('alert')}<div class="grow"><b>${r.name}</b> لديه بطاقة سارية <bdi class="ltr">${r.number}</bdi> صدرت ${fmtDate(r.issuedAt)}. إصدار بطاقة جديدة يستبدلها تلقائياً.</div><button type="button" class="btn btn-sm" data-acdre="${r.id}">${UI.icon('print')} أعد طباعتها بدلاً من ذلك</button></div>`)}${qd ? html`<div class="acd-dup soft">${UI.icon('info')}<div class="grow">الرقم نفسه في قائمة الطباعة باسم «${qd.name}»، والإضافة تحدّث بياناته.</div></div>` : ''}`;
+  };
+  const pv = () => { const d = readForm(); return html`<div class="acd-stage s-${st.side}">${st.side !== 'back' ? html`<figure>${ACD.face(d, 'front', c)}<figcaption>الوجه الأمامي</figcaption></figure>` : ''}${st.side !== 'front' ? html`<figure>${ACD.face(d, 'back', c)}<figcaption>الوجه الخلفي</figcaption></figure>` : ''}</div>`; };
+  const pvInfo = () => {
+    const code = readForm().code; if (!code) return html`<span class="faint">${UI.icon('scan')} يظهر رمز QR حين تكتب الرقم العسكري</span>`;
+    let i = null; try { i = QRC.info(code, c.ecl); } catch (_) { /* أطول من السعة */ }
+    return i ? html`<span>${UI.icon('scan')} يحمل الرمز: <bdi class="ltr acd-code">${code}</bdi></span><span class="faint">QR ‏${fmtNum(i.size)}×${fmtNum(i.size)} · تصحيح ${c.ecl}</span>` : html`<span class="tone-red">${UI.icon('alert')} الرقم أطول من أن يُرمَّز</span>`;
+  };
+  const upPv = () => { const a = $('#acdpv', ctx.view), b = $('#acdpvi', ctx.view), d = $('#acddup', ctx.view); if (a) a.innerHTML = String(pv()); if (b) b.innerHTML = String(pvInfo()); if (d) d.innerHTML = String(dupHtml()); };
+  const fld = (k, label, o = {}) => html`<div class="field${o.wide ? ' wide' : ''}"><label for="acdf_${k}">${label}${o.req ? html`<em aria-hidden="true">*</em>` : ''}</label><input id="acdf_${k}" data-acdf="${k}" value="${st.f[k] || ''}" maxlength="${o.max || 80}" autocomplete="off"${o.ltr ? raw(' dir="ltr"') : ''}${o.list ? raw(` list="${o.list}"`) : ''}>${o.hint ? html`<small class="hint">${o.hint}</small>` : ''}</div>`;
+  const issueTab = () => {
+    const linked = st.f.userId ? Data.c.users.get(st.f.userId) : null;
+    return html`<div class="acd-issue">
+      <section class="panel acd-form">
+        <header class="panel-head"><h2>${UI.icon(st.f.qid ? 'edit' : 'user')} ${st.f.qid ? 'تعديل بطاقة في قائمة الطباعة' : 'بيانات حامل البطاقة'}</h2>${st.f.ticketNo ? html`<span class="chip tone-slate">${UI.icon('ticket')}<bdi class="ltr">${st.f.ticketNo}</bdi></span>` : ''}</header>
+        <div class="panel-body">
+          <div class="acd-find"><div class="search-box">${UI.icon('search')}<input id="acdu" type="search" autocomplete="off" placeholder="ابحث عن موظف بالاسم أو الرقم العسكري…" value="${st.uq}"></div><div class="acd-sug" id="acdsug">${sugHtml()}</div></div>
+          ${linked ? html`<div class="acd-link">${UI.avatar(linked, 'av-sm')}<span class="grow">مرتبطة بحساب <b>${linked.name}</b>${linked.username ? html` · <bdi class="ltr">${linked.username}</bdi>` : ''}</span><button type="button" class="icon-btn" data-acd="unlink" title="فك الارتباط بالحساب">${UI.icon('x')}</button></div>` : ''}
+          <div class="form-grid acd-fg">
+            ${fld('name', 'الاسم كما يُطبع', { req: true, wide: true })}
+            ${fld('rank', 'الرتبة كما تُطبع', { max: 40, list: 'acd-ranks', hint: c.rankMode === 'exact' ? 'تُطبع الرتبة كما هي' : 'تُطبع فئة الرتبة (ضابط، ضابط صف…) حسب القالب' })}
+            ${fld('code', 'الرقم العسكري', { req: true, max: 40, ltr: true, hint: html`يُطبع ويُرمَّز في QR كما هو${c.prefix ? html` (البادئة <bdi class="ltr">${c.prefix}</bdi>)` : ''}` })}
+            <div class="field"><label for="acdf_dep">الإدارة</label><select id="acdf_dep" data-acdf="departmentId"><option value="">—</option>${deps().map((d) => html`<option value="${d.id}"${st.f.departmentId === d.id ? raw(' selected') : ''}>${d.name}</option>`)}</select></div>
+            <div class="field"><label for="acdf_reason">سبب الإصدار</label><select id="acdf_reason" data-acdf="reason">${Object.entries(ACD_WHY).map(([k, [l]]) => html`<option value="${k}"${st.f.reason === k ? raw(' selected') : ''}>${l}</option>`)}</select></div>
+            ${fld('note', 'ملاحظة (لا تُطبع)', { max: 300, wide: true })}
+          </div>
+          <datalist id="acd-ranks">${rankOpts().map((r) => html`<option value="${r}"></option>`)}</datalist>
+          <div id="acddup">${dupHtml()}</div>
+          <div class="acd-acts">
+            <button type="button" class="btn btn-primary" data-acd="now">${UI.icon('print')} إصدار وطباعة الآن</button>
+            <button type="button" class="btn" data-acd="add">${UI.icon(st.f.qid ? 'check' : 'plus')} ${st.f.qid ? 'حفظ التعديل' : 'إضافة إلى قائمة الطباعة'}</button>
+            <button type="button" class="btn btn-ghost" data-acd="clear">${UI.icon('undo')} ${st.f.qid ? 'إلغاء التعديل' : 'مسح'}</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel acd-pvp">
+        <header class="panel-head"><h2>${UI.icon('eye')} المعاينة</h2><div class="seg sm" role="radiogroup" aria-label="الوجه">${[['both', 'الوجهان'], ['front', 'الأمامي'], ['back', 'الخلفي']].map(([k, l]) => html`<label><input type="radio" name="acdside" value="${k}"${st.side === k ? raw(' checked') : ''}><span>${l}</span></label>`)}</div></header>
+        <div class="panel-body"><div id="acdpv">${pv()}</div><div class="acd-pvi" id="acdpvi">${pvInfo()}</div></div>
+      </section>
+    </div>
+    ${queueHtml()}
+    <details class="panel acd-tips"><summary>${UI.icon('info')} الطباعة على طابعة البطاقات FARGO DTC4500e</summary><ol>
+      <li>في نافذة الطباعة اختر <b>FARGO DTC4500e</b>. مقاس الصفحة يُضبط تلقائياً على البطاقة: 85.6×54 مم (CR80).</li>
+      <li>الهوامش <b>بلا</b> (أو الافتراضية)، والمقياس <b>100%</b>، وفعّل «رسومات الخلفية» إن ظهر الخيار.</li>
+      <li>للوجهين: فعّل <b>الطباعة على الوجهين</b> (Print Both Sides) من «تفضيلات الطابعة». كل بطاقة صفحتان: الأمامي ثم الخلفي.</li>
+      <li>إن خرج الوجه الخلفي مقلوباً أو انزاحت الطباعة عن الحواف: عدّل ذلك مرة واحدة من «قالب البطاقة والمعايرة».</li>
+      <li>«تجربة على A4» تطبع البطاقات بمقاسها الفعلي على ورق عادي للتأكد قبل استهلاك البطاقات.</li></ol></details>`;
+  };
+  /* رقم عسكري واحد لشخصين في القائمة: خطأ في البيانات (غالباً في الطلب)، يُصحَّح قبل الإصدار وإلا ألغت إحداهما الأخرى */
+  const qdup = (q) => { const m = new Map(); q.forEach((x) => { const k = ACD.key(x.code); if (k) m.set(k, [...(m.get(k) || []), x]); }); return [...m.values()].filter((a) => a.length > 1); };
+  const queueHtml = () => {
+    if (!st.queue.length) return '';
+    const dupN = st.queue.filter((x) => ACD.activeOf(ACD.key(x.code)).length).length, dd = qdup(st.queue), ddk = new Set(dd.map((a) => ACD.key(a[0].code)));
+    return html`<section class="panel acd-queue">
+      <header class="panel-head"><h2>${UI.icon('list')} قائمة الطباعة <span class="faint">(${fmtNum(st.queue.length)})</span></h2>
+        <div class="acd-qtools"><label class="acd-sides" title="الوجه المطبوع">${UI.icon('card')}<select data-acd="sides" aria-label="الوجه المطبوع">${Object.entries(ACD_SIDES).map(([k, l]) => html`<option value="${k}"${st.sides === k ? raw(' selected') : ''}>${l}</option>`)}</select></label>
+          <button type="button" class="btn btn-ghost btn-sm" data-acd="qa4">${UI.icon('paper')} تجربة على A4</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-acd="qsave">${UI.icon('check')} حفظ دون طباعة</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-acd="qclear">${UI.icon('trash')} تفريغ</button>
+          <button type="button" class="btn btn-primary" data-acd="qprint">${UI.icon('print')} إصدار وطباعة (${fmtNum(st.queue.length)})</button></div></header>
+      ${dd.map((a) => html`<div class="acd-qwarn is-bad">${UI.icon('alert')}<span>الرقم العسكري <bdi class="ltr">${a[0].code}</bdi> يتكرر في القائمة عند: <b>${a.map((x) => x.name).join('، ')}</b>. صحّح الرقم أو احذف المكرر قبل الإصدار.</span></div>`)}
+      ${dupN ? html`<div class="acd-qwarn">${UI.icon('swap')}<span>${dupN === 1 ? 'شخص واحد في القائمة لديه' : `${fmtNum(dupN)} أشخاص في القائمة لديهم`} بطاقة سارية، وتُستبدل بالجديدة عند الإصدار.</span></div>` : ''}
+      <div class="acd-qgrid">${st.queue.map((x, i) => { const a = ACD.activeOf(ACD.key(x.code)), W = ACD_WHY[x.reason] || ACD_WHY.new, bad = check(readForm(x)) || (ddk.has(ACD.key(x.code)) ? 'رقم عسكري مكرر في القائمة' : ''); return html`<article class="acd-qi${st.f.qid === x.qid ? ' is-edit' : ''}${bad ? ' is-bad' : ''}">
+        <div class="acd-mini">${ACD.face(x, 'front', c)}</div>
+        <div class="acd-qt"><b>${x.name}</b><small>${[x.rank, Data.nameOf('departments', x.departmentId, '')].filter(Boolean).join(' · ') || '—'}</small>${x.code ? html`<bdi class="ltr acd-code">${x.code}</bdi>` : ''}
+          <div class="acd-qc">${UI.chip(W[1], W[0], W[2])}${x.ticketNo ? html`<span class="chip tone-slate">${UI.icon('ticket')}<bdi class="ltr">${x.ticketNo}</bdi></span>` : ''}${a.length ? (normalizeAr(a[0].name) === normalizeAr(x.name) ? html`<span class="chip tone-amber" title="تُستبدل عند الإصدار">${UI.icon('swap')}بدل <bdi class="ltr">${a[0].number}</bdi></span>` : html`<span class="chip tone-red" title="الرقم نفسه لبطاقة سارية باسم آخر، وتُستبدل عند الإصدار">${UI.icon('alert')}الرقم لبطاقة سارية باسم «${a[0].name}»</span>`) : ''}${bad ? html`<span class="chip tone-red">${UI.icon('alert')}${bad.split(':')[0]}</span>` : ''}</div></div>
+        <div class="acd-qa"><span class="acd-qn">${fmtNum(i + 1)}</span><button type="button" class="icon-btn" data-acdqe="${x.qid}" title="تعديل">${UI.icon('edit')}</button><button type="button" class="icon-btn" data-acdqd="${x.qid}" title="حذف من القائمة">${UI.icon('x')}</button></div>
+      </article>`; })}</div>
+    </section>`;
+  };
+  /* ── السجل ── */
+  const regRows = () => {
+    const qn = st.q.trim(), dk = ACD.key(qn);
+    let rows = ACD.all.filter((r) => (st.stat === 'all' || r.status === st.stat) && (!st.dept || r.departmentId === st.dept));
+    if (qn) rows = rows.filter((r) => SRCH.has(ACD.text(r), qn) || (dk.length >= 3 && /\d/.test(dk) && String(r.key || '').includes(dk)));
+    const S = { new: (a, b) => b.issuedAt - a.issuedAt, old: (a, b) => a.issuedAt - b.issuedAt, name: (a, b) => AR_COLL.compare(a.name, b.name), prints: (a, b) => (b.printCount || 0) - (a.printCount || 0) || b.issuedAt - a.issuedAt, last: (a, b) => (b.lastPrintAt || b.issuedAt) - (a.lastPrintAt || a.issuedAt) };
+    rows.sort(S[st.sort] || S.new);
+    /* الرقم المطابق تماماً (مسح رمز البطاقة) أولاً، والسارية قبل غيرها */
+    if (qn && /\d/.test(dk)) rows.sort((a, b) => (b.key === dk) - (a.key === dk) || (b.key === dk && b.status === 'active') - (a.key === dk && a.status === 'active'));
+    return rows;
+  };
+  const tile = (r) => { const S = ACD_ST[r.status] || ACD_ST.active; return html`<article class="acd-tile is-${r.status}${st.sel.has(r.id) ? ' is-sel' : ''}" data-acdc="${r.id}" tabindex="0">
+      <label class="acd-tsel" title="تحديد"><input type="checkbox" data-acdsel="${r.id}"${st.sel.has(r.id) ? raw(' checked') : ''} aria-label="تحديد"></label>
+      <div class="acd-mini">${ACD.face(r, 'front', c)}</div>
+      <div class="acd-tm"><div class="acd-tt"><b>${r.name}</b>${UI.chip(S[1], S[0], S[2])}</div>
+        <small>${[r.rank, Data.nameOf('departments', r.departmentId, '')].filter(Boolean).join(' · ') || '—'}</small>
+        <div class="acd-tf"><bdi class="ltr acd-num">${r.number}</bdi><span>${fmtDate(r.issuedAt)}</span><span title="مرات الطباعة">${UI.icon('print')}${fmtNum(r.printCount || 0)}</span></div></div>
+      <button type="button" class="btn btn-sm acd-tre" data-acdre="${r.id}">${UI.icon('print')} طباعة</button>
+    </article>`; };
+  const listHtml = (shown, rows) => html`<div class="table-wrap"><table class="table acd-table"><thead><tr><th style="width:34px"><input type="checkbox" data-acdselall aria-label="تحديد الكل"${rows.length && rows.every((r) => st.sel.has(r.id)) ? raw(' checked') : ''}></th><th>رقم البطاقة</th><th>الاسم</th><th>الرتبة</th><th>الرقم العسكري</th><th>الإدارة</th><th>السبب</th><th>الحالة</th><th>الإصدار</th><th>الطباعة</th><th></th></tr></thead><tbody>
+    ${shown.map((r) => { const S = ACD_ST[r.status] || ACD_ST.active, W = ACD_WHY[r.reason] || ACD_WHY.new; return html`<tr data-acdc="${r.id}" class="${st.sel.has(r.id) ? 'is-sel' : ''}"><td><input type="checkbox" data-acdsel="${r.id}"${st.sel.has(r.id) ? raw(' checked') : ''} aria-label="تحديد"></td><td class="ltr nowrap">${r.number}</td><td><b>${r.name}</b></td><td>${r.rank || '—'}</td><td class="ltr">${r.code}</td><td>${Data.nameOf('departments', r.departmentId, '—')}</td><td>${UI.chip(W[1], W[0], W[2])}</td><td>${UI.chip(S[1], S[0], S[2])}</td><td class="nowrap">${fmtDate(r.issuedAt)}<div class="t-sub">${Data.userName(r.issuedBy)}</div></td><td class="nowrap">${fmtNum(r.printCount || 0)}${r.lastPrintAt ? html`<div class="t-sub">${fmtDate(r.lastPrintAt)}</div>` : ''}</td><td><button type="button" class="icon-btn" data-acdre="${r.id}" title="إعادة الطباعة">${UI.icon('print')}</button></td></tr>`; })}
+  </tbody></table></div>`;
+  const regTab = () => {
+    const rows = regRows(), shown = rows.slice(0, st.lim); st.shown = rows.map((r) => r.id);
+    [...st.sel].forEach((id) => { if (!ACD.all.some((r) => r.id === id)) st.sel.delete(id); });
+    const cnt = (s) => ACD.all.filter((r) => s === 'all' || r.status === s).length;
+    const dl = [...new Set(ACD.all.map((r) => r.departmentId).filter(Boolean))].map((id) => ({ id, name: Data.nameOf('departments', id, '') })).filter((d) => d.name).sort((a, b) => AR_COLL.compare(a.name, b.name));
+    return html`<section class="panel acd-reg">
+      <div class="toolbar acd-rtools"><div class="search-box">${UI.icon('search')}<input id="acdq" type="search" autocomplete="off" value="${st.q}" placeholder="ابحث بالاسم أو الرقم العسكري أو رقم البطاقة… أو امسح رمزها"></div>
+        <select data-acdr="dept" aria-label="الإدارة"><option value="">كل الإدارات</option>${dl.map((d) => html`<option value="${d.id}"${st.dept === d.id ? raw(' selected') : ''}>${d.name}</option>`)}</select>
+        <select data-acdr="sort" aria-label="الترتيب">${[['new', 'الأحدث إصداراً'], ['old', 'الأقدم'], ['last', 'آخر طباعة'], ['prints', 'الأكثر طباعة'], ['name', 'الاسم']].map(([k, l]) => html`<option value="${k}"${st.sort === k ? raw(' selected') : ''}>${l}</option>`)}</select>
+        <div class="seg sm" role="radiogroup" aria-label="طريقة العرض">${[['grid', 'بطاقات', 'grid'], ['list', 'جدول', 'list']].map(([k, l, ic]) => html`<label title="${l}"><input type="radio" name="acdview" value="${k}"${st.view === k ? raw(' checked') : ''}><span>${UI.icon(ic)} ${l}</span></label>`)}</div>
+        <button type="button" class="btn btn-ghost btn-sm" data-acd="xl"${rows.length ? '' : raw(' disabled')}>${UI.icon('download')} Excel</button></div>
+      <div class="tabs acd-stabs">${[['all', 'الكل'], ['active', 'سارية'], ['replaced', 'استُبدلت'], ['void', 'ملغاة']].map(([k, l]) => html`<button type="button" class="tab${st.stat === k ? ' active' : ''}" data-acds="${k}">${l} <span class="faint">${fmtNum(cnt(k))}</span></button>`)}</div>
+      ${st.sel.size ? html`<div class="acd-bulk">${UI.icon('check')}<b>${arCount(st.sel.size, AR_CARD)} محددة</b><button type="button" class="btn btn-primary btn-sm" data-acd="selprint">${UI.icon('print')} إعادة طباعة المحدد</button><button type="button" class="btn btn-ghost btn-sm" data-acd="selnone">إلغاء التحديد</button></div>` : ''}
+      <div class="panel-body">${rows.length ? (st.view === 'list' ? listHtml(shown, rows) : html`<div class="acd-rgrid">${shown.map(tile)}</div>`) : UI.empty({ illu: 'cat:card', title: ACD.all.length ? 'لا توجد بطاقات تطابق البحث' : 'لم تصدر بطاقات بعد', text: ACD.all.length ? 'غيّر البحث أو التصفية.' : 'البطاقات التي تصدر من تبويب «إصدار البطاقات» تُحفظ هنا للبحث فيها وإعادة طباعتها.' })}
+        ${rows.length > st.lim ? html`<div class="acd-more"><button type="button" class="btn" data-acd="more">عرض المزيد (${fmtNum(rows.length - st.lim)})</button></div>` : ''}</div>
+    </section>`;
+  };
+  const kpis = () => {
+    const A = ACD.all, m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+    const re = A.reduce((s, r) => s + (r.prints || []).filter((p) => p.why !== 'الإصدار' && !p.a4).length, 0);
+    return html`<div class="acd-kpis">${[['card', 'البطاقات الصادرة', A.length, 'sky'], ['check', 'سارية', A.filter((r) => r.status === 'active').length, 'green'], ['calendar', 'صدرت هذا الشهر', A.filter((r) => r.issuedAt >= m0.getTime()).length, 'violet'], ['repeat', 'إعادات الطباعة', re, 'amber']].map(([ic, l, v, tone]) => html`<div class="acd-kpi tone-${tone}"><span class="acd-ki">${UI.icon(ic)}</span><div><b>${fmtNum(v)}</b><small>${l}</small></div></div>`)}</div>`;
+  };
+  const draw = () => {
+    if (!ctx.alive()) return;
+    const tkb = st.tk ? html`<div class="banner tone-sky acd-tkb">${UI.icon('ticket')}<div class="grow">بطاقات الطلب <a href="#/tickets/${st.tk.id}"><bdi class="ltr">${st.tk.number}</bdi></a>${st.tkDone ? html` — صدر منها ${arCount(st.tkDone, AR_CARD)} سابقاً (في السجل)` : ''}. البطاقات المصدرة تُربط بالطلب وتظهر فيه.</div></div>` : '';
+    ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'بطاقات الدخول والخروج', sub: 'إصدار البطاقة وطباعتها على طابعة البطاقات بنموذجها المعتمد، ورمز QR يحمل الرقم العسكري. كل بطاقة تُحفظ في السجل للبحث فيها وإعادة طباعتها.', illu: 'cat:card', actions: ACD.canManage() ? html`<button type="button" class="btn" data-acd="tpl">${UI.icon('palette')} قالب البطاقة والمعايرة</button>` : '' })}
+      ${kpis()}
+      <div class="tabs acd-tabs"><button type="button" class="tab${st.tab === 'issue' ? ' active' : ''}" data-acdtab="issue">${UI.icon('plus')} إصدار البطاقات${st.queue.length ? html` <span class="acd-tb">${fmtNum(st.queue.length)}</span>` : ''}</button><button type="button" class="tab${st.tab === 'reg' ? ' active' : ''}" data-acdtab="reg">${UI.icon('archive')} سجل البطاقات <span class="faint">${fmtNum(ACD.all.length)}</span></button></div>
+      ${st.tab === 'issue' ? tkb : ''}
+      ${st.tab === 'reg' ? regTab() : issueTab()}`);
+    UI.hydrate(ctx.view);
+  };
+  const focusEl = (sel) => setTimeout(() => { const el = ctx.view.querySelector(sel); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) { /* ليس نصاً */ } } }, 30);
+  /* ── الإجراءات ── */
+  const addToQueue = () => {
+    const f = readForm(), err = check(f); if (err) { UI.toast(err, 'warn'); focusEl(!f.name ? '[data-acdf="name"]' : '[data-acdf="code"]'); return; }
+    const k = ACD.key(f.code), i = st.queue.findIndex((x) => (f.qid && x.qid === f.qid) || ACD.key(x.code) === k);
+    if (i >= 0) { st.queue[i] = { ...f, qid: st.queue[i].qid }; UI.toast(`حُدّثت بطاقة ${f.name} في القائمة`, 'info', 2200); } else { st.queue.push({ ...f, qid: uid('q') }); UI.toast(`أُضيفت بطاقة ${f.name} إلى قائمة الطباعة`, 'ok', 2000); }
+    ACD.qSet(st.queue); st.f = blank(); st.uq = ''; draw(); focusEl('#acdu');
+  };
+  const issueNow = async (btn) => {
+    const f = readForm(), err = check(f); if (err) { UI.toast(err, 'warn'); return; }
+    const a = ACD.activeOf(ACD.key(f.code));
+    if (a.length && !(await UI.confirm(html`لـ<b>${f.name}</b> بطاقة سارية <bdi class="ltr">${a[0].number}</bdi> صدرت ${fmtDate(a[0].issuedAt)}. إصدار بطاقة جديدة يستبدلها في السجل. متابعة؟`, { title: 'استبدال بطاقة سارية', ok: 'إصدار البديلة', icon: 'swap' }))) return;
+    UI.busy(btn, true);
+    try {
+      const [r] = await ACD.issue([f], { print: true, sides: st.sides });
+      if (f.qid) { st.queue = st.queue.filter((x) => x.qid !== f.qid); ACD.qSet(st.queue); }
+      st.f = blank(); draw(); UI.toast(`صدرت البطاقة ${r.number} — ${r.name}. اختر طابعة البطاقات في نافذة الطباعة.`, 'ok', 6500);
+    } finally { UI.busy(btn, false); }
+  };
+  const issueQueue = async (print, btn) => {
+    const list = st.queue.map((x) => readForm(x)), bad = list.find((x) => check(x)); if (bad) { UI.toast(`${bad.name || 'بطاقة في القائمة'}: ${check(bad)}`, 'warn'); return; }
+    const dd = qdup(list); if (dd.length) { UI.toast(`الرقم العسكري ${dd[0][0].code} مكرر في القائمة (${dd[0].map((x) => x.name).join('، ')}). صحّح أحدهما قبل الإصدار.`, 'warn', 7000); return; }
+    const mism = list.map((x) => [x, ACD.activeOf(ACD.key(x.code)).find((r) => normalizeAr(r.name) !== normalizeAr(x.name))]).filter(([, r]) => r);
+    const rep = list.filter((x) => ACD.activeOf(ACD.key(x.code)).length).length, pages = list.length * (st.sides === 'both' ? 2 : 1);
+    const ok = await UI.confirm(html`${print ? 'إصدار وطباعة' : 'حفظ'} <b>${arCount(list.length, AR_CARD)}</b> في السجل${rep ? (list.length === 1 ? '، وتحل محل البطاقة السارية السابقة لصاحبها' : html`، منها ${arCount(rep, AR_CARD)} تستبدل بطاقات سارية سابقة`) : ''}.${print ? html`<br>${ACD_SIDES[st.sides]}: ${arCount(pages, AR_PAGE)} بمقاس البطاقة.` : ''}${mism.length ? html`<div class="acd-dup" style="margin-top:10px">${UI.icon('alert')}<div class="grow">${mism.map(([x, r]) => html`الرقم <bdi class="ltr">${x.code}</bdi> لبطاقة سارية باسم «${r.name}» (<bdi class="ltr">${r.number}</bdi>)، وستُستبدل ببطاقة «${x.name}». تأكّد أنه الشخص نفسه.<br>`)}</div></div>` : ''}`, { title: print ? 'إصدار البطاقات وطباعتها' : 'حفظ دون طباعة', ok: print ? 'إصدار وطباعة' : 'حفظ في السجل', icon: print ? 'print' : 'check' });
+    if (!ok) return;
+    UI.busy(btn, true);
+    try {
+      const out = await ACD.issue(list, { print, sides: st.sides });
+      st.queue = []; ACD.qSet([]); st.f = blank(); draw();
+      UI.toast(`${print ? 'صدرت' : 'حُفظت'} ${arCount(out.length, AR_CARD)}: ${out[0].number}${out.length > 1 ? ` … ${out[out.length - 1].number}` : ''}`, 'ok', 6500);
+    } finally { UI.busy(btn, false); }
+  };
+  const reprint = async (ids) => {
+    const v = await Pages.acdReprintAsk(ids); if (!v) return;
+    const out = await ACD.reprint(ids, v.why, v.sides, v.a4);
+    if (!v.a4) st.sel.clear();
+    if (ctx.alive()) draw();
+    if (out.length) UI.toast(v.a4 ? 'تجربة على A4 — لا تُحتسب في سجل الطباعة' : `أُرسلت ${arCount(out.length, AR_CARD)} للطباعة وسُجّلت إعادة الطباعة`, 'ok', 4500);
+  };
+  const exportXl = () => {
+    const rows = regRows(), H = ['رقم البطاقة', 'الاسم', 'الرتبة', 'الرقم العسكري', 'الإدارة', 'سبب الإصدار', 'الحالة', 'تاريخ الإصدار', 'المُصدر', 'مرات الطباعة', 'آخر طباعة', 'رقم الطلب', 'ملاحظة'];
+    const data = rows.map((r) => [r.number, r.name, r.rank || '', r.code, Data.nameOf('departments', r.departmentId, ''), (ACD_WHY[r.reason] || ACD_WHY.new)[0], (ACD_ST[r.status] || ACD_ST.active)[0], fmtDateTime(r.issuedAt), Data.userName(r.issuedBy), r.printCount || 0, r.lastPrintAt ? fmtDateTime(r.lastPrintAt) : '', r.ticketNo || '', r.note || '']);
+    downloadBlob(XL.write([{ name: 'البطاقات', widths: [16, 30, 14, 14, 26, 14, 10, 18, 22, 10, 18, 16, 30], rows: [H, ...data] }]), `بطاقات-الدخول-والخروج-${dateInput(now())}.xlsx`);
+    UI.toast(`صُدّرت ${arCount(rows.length, AR_CARD)}`);
+  };
+  ctx.view.addEventListener('click', async (e) => {
+    if (e.target.closest('.acd-tsel') && !e.target.matches('input')) return;
+    const b = e.target.closest('button,[data-acdc],input[type=checkbox],a'); if (!b || !ctx.view.contains(b)) return;
+    try {
+      if (b.matches('[data-acdtab]')) { st.tab = b.dataset.acdtab; draw(); return; }
+      if (b.matches('[data-acdpick]')) { const u = Data.c.users.get(b.dataset.acdpick); if (u) { pickUser(u); draw(); focusEl(st.f.code ? '[data-acdf="name"]' : '[data-acdf="code"]'); } return; }
+      if (b.matches('[data-acd="unlink"]')) { st.f.userId = ''; draw(); return; }
+      if (b.matches('[data-acd="clear"]')) { st.f = blank(); st.uq = ''; draw(); focusEl('#acdu'); return; }
+      if (b.matches('[data-acd="add"]')) { addToQueue(); return; }
+      if (b.matches('[data-acd="now"]')) { await issueNow(b); return; }
+      if (b.matches('[data-acdqe]')) { const x = st.queue.find((q) => q.qid === b.dataset.acdqe); if (x) { st.f = { ...blank(), ...x }; draw(); const fm = ctx.view.querySelector('.acd-form'); if (fm) fm.scrollIntoView({ behavior: 'smooth', block: 'start' }); focusEl('[data-acdf="name"]'); } return; }
+      if (b.matches('[data-acdqd]')) { st.queue = st.queue.filter((q) => q.qid !== b.dataset.acdqd); ACD.qSet(st.queue); if (st.f.qid === b.dataset.acdqd) st.f = blank(); draw(); return; }
+      if (b.matches('[data-acd="qclear"]')) { if (await UI.confirm(`تفريغ قائمة الطباعة (${arCount(st.queue.length, AR_CARD)})؟ لا يُحذف شيء من السجل.`, { ok: 'تفريغ', danger: true })) { st.queue = []; ACD.qSet([]); if (st.f.qid) st.f = blank(); draw(); } return; }
+      if (b.matches('[data-acd="qprint"]')) { await issueQueue(true, b); return; }
+      if (b.matches('[data-acd="qsave"]')) { await issueQueue(false, b); return; }
+      if (b.matches('[data-acd="qa4"]')) { await ACD.print(st.queue.map((x) => readForm(x)), { sides: st.sides, a4: true }); return; }
+      if (b.matches('[data-acd="tpl"]')) { if (await Pages.acdTemplate()) { c = await ACD.load(); st.sides = c.sides; draw(); } return; }
+      if (b.matches('[data-acdre]')) { e.stopPropagation(); await reprint([b.dataset.acdre]); return; }
+      if (b.matches('[data-acds]')) { st.stat = b.dataset.acds; st.lim = 24; draw(); return; }
+      if (b.matches('[data-acd="more"]')) { st.lim += 48; draw(); return; }
+      if (b.matches('[data-acd="xl"]')) { exportXl(); return; }
+      if (b.matches('[data-acdsel]')) { e.stopPropagation(); if (b.checked) st.sel.add(b.dataset.acdsel); else st.sel.delete(b.dataset.acdsel); draw(); return; }
+      if (b.matches('[data-acdselall]')) { (st.shown || []).forEach((id) => (b.checked ? st.sel.add(id) : st.sel.delete(id))); draw(); return; }
+      if (b.matches('[data-acd="selnone"]')) { st.sel.clear(); draw(); return; }
+      if (b.matches('[data-acd="selprint"]')) { await reprint([...st.sel]); return; }
+      if (b.matches('input,a,select,button')) return;
+      const card = b.closest('[data-acdc]'); if (card) { await Pages.acdDetail(card.dataset.acdc); if (ctx.alive()) draw(); }
+    } catch (err) { UI.error(err); }
+  });
+  ctx.view.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.matches('[data-acdf]')) {
+      if (t.dataset.acdf === 'code') { const nv = latinDigits(t.value).replace(/\s+/g, ''); if (nv !== t.value) { const p = Math.max(0, (t.selectionStart || 0) - (t.value.length - nv.length)); t.value = nv; try { t.setSelectionRange(p, p); } catch (_) { /* تجاهل */ } } }
+      st.f[t.dataset.acdf] = t.value; upPv(); return;
+    }
+    if (t.id === 'acdu') { st.uq = t.value; const s = $('#acdsug', ctx.view); if (s) s.innerHTML = String(sugHtml()); return; }
+    if (t.id === 'acdq') { qDeb(t.value); }
+  });
+  const qDeb = debounce((v) => { st.q = String(v || ''); st.lim = 24; draw(); focusEl('#acdq'); }, 260);
+  ctx.view.addEventListener('change', (e) => {
+    const t = e.target;
+    /* رقم بالأرقام وحدها: تُضاف بادئة القالب عند الخروج من الخانة (p228383 كما في النموذج) */
+    if (t.matches('[data-acdf="code"]')) { const nv = ACD.codeOf(t.value, c); if (nv && nv !== t.value) { t.value = nv; st.f.code = nv; upPv(); } return; }
+    if (t.name === 'acdside') { st.side = t.value; upPv(); return; }
+    if (t.name === 'acdview') { st.view = t.value === 'list' ? 'list' : 'grid'; lsSet('sq_acdview', st.view); draw(); return; }
+    if (t.matches('[data-acd="sides"]')) { st.sides = ACD_SIDES[t.value] ? t.value : 'both'; return; }
+    if (t.matches('[data-acdr]')) { st[t.dataset.acdr] = t.value; st.lim = 24; draw(); }
+  });
+  ctx.view.addEventListener('keydown', async (e) => {
+    const t = e.target; if (e.key !== 'Enter') return;
+    if (t.id === 'acdu') { e.preventDefault(); const u = sug()[0]; if (u) { pickUser(u); draw(); focusEl(st.f.code ? '[data-acdf="name"]' : '[data-acdf="code"]'); } return; }
+    if (t.id === 'acdq') {
+      /* مسح رمز البطاقة بالقارئ يكتب الرقم ثم Enter: تُفتح البطاقة مباشرة إن كانت واحدة */
+      e.preventDefault(); st.q = t.value; const rows = regRows(), dk = ACD.key(st.q), ex = rows.filter((r) => r.key === dk);
+      const one = ex.length ? ex.find((r) => r.status === 'active') || ex[0] : rows.length === 1 ? rows[0] : null;
+      draw(); focusEl('#acdq');
+      if (one) { try { await Pages.acdDetail(one.id); } catch (err) { UI.error(err); } if (ctx.alive()) draw(); }
+      return;
+    }
+    if (t.matches('[data-acdf]') && t.tagName === 'INPUT') { e.preventDefault(); addToQueue(); return; }
+    if (t.matches('.acd-tile[data-acdc]')) { e.preventDefault(); try { await Pages.acdDetail(t.dataset.acdc); } catch (err) { UI.error(err); } if (ctx.alive()) draw(); }
+  });
+  ctx.onCleanup(Bus.on('cards', debounce(async () => {
+    if (!ctx.alive() || $('dialog[open]')) return;
+    const a = document.activeElement; if (st.tab === 'issue' && a && ctx.view.contains(a) && a.matches('input,select,textarea')) return;
+    c = ACD.cfg(); await ACD.refresh(); if (ctx.alive()) draw();
+  }, 450)));
+  draw();
+  if (st.tab === 'issue' && !st.queue.length) focusEl('#acdu');
+};
+Router.add('/cards', 'cards|cards.manage', Pages.accessCards, 'بطاقات الدخول والخروج');
+
+/* ── إعادة الطباعة: السبب والوجه، أو تجربة على A4 لا تُحتسب ── */
+Pages.acdReprintAsk = async (ids) => {
+  await ACD.refresh();
+  const rs = ACD.all.filter((r) => ids.includes(r.id)), c = await ACD.load(); if (!rs.length) return null;
+  await ACD.ready(c);
+  const off = rs.filter((r) => r.status !== 'active');
+  return UI.modal({ title: rs.length === 1 ? html`إعادة طباعة <bdi class="ltr">${rs[0].number}</bdi>` : `إعادة طباعة ${arCount(rs.length, AR_CARD)}`, icon: 'print', size: 'sm',
+    body: html`${rs.length === 1 ? html`<div class="acd-rpv">${ACD.face(rs[0], 'front', c)}</div>` : html`<p class="muted" style="margin-top:0">${rs.slice(0, 6).map((r) => r.name).join('، ')}${rs.length > 6 ? ` و${fmtNum(rs.length - 6)} غيرهم` : ''}</p>`}
+      ${off.length ? html`<div class="acd-dup">${UI.icon('alert')}<div class="grow">${rs.length === 1 ? 'هذه البطاقة' : `${fmtNum(off.length)} منها`} ${off.every((r) => r.status === 'void') ? 'ملغاة' : 'ليست سارية (مستبدلة أو ملغاة)'}. تأكّد قبل طباعتها.</div></div>` : ''}
+      <div class="field"><label>سبب إعادة الطباعة</label><div class="acd-why">${ACD_RP.map((w, i) => html`<label class="acd-wc"><input type="radio" name="why" value="${w}"${i === 0 ? raw(' checked') : ''}><span>${w}</span></label>`)}<label class="acd-wc"><input type="radio" name="why" value="*"><span>أخرى</span></label></div><input name="whyo" class="acd-whyo" placeholder="اكتب السبب" maxlength="120" hidden></div>
+      <div class="field"><label>الوجه المطبوع</label><select name="sides">${Object.entries(ACD_SIDES).map(([k, l]) => html`<option value="${k}"${c.sides === k ? raw(' selected') : ''}>${l}</option>`)}</select></div>
+      <label class="acd-chk"><input type="checkbox" name="a4"> تجربة على ورق A4 بالمقاس الفعلي (لا تُحتسب طباعة)</label>`,
+    actions: [{ label: 'إلغاء', kind: 'ghost', value: null }, { label: 'طباعة', kind: 'primary', handler: (form) => { const v = UI.formValues(form), why = v.why === '*' ? String(v.whyo || '').trim() : v.why; if (!why) { UI.toast('اكتب سبب إعادة الطباعة', 'warn'); return false; } return { why, sides: ACD_SIDES[v.sides] ? v.sides : 'both', a4: !!v.a4 }; } }],
+    onMount: (form) => { form.addEventListener('change', () => { const o = form.querySelector('[name="whyo"]'), on = UI.formValues(form).why === '*'; if (o.hidden === on) { o.hidden = !on; if (on) o.focus(); } }); }
+  });
+};
+
+/* ── تفاصيل البطاقة: الوجهان، والبيانات، وسجل كل طباعة ── */
+Pages.acdDetail = async (id) => {
+  const r = await DB.get('accessCards', id); if (!r) throw new AppError('البطاقة غير موجودة');
+  const c = await ACD.load(); await ACD.ready(c);
+  const S = ACD_ST[r.status] || ACD_ST.active, W = ACD_WHY[r.reason] || ACD_WHY.new, man = ACD.canManage(), prints = (r.prints || []).slice().reverse();
+  const acts = [{ label: 'إغلاق', kind: 'ghost', value: null }];
+  if (man) acts.push({ label: 'حذف من السجل', kind: 'ghost', value: 'del' });
+  if (r.status === 'active') acts.push({ label: 'إلغاء البطاقة', kind: 'ghost', value: 'void' });
+  if (r.status === 'void') acts.push({ label: 'إعادة تفعيل', kind: 'ghost', value: 'unvoid' });
+  acts.push({ label: 'تعديل البيانات', kind: 'ghost', value: 'edit' }, { label: 'إعادة الطباعة', kind: 'primary', value: 'print' });
+  const v = await UI.modal({ title: html`بطاقة <bdi class="ltr">${r.number}</bdi>`, icon: 'card', size: 'lg', actions: acts,
+    body: html`<div class="acd-det">
+      <div class="acd-dfaces"><figure>${ACD.face(r, 'front', c)}<figcaption>الوجه الأمامي</figcaption></figure><figure>${ACD.face(r, 'back', c)}<figcaption>الوجه الخلفي</figcaption></figure></div>
+      <dl class="acd-dkv">
+        <dt>الحالة</dt><dd>${UI.chip(S[1], S[0], S[2])}${r.status === 'replaced' && r.replacedBy ? html` <span class="faint">بالبطاقة <bdi class="ltr">${r.replacedBy}</bdi>${r.replacedAt ? ` في ${fmtDate(r.replacedAt)}` : ''}</span>` : ''}${r.status === 'void' ? html` <span class="faint">${fmtDateTime(r.voidAt)} — ${Data.userName(r.voidBy)}${r.voidWhy ? `: ${r.voidWhy}` : ''}</span>` : ''}</dd>
+        <dt>الاسم</dt><dd><b>${r.name}</b></dd><dt>الرتبة</dt><dd>${r.rank || '—'}</dd><dt>الرقم العسكري</dt><dd><bdi class="ltr acd-code">${r.code}</bdi></dd>
+        <dt>الإدارة</dt><dd>${Data.nameOf('departments', r.departmentId, '—')}</dd>
+        <dt>سبب الإصدار</dt><dd>${UI.chip(W[1], W[0], W[2])}${r.replaces ? html` <span class="faint">بدل <bdi class="ltr">${r.replaces}</bdi></span>` : ''}</dd>
+        <dt>صدرت</dt><dd>${fmtDateTime(r.issuedAt)} — ${Data.userName(r.issuedBy)}</dd>
+        ${r.ticketId ? html`<dt>الطلب</dt><dd><a href="#/tickets/${r.ticketId}" data-acdx><bdi class="ltr">${r.ticketNo || 'فتح الطلب'}</bdi></a></dd>` : ''}
+        ${r.userId ? html`<dt>الحساب</dt><dd>${Data.userName(r.userId)}</dd>` : ''}
+        ${r.note ? html`<dt>ملاحظة</dt><dd>${r.note}</dd>` : ''}
+      </dl>
+      <h3 class="acd-dh">${UI.icon('print')} سجل الطباعة <span class="faint">(${fmtNum(r.printCount || 0)})</span></h3>
+      ${prints.length ? html`<ul class="acd-plog">${prints.map((p) => html`<li${p.a4 ? raw(' class="a4"') : ''}><span class="acd-pd">${fmtDateTime(p.at)}</span><b>${p.why || 'طباعة'}</b><span>${ACD_SIDES[p.sides] || ''}${p.a4 ? ' · تجربة A4' : ''}</span><span class="faint">${Data.userName(p.by)}</span></li>`)}</ul>` : html`<p class="faint small">لم تُطبع بعد (حُفظت دون طباعة).</p>`}
+    </div>`,
+    onMount: (form, finish) => { form.addEventListener('click', (e) => { if (e.target.closest('a[data-acdx]')) finish(null); }); } });
+  if (!v) return null;
+  if (v === 'print') { const o = await Pages.acdReprintAsk([id]); if (o) { await ACD.reprint([id], o.why, o.sides, o.a4); UI.toast(o.a4 ? 'تجربة على A4' : `أُرسلت ${r.number} للطباعة وسُجّلت`, 'ok'); } return v; }
+  if (v === 'edit') { await Pages.acdEdit(r); return v; }
+  if (v === 'void') {
+    const why = await UI.modal({ title: html`إلغاء البطاقة <bdi class="ltr">${r.number}</bdi>`, icon: 'x', size: 'sm', body: html`<p class="muted" style="margin-top:0">تبقى في السجل بحالة «ملغاة» مع السبب، ويمكن إعادة تفعيلها لاحقاً.</p>${UI.field({ name: 'why', label: 'السبب', placeholder: 'مثال: مفقودة، سُحبت، انتهاء الخدمة', maxlength: 200 })}`,
+      actions: [{ label: 'تراجع', kind: 'ghost', value: null }, { label: 'إلغاء البطاقة', kind: 'danger', handler: (form) => String(UI.formValues(form).why || '').trim() || 'دون سبب' }] });
+    if (why) { await ACD.setStatus(id, 'void', why); UI.toast(`أُلغيت البطاقة ${r.number}`, 'ok'); }
+    return v;
+  }
+  if (v === 'unvoid') { await ACD.setStatus(id, 'active'); UI.toast(`أُعيد تفعيل البطاقة ${r.number}`, 'ok'); return v; }
+  if (v === 'del') {
+    if (!(await UI.confirm(html`حذف البطاقة <bdi class="ltr">${r.number}</bdi> (${r.name}) من السجل نهائياً مع سجل طباعتها؟ للبطاقة المفقودة أو المسحوبة استخدم «إلغاء البطاقة» بدلاً من الحذف.`, { title: 'حذف من السجل', ok: 'حذف نهائي', danger: true }))) return null;
+    await DB.del('accessCards', id); await Data.log('delete', 'card', id, `حذف البطاقة ${r.number} — ${r.name} من السجل`); await ACD.refresh(); Bus.emit('cards', {}); UI.toast('حُذفت البطاقة من السجل'); return v;
+  }
+  return v;
+};
+Pages.acdEdit = async (r) => {
+  const deps = Data.list('departments').filter((d) => d && d.name).sort((a, b) => AR_COLL.compare(a.name, b.name)).map((d) => ({ value: d.id, label: d.name }));
+  const v = await UI.modal({ title: html`تعديل بيانات <bdi class="ltr">${r.number}</bdi>`, icon: 'edit', size: 'sm',
+    body: html`<p class="muted small" style="margin-top:0">لتصحيح بيانات بطاقة محفوظة. أعد طباعتها بعد التعديل لتطابق السجل.</p>${UI.fields([{ name: 'name', label: 'الاسم', required: true, wide: true, maxlength: 80 }, { name: 'rank', label: 'الرتبة', maxlength: 40 }, { name: 'code', label: 'الرقم العسكري', required: true, dir: 'ltr', maxlength: 40 }, { name: 'departmentId', label: 'الإدارة', type: 'select', placeholder: '—', options: deps }, { name: 'note', label: 'ملاحظة', wide: true, maxlength: 300 }], r)}`,
+    actions: [{ label: 'إلغاء', kind: 'ghost', value: null }, { label: 'حفظ', kind: 'primary', handler: (form) => {
+      const x = UI.formValues(form); x.name = String(x.name || '').trim().replace(/\s+/g, ' '); x.code = latinDigits(x.code || '').replace(/\s+/g, '');
+      if (!x.name || !/\d/.test(x.code)) { UI.toast('الاسم والرقم العسكري مطلوبان', 'warn'); return false; }
+      const o = r.status === 'active' ? ACD.activeOf(ACD.key(x.code), r.id) : []; if (o.length) { UI.toast(`لهذا الرقم بطاقة سارية أخرى: ${o[0].number}`, 'warn'); return false; }
+      return x;
+    } }] });
+  if (!v) return null;
+  const n = { ...r, name: v.name, rank: String(v.rank || '').trim(), code: v.code, key: ACD.key(v.code), departmentId: v.departmentId || '', note: String(v.note || '').trim(), updatedAt: now() };
+  await DB.put('accessCards', n); await Data.log('update', 'card', r.id, `تعديل بيانات البطاقة ${r.number} — ${n.name}`); await ACD.refresh(); Bus.emit('cards', {});
+  UI.toast('حُفظت التعديلات. أعد طباعة البطاقة لتطابق السجل.', 'ok', 5000); return n;
+};
+
+/* ── قالب البطاقة: النصوص والشعار والخط والرتبة المطبوعة ومعايرة الطابعة، بمعاينة حية ── */
+Pages.acdTemplate = async () => {
+  if (!ACD.canManage()) throw new AppError('تعديل القالب لمن يملك «إدارة قسم البطاقات»');
+  const c0 = await ACD.load(); await ACD.ready(c0);
+  const st = { logo: c0.logo || '' };
+  const ord = (r) => (Number.isFinite(Number(r.order)) ? Number(r.order) : Number(String(r.id).replace(/\D/g, '')) || 0);
+  const ranks = Data.list('ranks').filter((r) => r && r.name).sort((a, b) => ord(a) - ord(b) || AR_COLL.compare(a.name, b.name));
+  const TXT = ['ar1', 'ar2', 'en1', 'en2', 'lNo', 'lRank', 'lName', 'b1', 'b2', 'warnT', 'warn'];
+  const read = (form) => {
+    const v = UI.formValues(form), out = { ...ACD.DEF }, map = {};
+    TXT.forEach((k) => { out[k] = String(v[k] == null ? '' : v[k]).trim(); });
+    ranks.forEach((r) => { const x = String(v[`rk_${r.id}`] || '').trim(); if (x) map[r.id] = x; });
+    ['fx', 'fy', 'bx', 'by'].forEach((k) => { out[k] = clamp(Math.round((Number(latinDigits(v[k] || 0)) || 0) * 10) / 10, -8, 8); });
+    Object.assign(out, { prefix: String(v.prefix || '').trim().replace(/\s+/g, '').slice(0, 6), ecl: ['L', 'M', 'Q', 'H'].includes(v.ecl) ? v.ecl : 'M', font: ACD_FONTS.some(([f]) => f === v.font) ? v.font : ACD.DEF.font, ink: /^#[0-9a-f]{6}$/i.test(v.ink || '') ? v.ink : ACD.DEF.ink, pattern: v.pattern ? 1 : 0, brot: v.brot ? 1 : 0, sides: ACD_SIDES[v.sides] ? v.sides : 'both', rankMode: v.rankMode === 'exact' ? 'exact' : 'cat', rankMap: map, logo: st.logo });
+    return out;
+  };
+  const sample = (c) => ({ name: 'عيسى بن سعيد السليماني', rank: c.rankMode === 'exact' ? 'رقيب أول' : 'ضابط صف', code: `${c.prefix || ''}228383` });
+  const sec = (t, ic, body) => html`<section class="acd-ts"><h3>${UI.icon(ic)} ${t}</h3>${body}</section>`;
+  const F = (name, label, o = {}) => UI.field({ name, label, ...o }, c0[name]);
+  const N = (name, label) => UI.field({ name, label, type: 'number', step: 0.1, min: -8, max: 8, dir: 'ltr' }, c0[name]);
+  return UI.modal({ title: 'قالب بطاقة الدخول والخروج', icon: 'palette', size: 'xl',
+    body: html`<div class="acd-tpl"><div class="acd-tform">
+      ${sec('الوجه الأمامي', 'card', html`<div class="form-grid">${F('ar1', 'السطر العربي الأول')}${F('en1', 'السطر الإنجليزي الأول', { dir: 'ltr' })}${F('ar2', 'السطر العربي الثاني')}${F('en2', 'السطر الإنجليزي الثاني', { dir: 'ltr' })}${F('lNo', 'عنوان الرقم العسكري')}${F('lRank', 'عنوان الرتبة')}${F('lName', 'عنوان الاسم')}</div>`)}
+      ${sec('الوجه الخلفي', 'card', html`<div class="form-grid">${F('b1', 'السطر الأول', { wide: true })}${F('b2', 'السطر الثاني', { wide: true })}${F('warnT', 'عنوان التنبيه (بالأحمر)')}${F('warn', 'نص التنبيه', { type: 'textarea', rows: 2, wide: true })}</div>`)}
+      ${sec('رمز QR والرقم العسكري', 'scan', html`<div class="form-grid">${F('prefix', 'بادئة الرقم', { dir: 'ltr', maxlength: 6, hint: 'تُضاف قبل الرقم في البطاقة وفي الرمز (في النموذج: p). اتركها فارغة للرقم وحده.' })}${UI.field({ name: 'ecl', label: 'تصحيح الأخطاء في الرمز', type: 'select', placeholder: false, options: ACD_ECL.map(([value, label]) => ({ value, label })), hint: 'الأعلى يُقرأ رغم الخدوش، لكن مربعاته أصغر.' }, c0.ecl)}</div>`)}
+      ${sec('الرتبة المطبوعة', 'shield', html`<div class="seg acd-rkm" role="radiogroup"><label><input type="radio" name="rankMode" value="cat"${c0.rankMode !== 'exact' ? raw(' checked') : ''}><span>فئة الرتبة (كالنموذج: ضابط صف)</span></label><label><input type="radio" name="rankMode" value="exact"${c0.rankMode === 'exact' ? raw(' checked') : ''}><span>الرتبة كما هي</span></label></div>
+        <div class="acd-rkmap"${c0.rankMode === 'exact' ? raw(' hidden') : ''}>${ranks.length ? ranks.map((r) => html`<label><span>${r.name}</span><input name="rk_${r.id}" value="${c0.rankMap[r.id] || ''}" placeholder="${ACD.rankCat(r.name)}" maxlength="40"></label>`) : html`<p class="faint small">لا توجد رتب معرّفة.</p>`}</div>
+        <p class="faint small">الخانة الفارغة تأخذ الفئة الظاهرة فيها. وتبقى الرتبة قابلة للتعديل لكل بطاقة عند الإصدار.</p>`)}
+      ${sec('المظهر', 'palette', html`<div class="form-grid">${UI.field({ name: 'font', label: 'الخط', type: 'select', placeholder: false, options: ACD_FONTS.map(([value, label]) => ({ value, label })) }, c0.font)}<div class="field"><label>لون عناوين البيانات (الرقم، الرتبة، الإسم)</label><input type="color" name="ink" value="${c0.ink}"></div>${UI.field({ name: 'pattern', type: 'switch', text: 'الخلفية الزخرفية (خطوط ومعيّنات رمادية خفيفة)' }, c0.pattern)}
+        <div class="field wide"><label>الشعار</label><div class="acd-lpick"><img src="${ACD.logo({ logo: st.logo })}" alt="" data-tlogo><div><button type="button" class="btn btn-sm" data-t="logo">${UI.icon('photo')} رفع شعار بدقة أعلى</button> <button type="button" class="btn btn-ghost btn-sm" data-t="logo0">${UI.icon('undo')} شعار المنصة</button><small class="hint">PNG بخلفية شفافة وبعرض 600 بكسل أو أكثر ليبدو حاداً على البطاقة.</small></div></div></div></div>`)}
+      ${sec('معايرة الطابعة', 'sliders', html`<p class="muted small" style="margin-top:0">إن انزاحت الطباعة عن حواف البطاقة أدخل الإزاحة بالمليمتر (موجب = يمين أو أسفل)، ثم اطبع «بطاقة المعايرة»: إطارها الأحمر يجب أن يبعد 1 مم عن الحواف من كل جهة.</p>
+        <div class="form-grid acd-calg">${N('fx', 'الأمامي أفقياً (مم)')}${N('fy', 'الأمامي رأسياً (مم)')}${N('bx', 'الخلفي أفقياً (مم)')}${N('by', 'الخلفي رأسياً (مم)')}</div>
+        ${UI.field({ name: 'brot', type: 'switch', text: 'قلب الوجه الخلفي 180° (إن خرج مقلوباً عند الطباعة على الوجهين)' }, c0.brot)}
+        <div class="form-grid">${UI.field({ name: 'sides', label: 'الوجه المطبوع افتراضياً', type: 'select', placeholder: false, options: Object.entries(ACD_SIDES).map(([value, label]) => ({ value, label })) }, c0.sides)}</div>
+        <div class="acd-acts"><button type="button" class="btn btn-sm" data-t="cal">${UI.icon('print')} طباعة بطاقة المعايرة</button><button type="button" class="btn btn-ghost btn-sm" data-t="cal4">${UI.icon('paper')} المعايرة على A4</button></div>`)}
+      <button type="button" class="btn btn-ghost btn-sm" data-t="reset">${UI.icon('undo')} استعادة نصوص النموذج الأصلية</button>
+    </div><aside class="acd-tpv"><div class="acd-tpvi" data-tpv></div><p class="faint small">معاينة ببيانات تجريبية بمقاس CR80 ‏(85.6×54 مم).</p></aside></div>`,
+    actions: [{ label: 'إلغاء', kind: 'ghost', value: null }, { label: 'حفظ القالب', kind: 'primary', handler: async (form) => { await ACD.saveCfg(read(form)); UI.toast('حُفظ قالب البطاقة'); return true; } }],
+    onMount: (form) => {
+      const box = form.querySelector('[data-tpv]');
+      const render = async () => { const c = read(form); await ACD.ready(c); const d = sample(c); box.innerHTML = String(html`<figure>${ACD.face(d, 'front', c)}<figcaption>الأمامي</figcaption></figure><figure>${ACD.face(d, 'back', c)}<figcaption>الخلفي</figcaption></figure>`); const m = form.querySelector('.acd-rkmap'); if (m) m.hidden = c.rankMode === 'exact'; };
+      const later = debounce(render, 180);
+      form.addEventListener('input', later); form.addEventListener('change', later);
+      form.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-t]'); if (!b) return; e.preventDefault();
+        try {
+          const k = b.dataset.t;
+          if (k === 'logo') { const im = await Pages.vleImage(1400); if (!im) return; const src = await ACD.crop(im.src); if (src.length > 900000) throw new AppError('الشعار كبير جداً، استخدم صورة أصغر'); st.logo = src; }
+          if (k === 'logo0') st.logo = '';
+          if (k === 'logo' || k === 'logo0') { const i = form.querySelector('[data-tlogo]'); if (i) i.src = ACD.logo({ logo: st.logo }); render(); return; }
+          if (k === 'cal' || k === 'cal4') { const c = read(form); await ACD.print([sample(c)], { cfg: c, sides: 'both', calib: true, a4: k === 'cal4' }); return; }
+          if (k === 'reset') { ['ar1', 'ar2', 'en1', 'en2', 'lNo', 'lRank', 'lName', 'b1', 'b2', 'warnT', 'warn', 'prefix'].forEach((n) => { const el = form.querySelector(`[name="${n}"]`); if (el) el.value = ACD.DEF[n]; }); render(); }
+        } catch (err) { UI.error(err); }
+      });
+      render();
+    } });
+};
+
+/* ── طلب البطاقات في صفحة البلاغ: الزر يفتح قسم الإصدار بأشخاص الطلب، ولكل شخص بطاقته الصادرة ── */
+{
+  const pac0 = Pages.printAccessCards;
+  Pages.printAccessCards = (t) => (ACD.can() ? Router.go(`/cards?ticket=${encodeURIComponent(t.id)}`) : pac0(t));
+  const hero0 = ACX.hero;
+  ACX.hero = function (t) {
+    const h = hero0.call(this, t); if (!h || !ACD.can()) return h;
+    const n = ACD.all.filter((r) => r.ticketId === t.id).length;
+    return raw(String(h).replace('معاينة البطاقات وطباعتها', n ? `البطاقات (صدر ${fmtNum(n)})` : 'إصدار البطاقات وطباعتها'));
+  };
+  const card0 = ACX.card;
+  ACX.card = function (p, i, t, kind) {
+    const h = card0.call(this, p, i, t, kind); if (!ACD.can()) return h;
+    const key = ACD.key(p.no || ''); if (!key || !/\d/.test(key)) return h;
+    /* بالرقم والاسم معاً: رقم مكرر لشخصين في الطلب لا يُنسب بطاقة أحدهما للآخر */
+    const nm = normalizeAr(p.name || ''), same = (x) => normalizeAr(x.name || '') === nm;
+    const all = ACD.all.filter((x) => x.key === key).sort((a, b) => b.issuedAt - a.issuedAt), r = all.find((x) => x.ticketId === t.id && same(x)) || all.find(same) || all[0]; if (!r) return h;
+    const mine = r.ticketId === t.id && same(r), other = !same(r);
+    const tag = html`<a class="acx-issued${mine ? '' : other ? ' warn' : ' old'}" href="#/cards?q=${encodeURIComponent(r.number)}">${UI.icon(mine ? 'check' : other ? 'alert' : 'card')}<span>${mine ? 'صدرت بطاقته' : other ? html`هذا الرقم صدرت به بطاقة باسم «${r.name}»` : 'آخر بطاقة له'} <bdi class="ltr">${r.number}</bdi> · ${fmtDate(r.issuedAt)}${!mine && r.status !== 'active' ? ` (${(ACD_ST[r.status] || ACD_ST.active)[0]})` : ''}</span></a>`;
+    return raw(String(h).replace(/<\/article>\s*$/, `${String(tag)}</article>`));
+  };
+}
+
 boot();
 })();
