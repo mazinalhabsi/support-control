@@ -37885,6 +37885,9 @@ const ACD_FW = [400, 700, 800, 900];
 /* مواضع الخط في البطاقة: لكل موضع خطه وسُمكه إن اختيرا، وإلا أخذ خط البطاقة. الثالث: نص لاتيني */
 const ACD_FP = [['hA', 'عناوين الأمامي'], ['hE', 'العنوان الإنجليزي', 1], ['dK', 'عناوين البيانات'], ['dV', 'البيانات'], ['dC', 'الرقم العسكري', 1], ['bT', 'عنوانا الخلفي'], ['wA', 'التنبيه']];
 /* الاسم الثلاثي: أدوات الربط بين الاسم واسم الأب، والأسماء المركّبة (بادئة تلتصق بما بعدها، ولاحقة بما قبلها) */
+/* الخلفية الأفتح مدموجة مسبقاً مع أبيض البطاقة: الطابعة لا تعرف الشفافية، فطبقة «وضوح الخلفية» كانت تُسطَّح في نافذة الطباعة
+   وتعريف الطابعة عند كل طباعة. الصورة المرفوعة تُمرَّر برابط blob قصير بدل نصها الكامل في كل وجه */
+const ACD_LITE = new Map();
 const ACD_CONN = new Set(['بن', 'بنت', 'ابن', 'ابنة', 'bin', 'bint'].map((x) => normalizeAr(x)));
 const ACD_PRE = new Set(['عبد', 'أبو', 'أبي', 'أم', 'آل', 'ال', 'ذو', 'ذي'].map((x) => normalizeAr(x)));
 const ACD_SUF = new Set(['الله', 'الدين'].map((x) => normalizeAr(x)));
@@ -38033,7 +38036,37 @@ const ACD = {
   async prepLogo() { if (!ACD.logoSrc && ASSETS.logo) { try { ACD.logoSrc = await ACD.crop(ASSETS.logo); } catch (_) { ACD.logoSrc = ASSETS.logo; } } return ACD.logoSrc; },
   /* شعار التصميم الأصلي (مقتطع من ملف Canva بشفافيته)، أو المرفوع في القالب */
   logo: (c) => c.logo || ASSETS.cardLogo || ACD.logoSrc || ASSETS.logo,
+  liteKey: (src, op) => `${Math.round(op * 100)}|${src.length}|${src.slice(0, 80)}|${src.slice(-80)}`,
+  lite(src, op) { const e = src ? ACD_LITE.get(ACD.liteKey(src, op)) : null; return e && e.url ? e.url : ''; },
+  prepLite(src, op) {
+    if (!src || !(op > 0)) return Promise.resolve('');
+    const k = ACD.liteKey(src, op), hit = ACD_LITE.get(k); if (hit) return hit.p;
+    const e = { url: '', p: null };
+    e.p = (async () => {
+      let blob;
+      if (op >= 1) { if (!src.startsWith('data:')) return ''; blob = await (await fetch(src)).blob(); }
+      else {
+        const im = new Image(); im.src = src; await im.decode();
+        const k2 = Math.min(1, 2400 / Math.max(1, im.naturalWidth)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.naturalWidth * k2)); cv.height = Math.max(1, Math.round(im.naturalHeight * k2));
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.globalAlpha = op; g.drawImage(im, 0, 0, cv.width, cv.height);
+        blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.95)); if (!blob) return '';
+      }
+      e.url = URL.createObjectURL(blob); return e.url;
+    })().catch(() => { ACD_LITE.delete(k); return ''; });
+    ACD_LITE.set(k, e);
+    /* آخر ثمانٍ فقط: كل قيمة لوضوح الخلفية نسخة */
+    while (ACD_LITE.size > 8) { const [k0, e0] = ACD_LITE.entries().next().value; ACD_LITE.delete(k0); if (e0.url) setTimeout(() => URL.revokeObjectURL(e0.url), 60000); }
+    return e.p;
+  },
+  /* تُجهَّز قبل الرسم المطبوع: خلفية التصميم الأصلي أو الصورة المرفوعة للوجهين */
+  prepBg(c) {
+    const op = c.bgOp / 100; if (!(op > 0) || c.bg === 'plain' || c.bg === 'lines') return Promise.resolve();
+    const L = c.bg === 'src' ? [ASSETS.cardBg] : c.bg === 'img' ? [ACD.bgImg('front', c), ACD.bgImg('back', c)] : [];
+    return Promise.all([...new Set(L.filter(Boolean))].map((s) => ACD.prepLite(s, op))).then(() => {});
+  },
   async ready(c = ACD.cfg()) {
+    await ACD.prepBg(c);
     if (!ASSETS.cardLogo) await ACD.prepLogo();
     await VTF.ready(ACD.fams(c));
     /* خط كل موضع بوزنه وحروفه العربية واللاتينية (VTF يحمّل 400 و700 فقط) */
@@ -38044,14 +38077,14 @@ const ACD = {
     if (side === 'back' && !c.bgBack) return '';
     const op = c.bgOp / 100; if (!op || c.bg === 'plain' || (c.bg === 'src' && ASSETS.cardBg)) return '';
     const st = op < 1 ? ` style="opacity:${ACD.n(op)}"` : '', src = c.bg === 'img' ? ACD.bgImg(side, c) : '';
-    if (src) return `<img class="acd-bgi" src="${esc(src)}" alt=""${st}>`;
-    return op < 1 ? `<div class="acd-bgw"${st}>${ACD.bg(side)}</div>` : ACD.bg(side);
+    if (src) { const L = ACD.lite(src, op); return L ? `<img class="acd-bgi" src="${esc(L)}" alt="">` : `<img class="acd-bgi" src="${esc(src)}" alt=""${st}>`; }
+    return ACD.bg(side, op);
   },
   /* خلفية التصميم الأصلي بمقاس صفحته (88.9×50.8 مم)، والشريطان الزائدان من البطاقة أعلاها وأسفلها انعكاس لحافتيها فلا يظهر بينهما فاصل */
   srcBg(side, c) {
     if ((side === 'back' && !c.bgBack) || c.bg !== 'src' || !ASSETS.cardBg || !c.bgOp) return '';
-    const [x, y, w, h] = ACD_GEO.bg, u = esc(ASSETS.cardBg), im = (t) => `<image href="${u}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${t ? ` transform="matrix(1 0 0 -1 0 ${ACD.r(t)})"` : ''}/>`;
-    return `<g${c.bgOp < 100 ? ` opacity="${ACD.n(c.bgOp / 100)}"` : ''}>${im(0)}${im(2 * y)}${im(2 * (y + h))}</g>`;
+    const L = ACD.lite(ASSETS.cardBg, c.bgOp / 100), [x, y, w, h] = ACD_GEO.bg, u = esc(L || ASSETS.cardBg), im = (t) => `<image href="${u}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${t ? ` transform="matrix(1 0 0 -1 0 ${ACD.r(t)})"` : ''}/>`;
+    return `<g${c.bgOp < 100 && !L ? ` opacity="${ACD.n(c.bgOp / 100)}"` : ''}>${im(0)}${im(2 * y)}${im(2 * (y + h))}</g>`;
   },
   n: (v) => Math.round(v * 100) / 100,
   r: (v) => Math.round(v * 1000) / 1000,
@@ -38141,10 +38174,11 @@ const ACD = {
     let best = null; for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(ACD.tw(a, c, 'wA'), ACD.tw(b, c, 'wA')); if (!best || m < best[0]) best = [m, a, b]; }
     return [best[1], best[2]];
   },
-  bg(side) {
+  bg(side, op = 1) {
+    const mix = (hex, a) => `#${[1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * a).toString(16).padStart(2, '0')).join('')}`;
     const L = side === 'back' ? 'M235 0L856 560M856 60L370 540M0 290L250 540M0 130L130 0M590 0L856 270' : 'M330 0L856 520M856 40L355 540M0 225L315 540M0 470L70 540M610 0L856 245';
     const D = side === 'back' ? [[630, 255, 175], [185, 385, 125], [770, 485, 95], [420, 55, 85]] : [[645, 290, 165], [780, 470, 100], [150, 115, 95], [470, 505, 72]];
-    return `<svg class="acd-bg" viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true">${D.map(([x, y, r], i) => `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z" fill="${i % 2 ? '#f2f3f6' : '#eceef2'}"/>`).join('')}<path d="${L}" fill="none" stroke="#bcc1c9" stroke-width="2.2" stroke-opacity=".75"/></svg>`;
+    return `<svg class="acd-bg" viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true">${D.map(([x, y, r], i) => `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z" fill="${mix(i % 2 ? '#f2f3f6' : '#eceef2', op)}"/>`).join('')}<path d="${L}" fill="none" stroke="${mix('#bcc1c9', 0.75 * op)}" stroke-width="2.2"/></svg>`;
   },
   img(src, [cx, cy, w, h], s, cls) { const W = w * s, H = h * s; return `<image class="${cls}" href="${esc(src)}" x="${ACD.r(cx - W / 2)}" y="${ACD.r(cy - H / 2)}" width="${ACD.r(W)}" height="${ACD.r(H)}" preserveAspectRatio="xMidYMid meet"/>`; },
   front(d, c) {
@@ -38273,6 +38307,7 @@ const ACD = {
     /* لكل بطاقة تصميمها: القالب، أو ما غُيّر لها قبل طباعتها */
     const c = o.cfg || (await ACD.load()), cf = (d) => (o.cfg ? c : d && d.ov ? ACD.cfg(d.ov) : c);
     await ACD.ready(c); for (const x of new Map(cards.map((d) => cf(d)).map((x) => [ACD.fkey(x), x])).values()) if (x !== c) await ACD.ready(x);
+    await Promise.all(cards.map((d) => ACD.prepBg(cf(d))));
     const sides = ACD_SIDES[o.sides] ? o.sides : c.sides;
     if (!$('#print-root')) throw new AppError('تعذرت الطباعة في هذا المتصفح');
     /* rot: تدوير الخلفي لطريقة هذه الطباعة. ورقة A4 بلا تدوير لتُقارن الوجهان كما يُريان */
