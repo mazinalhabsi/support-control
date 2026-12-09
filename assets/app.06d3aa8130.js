@@ -37917,7 +37917,7 @@ const ACD = {
   DEF: {
     ar1: 'سلطنة عمان', ar2: 'شرطة عمان السلطانية', en1: 'Sultanate Of Oman', en2: 'Royal Oman Police', lNo: 'الرقم العسكري', lRank: 'الرتبة', lName: 'الإسم',
     b1: 'شرطة عمان السلطانية', b2: 'أكاديمية السلطان قابوس لعلوم الشرطة', warnT: 'تنبيه:', warn: 'يمنع منعاً باتاً نسخ هذه البطاقة لأي غرض وعلى من يعثر عليها تسليمها إلى أقرب مركز شرطة',
-    prefix: 'p', ecl: 'M', font: 'Cairo', fontx: '', fw: 900, ff: {}, bold: 35, ink: '#072b5b', inkV: '#000000', inkH: '#000000', inkB: '#000000', inkW: '#c31e23', bg: 'src', bgOp: 100, bgBack: 1, sHead: 100, sData: 100, sCode: 100, sQR: 100, sLogo: 100, sBack: 100, sWarn: 100, logo: '', rankMode: 'cat', rankMap: {}, fx: 0, fy: 0, bx: 0, by: 0, brot: 0, sides: 'both'
+    prefix: 'p', ecl: 'M', font: 'Cairo', fontx: '', fw: 900, ff: {}, bold: 35, ink: '#072b5b', inkV: '#000000', inkH: '#000000', inkB: '#000000', inkW: '#c31e23', bg: 'src', bgOp: 100, bgBack: 1, sHead: 100, sData: 100, sCode: 100, sQR: 100, sLogo: 100, sBack: 100, sWarn: 100, logo: '', rankMode: 'cat', rankMap: {}, fx: 0, fy: 0, bx: 0, by: 0, sides: 'both'
   },
   /* القالب المحفوظ، وفوقه ما غُيّر لبطاقة بعينها قبل طباعتها (ov) */
   cfg(ov) {
@@ -38130,9 +38130,10 @@ const ACD = {
       ${T || W ? `<g class="acd-warn">${T}${W}</g>` : ''}`;
   },
   /* وجه البطاقة (85.6×54 مم): رسم واحد بمليمترات التصميم الأصلي، موضوعاً في منتصف البطاقة بمقاسه الحقيقي كما طُبعت البطاقات السابقة */
+  /* o.rot: يُرسل الوجه مُدوَّراً 180° (الخلفي في طباعة البطاقات فقط). التدوير قبل الإزاحة، فتبقى الإزاحة كما تُرى على البطاقة */
   face(d, side, c, o = {}) {
-    const off = side === 'back' ? [c.bx, c.by] : [c.fx, c.fy], rot = !!(o.print && side === 'back' && c.brot);
-    const tf = o.print && (off[0] || off[1] || rot) ? `transform:translate(calc(var(--u)*${ACD.n(off[0])}),calc(var(--u)*${ACD.n(off[1])}))${rot ? ' rotate(180deg)' : ''}` : '';
+    const off = side === 'back' ? [c.bx, c.by] : [c.fx, c.fy], rot = !!(o.print && o.rot);
+    const tf = o.print && (off[0] || off[1] || rot) ? `transform:${rot ? 'rotate(180deg) ' : ''}translate(calc(var(--u)*${ACD.n(off[0])}),calc(var(--u)*${ACD.n(off[1])}))` : '';
     const sv = `<svg class="acd-sv" viewBox="${ACD_GEO.vb}" preserveAspectRatio="none" aria-hidden="true">${ACD.srcBg(side, c)}<g paint-order="stroke" stroke-linejoin="round">${side === 'back' ? ACD.back(c) : ACD.front(d, c)}</g></svg>`;
     return html`<div class="acd acd-${side}${o.cls ? ` ${o.cls}` : ''}" dir="rtl" style="font-family:${ACD.font(c)}"><div class="acd-in"${tf ? raw(` style="${tf}"`) : ''}>${raw(ACD.bgHtml(side, c))}${raw(sv)}${o.calib ? raw('<i class="acd-cal"></i><i class="acd-calx"></i>') : ''}</div></div>`;
   },
@@ -38146,6 +38147,11 @@ const ACD = {
   DPX: { auto: 'تطبع الوجهين تلقائياً', manual: 'وجه واحد — قلب يدوي' },
   dpx: () => (lsGet('sq_acd_dpx', 'auto') === 'manual' ? 'manual' : 'auto'),
   setDpx: (v) => lsSet('sq_acd_dpx', v === 'manual' ? 'manual' : 'auto'),
+  /* تدوير الخلفي 180° قبل إرساله، لكل طريقة على حدة: اتجاه خروجه تحدده آلية القلب (قالب الطابعة، أو يد من يعيد البطاقة).
+     طابعات البطاقات تقلب البطاقة على محور مرورها، فيخرج الخلفي بلا تدوير مقلوباً بالنسبة للأمامي؛ لذا التدوير هو الافتراضي.
+     يُحفظ في هذا الجهاز مع طريقة طابعته، فيضبطه من يطبع دون صلاحية تعديل القالب. */
+  rot: (mode) => { const v = lsGet('sq_acd_rot', null), m = mode === 'manual' ? 'manual' : 'auto'; return v && (v[m] === 0 || v[m] === 1) ? v[m] : 1; },
+  setRot: (mode, on) => { const v = lsGet('sq_acd_rot', null), o = v && typeof v === 'object' && !Array.isArray(v) ? { ...v } : {}; o[mode === 'manual' ? 'manual' : 'auto'] = on ? 1 : 0; lsSet('sq_acd_rot', o); },
   /* يضع الصفحات في منطقة الطباعة ويفتح نافذة الطباعة؛ يعود بعد إرسالها */
   async out(body, css) {
     const root = $('#print-root'); if (!root) throw new AppError('تعذرت الطباعة في هذا المتصفح');
@@ -38170,7 +38176,9 @@ const ACD = {
           <li>من «مزيد من الإعدادات» فعّل <b>«الطباعة على الوجهين»</b> إن ظهر.</li>
           <li>إن لم يظهر: «الطباعة باستخدام مربع حوار النظام» <kbd dir="ltr">Ctrl+Shift+P</kbd> ← تفضيلات الطابعة ← <bdi dir="ltr">Card</bdi> ← <bdi dir="ltr">Print Both Sides</bdi>.</li>
         </ol>
-        <p class="faint small">يحفظ المتصفح هذا الإعداد للطابعة. إن خرج الخلفي مقلوباً ففعّل «قلب الوجه الخلفي 180°» في إعدادات البطاقات.</p>
+        <p class="faint small">يحفظ المتصفح هذا الإعداد للطابعة.</p>
+        <div class="acd-dgo"><span>اتجاه الخلفي</span>${ACDD.rotSel('auto')}</div>
+        <p class="faint small">إن خرج الخلفي مقلوباً بالنسبة للأمامي فبدّل الاختيار. يُحفظ على هذا الجهاز، ويظهر أيضاً في مراجعة ما قبل الطباعة.</p>
         <label class="acd-dgk"><input type="checkbox" data-dgk checked><span>لا تُظهر هذا الدليل مجدداً على هذا الجهاز</span></label>
       </div>`,
       actions: [{ label: 'طابعتي بوجه واحد', kind: 'ghost', value: 'manual' }, { label: 'متابعة الطباعة', kind: 'primary', icon: 'print', value: 'auto', submit: true }],
@@ -38191,9 +38199,11 @@ const ACD = {
         <p>${many ? html`أُرسلت الأوجه الأمامية (<b>${arCount(n, AR_CARD)}</b>)` : 'أُرسل الوجه الأمامي للبطاقة'}. بعد خروجها من الطابعة:</p>
         <ol>
           <li>${many ? 'خذ البطاقات من درج الإخراج دون تغيير ترتيبها.' : 'خذ البطاقة من درج الإخراج.'}</li>
-          <li>أعدها إلى درج التغذية <b>مقلوبة</b> (الوجه المطبوع للأسفل) وبالاتجاه نفسه.</li>
+          <li>أعدها إلى درج التغذية <b>مقلوبة</b> (الوجه المطبوع للأسفل)، <b>والحافة التي دخلت أولاً تدخل أولاً</b>.</li>
           <li>اضغط «طباعة الخلفي».</li>
         </ol>
+        <div class="acd-dgo"><span>اتجاه الخلفي</span>${ACDD.rotSel('manual')}</div>
+        <p class="faint small">إن خرج الخلفي مقلوباً بالنسبة للأمامي فبدّل الاختيار، ويُحفظ على هذا الجهاز.</p>
         ${ord ? html`<label class="acd-dgk"><input type="checkbox" data-dgr${rev ? raw(' checked') : ''}><span>اطبع الخلفيات بترتيب معكوس (إن كانت أول بطاقة تخرج في أسفل الرزمة)</span></label>` : many ? html`<p class="faint small">الوجه الخلفي واحد لكل البطاقات، فلا يهم ترتيبها، المهم أن تُقلب كلها بالاتجاه نفسه.</p>` : ''}
         <p class="faint small">يمكن طباعة الخلفي لاحقاً من سجل البطاقات بخيار «الخلفي فقط».</p>
       </div>`,
@@ -38210,14 +38220,16 @@ const ACD = {
     await ACD.ready(c); for (const x of new Map(cards.map((d) => cf(d)).map((x) => [ACD.fkey(x), x])).values()) if (x !== c) await ACD.ready(x);
     const sides = ACD_SIDES[o.sides] ? o.sides : c.sides;
     if (!$('#print-root')) throw new AppError('تعذرت الطباعة في هذا المتصفح');
-    const f = (d, s) => ACD.face(d, s, cf(d), { print: true, calib: o.calib });
+    /* rot: تدوير الخلفي لطريقة هذه الطباعة. ورقة A4 بلا تدوير لتُقارن الوجهان كما يُريان */
+    const f = (d, s, rot) => ACD.face(d, s, cf(d), { print: true, calib: o.calib, rot: !!rot && s === 'back' });
     if (o.a4) return ACD.out(html`<div class="acd-a4"><h3>${o.calib ? 'بطاقة المعايرة' : 'بطاقات الدخول والخروج'} — بالمقاس الفعلي (85.6×54 مم)</h3><p class="acd-a4n">ورق A4 للتجربة: قارن المقاس والمحاذاة قبل الطباعة على البطاقات. اطبع بمقياس 100% (الحجم الفعلي).</p>${cards.map((d) => html`<div class="acd-pair">${sides !== 'back' ? f(d, 'front') : ''}${sides !== 'front' ? f(d, 'back') : ''}</div>`)}</div>`, ACD.A4CSS);
-    const pages = (list) => html`${list.map(([d, s]) => html`<div class="acd-pg">${f(d, s)}</div>`)}`;
-    if (sides !== 'both') return ACD.out(pages(cards.map((d) => [d, sides])), ACD.PCSS);
-    if ((await ACD.dpxGuide()) === 'auto') return ACD.out(pages(cards.flatMap((d) => [[d, 'front'], [d, 'back']])), ACD.PCSS);
+    const pages = (list, rot) => html`${list.map(([d, s]) => html`<div class="acd-pg">${f(d, s, rot)}</div>`)}`;
+    /* الخلفي وحده يُطبع على بطاقة يعيدها المستخدم بيده، فيتبع اتجاه القلب اليدوي */
+    if (sides !== 'both') return ACD.out(pages(cards.map((d) => [d, sides]), ACD.rot('manual')), ACD.PCSS);
+    if ((await ACD.dpxGuide()) === 'auto') return ACD.out(pages(cards.flatMap((d) => [[d, 'front'], [d, 'back']]), ACD.rot('auto')), ACD.PCSS);
     await ACD.out(pages(cards.map((d) => [d, 'front'])), ACD.PCSS);
     const rev = await ACD.flipAsk(cards.length, new Set(cards.map((d) => String(f(d, 'back')))).size === 1); if (rev == null) return;
-    await ACD.out(pages((rev ? [...cards].reverse() : cards).map((d) => [d, 'back'])), ACD.PCSS);
+    await ACD.out(pages((rev ? [...cards].reverse() : cards).map((d) => [d, 'back']), ACD.rot('manual')), ACD.PCSS);
   },
   /* ── الإصدار: رقم لكل بطاقة، واستبدال البطاقة السارية السابقة لنفس الرقم العسكري ── */
   async issue(items, o = {}) {
@@ -38852,12 +38864,36 @@ const ACDD = {
     });
   },
   /* طابعة هذا الجهاز: تُحفظ فيه لا في القالب، فلا اسم لها في النموذج */
-  dpxSel: () => html`<select class="input" data-dpx aria-label="طابعة هذا الجهاز">${Object.entries(ACD.DPX).map(([k, l]) => html`<option value="${k}"${ACD.dpx() === k ? raw(' selected') : ''}>${l}</option>`)}</select>`
+  dpxSel: () => html`<select class="input" data-dpx aria-label="طابعة هذا الجهاز">${Object.entries(ACD.DPX).map(([k, l]) => html`<option value="${k}"${ACD.dpx() === k ? raw(' selected') : ''}>${l}</option>`)}</select>`,
+  /* اتجاه الخلفي لطريقة طباعة (auto | manual) على هذا الجهاز. follow: يتبع «طابعة هذا الجهاز» إن تغيّرت في الصفحة نفسها */
+  rn: 0,
+  rotSel(mode, follow) {
+    const n = `acdrot${++ACDD.rn}`, on = ACD.rot(mode);
+    return html`<span class="seg sm acd-rot" role="radiogroup" aria-label="اتجاه الوجه الخلفي" data-acdrot="${mode === 'manual' ? 'manual' : 'auto'}"${follow ? raw(' data-follow') : ''}>${[[0, 'بلا تدوير'], [1, 'تدوير 180°']].map(([v, l]) => html`<label title="${v ? 'يُرسل الخلفي مُدوَّراً نصف دورة' : 'يُرسل الخلفي كما يظهر في المعاينة'}"><input type="radio" name="${n}" value="${v}" data-rotv${on === v ? raw(' checked') : ''}><span>${ACDD.rotIc(v)}${l}</span></label>`)}</span>`;
+  },
+  /* بطاقة صغيرة بعلامة أعلاها: معتدلة، أو مُدوَّرة نصف دورة */
+  rotIc: (v) => raw(`<svg class="acd-rotic" viewBox="0 0 24 16" aria-hidden="true"><rect x="1" y="1" width="22" height="14" rx="2.5"/><path d="${v ? 'M12 12 8.5 7h7z' : 'M12 4l3.5 5h-7z'}"/></svg>`),
+  /* يعيد قراءة الاختيار المحفوظ، وينقل العنصر إلى طريقة أخرى إن أُعطيت */
+  rotSync(box, mode) {
+    if (!box) return;
+    if (mode) box.dataset.acdrot = mode === 'manual' ? 'manual' : 'auto';
+    const on = ACD.rot(box.dataset.acdrot);
+    box.querySelectorAll('[data-rotv]').forEach((i) => { i.checked = Number(i.value) === on; });
+  }
 };
-/* العودة إلى «تطبع الوجهين» تُظهر دليل الإعداد مرة أخرى عند الطباعة التالية */
 document.addEventListener('change', (e) => {
-  const t = e.target; if (!(t instanceof HTMLSelectElement) || !t.matches('[data-dpx]')) return;
+  const t = e.target;
+  /* اتجاه الخلفي: يُحفظ للطريقة التي يعرضها العنصر، وتتبعه العناصر الأخرى المفتوحة للطريقة نفسها */
+  if (t instanceof HTMLInputElement && t.matches('[data-rotv]')) {
+    const box = t.closest('[data-acdrot]'); if (!box) return;
+    ACD.setRot(box.dataset.acdrot, Number(t.value));
+    $$(`[data-acdrot="${box.dataset.acdrot}"]`).forEach((b) => { if (b !== box) ACDD.rotSync(b); });
+    return;
+  }
+  /* العودة إلى «تطبع الوجهين» تُظهر دليل الإعداد مرة أخرى عند الطباعة التالية */
+  if (!(t instanceof HTMLSelectElement) || !t.matches('[data-dpx]')) return;
   ACD.setDpx(t.value); if (t.value === 'auto') lsSet('sq_acd_dpx_ok', 0);
+  $$('[data-acdrot][data-follow]').forEach((b) => ACDD.rotSync(b, ACD.dpx()));
 });
 
 Pages.acdTemplate = async () => {
@@ -38872,7 +38908,7 @@ Pages.acdTemplate = async () => {
     TXT.forEach((k) => { out[k] = String(v[k] == null ? '' : v[k]).trim(); });
     ranks.forEach((r) => { const x = String(v[`rk_${r.id}`] || '').trim(); if (x) map[r.id] = x; });
     ['fx', 'fy', 'bx', 'by'].forEach((k) => { out[k] = clamp(Math.round((Number(latinDigits(v[k] || 0)) || 0) * 10) / 10, -8, 8); });
-    Object.assign(out, { prefix: String(v.prefix || '').trim().replace(/\s+/g, '').slice(0, 6), ecl: ['L', 'M', 'Q', 'H'].includes(v.ecl) ? v.ecl : 'M', brot: v.brot ? 1 : 0, sides: ACD_SIDES[v.sides] ? v.sides : 'both', rankMode: v.rankMode === 'exact' ? 'exact' : 'cat', rankMap: map, logo: st.logo });
+    Object.assign(out, { prefix: String(v.prefix || '').trim().replace(/\s+/g, '').slice(0, 6), ecl: ['L', 'M', 'Q', 'H'].includes(v.ecl) ? v.ecl : 'M', sides: ACD_SIDES[v.sides] ? v.sides : 'both', rankMode: v.rankMode === 'exact' ? 'exact' : 'cat', rankMap: map, logo: st.logo });
     if (out.bg === 'img' && !st.bg.front) out.bg = 'src';
     out._bg = st.bg;
     return out;
@@ -38893,8 +38929,8 @@ Pages.acdTemplate = async () => {
         <p class="faint small">الخانة الفارغة تأخذ الفئة الظاهرة فيها. وتبقى الرتبة قابلة للتعديل لكل بطاقة في مراجعة ما قبل الطباعة.</p>`)}
       ${sec('معايرة الطابعة', 'sliders', html`<p class="muted small" style="margin-top:0">إن انزاحت الطباعة عن حواف البطاقة أدخل الإزاحة بالمليمتر (موجب = يمين أو أسفل)، ثم اطبع «بطاقة المعايرة»: إطارها الأحمر يجب أن يبعد 1 مم عن الحواف من كل جهة.</p>
         <div class="form-grid acd-calg">${N('fx', 'الأمامي أفقياً (مم)')}${N('fy', 'الأمامي رأسياً (مم)')}${N('bx', 'الخلفي أفقياً (مم)')}${N('by', 'الخلفي رأسياً (مم)')}</div>
-        ${UI.field({ name: 'brot', type: 'switch', text: 'قلب الوجه الخلفي 180° (إن خرج مقلوباً عند الطباعة على الوجهين)' }, c0.brot)}
-        <div class="form-grid">${UI.field({ name: 'sides', label: 'الوجه المطبوع افتراضياً', type: 'select', placeholder: false, options: Object.entries(ACD_SIDES).map(([value, label]) => ({ value, label })) }, c0.sides)}<div class="field"><label>طابعة هذا الجهاز</label>${ACDD.dpxSel()}<small class="hint">تُحفظ على هذا الجهاز فقط. مع «وجه واحد» تُطبع الأماميات ثم يُطلب قلب البطاقات لطباعة الخلفيات.</small></div></div>
+        <div class="form-grid">${UI.field({ name: 'sides', label: 'الوجه المطبوع افتراضياً', type: 'select', placeholder: false, options: Object.entries(ACD_SIDES).map(([value, label]) => ({ value, label })) }, c0.sides)}<div class="field"><label>طابعة هذا الجهاز</label>${ACDD.dpxSel()}<small class="hint">تُحفظ على هذا الجهاز فقط. مع «وجه واحد» تُطبع الأماميات ثم يُطلب قلب البطاقات لطباعة الخلفيات.</small></div>
+          <div class="field wide"><label>اتجاه الخلفي على هذه الطابعة</label>${ACDD.rotSel(ACD.dpx(), true)}<small class="hint">لطريقة الطابعة المختارة، ويُحفظ على هذا الجهاز. إن خرج الخلفي مقلوباً بالنسبة للأمامي فبدّل الاختيار، أو بدّله من مراجعة ما قبل الطباعة.</small></div></div>
         <div class="acd-acts"><button type="button" class="btn btn-sm" data-t="cal">${UI.icon('print')} طباعة بطاقة المعايرة</button><button type="button" class="btn btn-ghost btn-sm" data-t="cal4">${UI.icon('paper')} المعايرة على A4</button></div>`)}
       <button type="button" class="btn btn-ghost btn-sm" data-t="reset">${UI.icon('undo')} استعادة نصوص النموذج الأصلية</button>
     </div><aside class="acd-tpv"><div class="acd-tpvi" data-tpv></div><p class="faint small">معاينة ببيانات تجريبية بمقاس CR80 ‏(85.6×54 مم).</p></aside></div>`,
@@ -38969,7 +39005,7 @@ Pages.acdReview = async (items, o = {}) => {
       </div>
       <aside class="acd-rvp">
         <div class="acd-rvbar">${multi ? html`<button type="button" class="icon-btn" data-rvgo="-1" aria-label="السابقة">${UI.icon('arrowUp')}</button><span data-rvpos></span><button type="button" class="icon-btn" data-rvgo="1" aria-label="التالية">${UI.icon('arrowUp')}</button>` : ''}<div class="seg acd-rvsd" role="radiogroup" aria-label="الوجه المطبوع">${Object.entries(ACD_SIDES).map(([k, l]) => html`<label><input type="radio" name="sides" value="${k}"${st.sides === k ? raw(' checked') : ''}><span>${l}</span></label>`)}</div></div>
-        <label class="acd-dpx" data-rvdpx${st.sides === 'both' ? '' : raw(' hidden')}>${UI.icon('print')}<span>طابعة هذا الجهاز</span>${ACDD.dpxSel()}</label>
+        <div class="acd-dpx"><label data-rvdpx${st.sides === 'both' ? '' : raw(' hidden')}>${UI.icon('print')}<span>طابعة هذا الجهاز</span>${ACDD.dpxSel()}</label><span class="acd-dgo" data-rvrot${st.sides === 'front' ? raw(' hidden') : ''}><span>اتجاه الخلفي</span>${ACDD.rotSel(st.sides === 'both' ? ACD.dpx() : 'manual')}</span></div>
         <div class="acd-tpvi" data-rvpv></div>
         <p class="faint small" data-rvsum></p>
       </aside>
@@ -39000,8 +39036,10 @@ Pages.acdReview = async (items, o = {}) => {
         const x = norm(st.rows[st.i] || st.rows[0]), sides = UI.formValues(form).sides || st.sides;
         $r('[data-rvpv]').innerHTML = String(html`${sides !== 'back' ? html`<figure>${ACD.face(x, 'front', c)}<figcaption>الأمامي</figcaption></figure>` : ''}${sides !== 'front' ? html`<figure>${ACD.face(x, 'back', c)}<figcaption>الخلفي</figcaption></figure>` : ''}`);
         const n = st.rows.filter((y) => y.on).length, pg = n * (sides === 'both' ? 2 : 1), d = ACD.diff(c);
-        const dp = $r('[data-rvdpx]'); if (dp) dp.hidden = sides !== 'both';
-        $r('[data-rvsum]').innerHTML = String(html`${arCount(n, AR_CARD)} · ${ACD_SIDES[sides]}: ${arCount(pg, AR_PAGE)} بمقاس البطاقة${sides === 'both' && ACD.dpx() === 'manual' ? '، على دفعتين: الأماميات ثم الخلفيات بعد قلب البطاقات' : ''}${d ? html`<br>${UI.icon('palette')} ${arCount(Object.keys(d).length, ['تعديل واحد', 'تعديلان', 'تعديلات', 'تعديلاً', 'تعديل'])} على تصميم القالب تُحفظ مع ${n > 1 ? 'البطاقات' : 'البطاقة'} لإعادة طباعتها كما هي` : ''}`);
+        /* الطريقة كما في القائمة الآن؛ والخلفي وحده يتبع القلب اليدوي كما في الطباعة */
+        const dp = $r('[data-rvdpx]'), sel = $r('[data-dpx]'), mode = sel ? (sel.value === 'manual' ? 'manual' : 'auto') : ACD.dpx(); if (dp) dp.hidden = sides !== 'both';
+        const ro = $r('[data-rvrot]'); if (ro) { ro.hidden = sides === 'front'; ACDD.rotSync(ro.querySelector('[data-acdrot]'), sides === 'both' ? mode : 'manual'); }
+        $r('[data-rvsum]').innerHTML = String(html`${arCount(n, AR_CARD)} · ${ACD_SIDES[sides]}: ${arCount(pg, AR_PAGE)} بمقاس البطاقة${sides === 'both' && mode === 'manual' ? '، على دفعتين: الأماميات ثم الخلفيات بعد قلب البطاقات' : ''}${d ? html`<br>${UI.icon('palette')} ${arCount(Object.keys(d).length, ['تعديل واحد', 'تعديلان', 'تعديلات', 'تعديلاً', 'تعديل'])} على تصميم القالب تُحفظ مع ${n > 1 ? 'البطاقات' : 'البطاقة'} لإعادة طباعتها كما هي` : ''}`);
         const pos = $r('[data-rvpos]'); if (pos) pos.textContent = `${st.i + 1} / ${st.rows.length}`;
         const cnt = $r('[data-rvn]'); if (cnt) cnt.textContent = `(${n} من ${st.rows.length})`;
       };

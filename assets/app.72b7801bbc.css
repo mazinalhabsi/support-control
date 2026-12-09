@@ -9989,6 +9989,15 @@ td .cx-a{height:30px}
 .acd-dpx[hidden]{display:none}
 .acd-dpx svg{width:16px;height:16px;flex:none}
 .acd-dpx select{width:auto;max-width:100%;height:34px;font-size:13px}
+.acd-dpx [hidden]{display:none}
+.acd-dpx>label,.acd-dgo{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-size:13px;color:var(--ink-3)}
+.acd-dg .acd-dgo{display:flex;margin:0 0 4px}
+/* اتجاه الخلفي: بطاقة صغيرة بعلامة أعلاها، معتدلة أو مُدوَّرة */
+.acd-rot{align-self:flex-start;max-width:100%}
+.acd-rot label span{gap:6px}
+.acd-dpx .acd-rotic,.acd-rotic{width:22px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6}
+.acd-rotic path{fill:currentColor;stroke:none}
+.acd-rot input:checked+span .acd-rotic{color:rgb(var(--accent))}
 .acd-dg p{margin:0 0 10px;line-height:1.9}
 .acd-dg ol{margin:0 0 12px;padding-inline-start:22px;display:grid;gap:6px;line-height:1.85}
 .acd-dg li::marker{color:var(--accent);font-weight:800}
