@@ -37409,7 +37409,11 @@ const ACD_WHY = { new: ['إصدار جديد', 'teal', 'plus'], lost: ['بدل �
 const ACD_ST = { active: ['سارية', 'green', 'check'], replaced: ['استُبدلت', 'slate', 'swap'], void: ['ملغاة', 'red', 'x'] };
 const ACD_RP = ['خطأ في الطباعة', 'بدل فاقد', 'بدل تالف', 'نسخة إضافية'];
 const ACD_SIDES = { both: 'الوجهان', front: 'الأمامي فقط', back: 'الخلفي فقط' };
-const ACD_FONTS = [['Noto Kufi Arabic', 'كوفي (الأقرب لخط النموذج)'], ['Alexandria', 'Alexandria'], ['Readex Pro', 'Readex Pro'], ['Noto Sans Arabic', 'Noto Sans Arabic'], ['Vazirmatn', 'Vazirmatn']];
+/* تصميم البطاقة قابل للتعديل: الخلفية والأحجام والألوان (المقاسات الأصلية مأخوذة من ملف التصميم في Canva) */
+const ACD_BG = { src: 'خلفية التصميم الأصلي', lines: 'خطوط ومعيّنات مرسومة', plain: 'بيضاء سادة', img: 'صورة مرفوعة' };
+/* [المفتاح، الاسم، الأدنى، الأعلى]: الحد الأعلى يبقي العنصر داخل البطاقة ولا يغطي ما حوله */
+const ACD_SZ = [['sHead', 'عناوين الوجه الأمامي', 60, 140], ['sData', 'سطور البيانات', 60, 130], ['sCode', 'الرقم العسكري (من سطره)', 70, 160], ['sQR', 'رمز QR', 70, 118], ['sLogo', 'الشعار', 60, 115], ['sBack', 'عنوانا الوجه الخلفي', 60, 125], ['sWarn', 'التنبيه', 60, 140]];
+const ACD_INK = [['ink', 'عناوين البيانات'], ['inkV', 'البيانات'], ['inkH', 'عناوين الوجه الأمامي'], ['inkB', 'نصوص الوجه الخلفي'], ['inkW', 'كلمة «تنبيه»']];
 const ACD_ECL = [['L', 'منخفض (7%)'], ['M', 'متوسط (15%) — كالنموذج'], ['Q', 'عالٍ (25%)'], ['H', 'الأعلى (30%)']];
 /* فئة الرتبة كما في النموذج («ضابط صف»)، ويمكن تغيير ما يُطبع لكل رتبة من القالب */
 const ACD_RCAT = [[/^(فريق|لواء|عميد|عقيد|مقدم|رائد|نقيب|ملازم)/, 'ضابط'], [/^(وكيل|رقيب|عريف|نائب عريف)/, 'ضابط صف'], [/^(شرطي|جندي|فرد)/, 'فرد'], [/^(مدني|موظف)/, 'مدني']];
@@ -37419,23 +37423,45 @@ const ACD = {
   DEF: {
     ar1: 'سلطنة عمان', ar2: 'شرطة عمان السلطانية', en1: 'Sultanate Of Oman', en2: 'Royal Oman Police', lNo: 'الرقم العسكري', lRank: 'الرتبة', lName: 'الإسم',
     b1: 'شرطة عمان السلطانية', b2: 'أكاديمية السلطان قابوس لعلوم الشرطة', warnT: 'تنبيه:', warn: 'يمنع منعاً باتاً نسخ هذه البطاقة لأي غرض وعلى من يعثر عليها تسليمها إلى أقرب مركز شرطة',
-    prefix: 'p', ecl: 'M', font: 'Noto Kufi Arabic', ink: '#1b2a6e', pattern: 1, logo: '', rankMode: 'cat', rankMap: {}, fx: 0, fy: 0, bx: 0, by: 0, brot: 0, sides: 'both'
+    prefix: 'p', ecl: 'M', font: 'Noto Kufi Arabic', fontx: '', fw: 800, ink: '#072b5b', inkV: '#000000', inkH: '#000000', inkB: '#000000', inkW: '#c31e23', bg: 'src', bgOp: 100, bgBack: 1, sHead: 100, sData: 100, sCode: 118, sQR: 100, sLogo: 100, sBack: 100, sWarn: 100, logo: '', rankMode: 'cat', rankMap: {}, fx: 0, fy: 0, bx: 0, by: 0, brot: 0, sides: 'both'
   },
-  cfg() {
-    const c = { ...ACD.DEF, ...(Data.c.cardCfg || {}) };
-    if (!ACD_FONTS.some(([f]) => f === c.font)) c.font = ACD.DEF.font;
+  /* القالب المحفوظ، وفوقه ما غُيّر لبطاقة بعينها قبل طباعتها (ov) */
+  cfg(ov) {
+    const s = Data.c.cardCfg || {}, o = ov && typeof ov === 'object' && !Array.isArray(ov) ? ov : {}, c = { ...ACD.DEF, ...s, ...o };
+    if (!s.bg && s.pattern === 0 && !o.bg) c.bg = 'plain';
+    if (String(s.ink || '').toLowerCase() === '#1b2a6e' && !o.ink) c.ink = ACD.DEF.ink;
+    c.font = VTF.clean(c.font) || ACD.DEF.font; c.fontx = VTF.clean(c.fontx || '').slice(0, 60);
+    if (!ACD_BG[c.bg] || (c.bg === 'img' && !ACD.bgImg('front'))) c.bg = 'src';
+    c.bgOp = c.bgOp === '' || c.bgOp == null || !Number.isFinite(Number(c.bgOp)) ? 100 : clamp(Math.round(Number(c.bgOp)), 0, 100);
+    c.bgBack = c.bgBack ? 1 : 0; c.fw = [400, 700, 800].includes(Number(c.fw)) ? Number(c.fw) : 800;
+    ACD_SZ.forEach(([k, , lo, hi]) => { const v = Number(c[k]); c[k] = Number.isFinite(v) && v > 0 ? clamp(Math.round(v), lo, hi) : ACD.DEF[k]; });
+    ACD_INK.forEach(([k]) => { if (!/^#[0-9a-f]{6}$/i.test(c[k] || '')) c[k] = ACD.DEF[k]; });
     if (!['L', 'M', 'Q', 'H'].includes(c.ecl)) c.ecl = 'M';
-    if (!/^#[0-9a-f]{6}$/i.test(c.ink || '')) c.ink = ACD.DEF.ink;
     if (!ACD_SIDES[c.sides]) c.sides = 'both';
     c.rankMap = c.rankMap && typeof c.rankMap === 'object' && !Array.isArray(c.rankMap) ? c.rankMap : {};
     ['fx', 'fy', 'bx', 'by'].forEach((k) => { c[k] = clamp(Number(c[k]) || 0, -8, 8); });
     return c;
   },
-  async load() { try { const r = await DB.get('meta', 'cardcfg'); Data.c.cardCfg = (r && r.value) || {}; } catch (_) { /* الافتراضي */ } return ACD.cfg(); },
+  cfgFor: (r) => ACD.cfg(r && r.ov),
+  /* ما غُيّر في التصميم عن القالب قبل الطباعة: يُحفظ مع البطاقة لتُعاد طباعتها كما طُبعت */
+  OVK: ['font', 'fontx', 'fw', 'bg', 'bgOp', 'bgBack', 'sHead', 'sData', 'sCode', 'sQR', 'sLogo', 'sBack', 'sWarn', 'ink', 'inkV', 'inkH', 'inkB', 'inkW'],
+  diff(c) { const b = ACD.cfg(), o = {}; ACD.OVK.forEach((k) => { if (c[k] !== undefined && c[k] !== b[k]) o[k] = c[k]; }); return Object.keys(o).length ? o : null; },
+  async load() {
+    try { const r = await DB.get('meta', 'cardcfg'); Data.c.cardCfg = (r && r.value) || {}; } catch (_) { /* الافتراضي */ }
+    try { const b = await DB.get('meta', 'cardbg'); Data.c.cardBg = (b && b.value) || {}; } catch (_) { /* بلا صورة */ }
+    return ACD.cfg();
+  },
+  /* صورة الخلفية المرفوعة (منفصلة عن القالب لحجمها): للوجهين، أو صورة خاصة بالخلفي */
+  bgImg: (side, c) => { const b = (c && c._bg) || Data.c.cardBg || {}; return String((side === 'back' && b.back) || b.front || ''); },
+  async saveBg(v) { await DB.put('meta', { key: 'cardbg', value: v }); Data.c.cardBg = v; await Data.log('update', 'settings', 'cardbg', 'خلفية بطاقة الدخول والخروج'); },
   async saveCfg(v) { await DB.put('meta', { key: 'cardcfg', value: v }); Data.c.cardCfg = v; await Data.log('update', 'settings', 'cardcfg', 'قالب بطاقة الدخول والخروج'); Bus.emit('cards', {}); },
   can: () => !!Auth.user && Auth.can('cards|cards.manage'),
   canManage: () => !!Auth.user && Auth.can('cards.manage|settings'),
-  font: (c) => `'${c.font}','IBM Plex Sans Arabic','Noto Sans Arabic',sans-serif`,
+  /* الخط المختار، أو خط مثبت على جهاز الطباعة (كخط التصميم الأصلي) وبديله المختار إن لم يوجد */
+  fam: (c) => c.fontx || c.font,
+  fams: (c) => [c.font, c.fontx].filter(Boolean),
+  font: (c) => (c.fontx ? `'${VTF.clean(c.fontx)}',${VTF.css(c.font)}` : VTF.css(c.font)),
+  cfont: (c) => (c.fontx ? `"${VTF.clean(c.fontx)}", ${VTF.canvas(c.font)}` : VTF.canvas(c.font)),
   /* مفتاح المقارنة: الأرقام بعد حذف البادئة الحرفية (p228383 و228383 شخص واحد) */
   key(code) { const s = latinDigits(code).toLowerCase().replace(/[^a-z0-9]/g, ''); return s.replace(/^[a-z]+(?=\d)/, '') || s; },
   codeOf(mil, c = ACD.cfg()) { const s = latinDigits(mil).replace(/[\s\-_.\/\\]+/g, ''); if (!s) return ''; return /^[a-z]/i.test(s) ? s : `${c.prefix || ''}${s}`; },
@@ -37455,6 +37481,9 @@ const ACD = {
   /* نسخة في الذاكرة لما يحتاجه البلاغ وغيره دون انتظار */
   all: [],
   async refresh() { try { ACD.all = ACD.can() ? await DB.getAll('accessCards') : []; } catch (_) { ACD.all = []; } return ACD.all; },
+  /* شخص الطلب كما ورد فيه (الاسم والرقم الأصليان): يبقى مرتبطاً ببطاقته وإن صُحّح رقمه أو اسمه قبل الطباعة */
+  tpk: (name, no) => `${normalizeAr(String(name || '').trim())}|${latinDigits(no || '').replace(/\D/g, '')}`,
+  ofPerson: (t, p) => ACD.all.filter((r) => r.ticketId === t.id && r.status !== 'void' && ((p.tpk && r.tpk === p.tpk) || (r.key === ACD.key(p.code) && normalizeAr(r.name) === normalizeAr(p.name)))),
   activeOf: (key, except = '') => ACD.all.filter((r) => r.status === 'active' && r.key === key && r.id !== except),
   text: (r) => [r.number, r.name, r.rank, r.code, r.key, Data.nameOf('departments', r.departmentId, ''), r.ticketNo, Data.userName(r.issuedBy), (ACD_WHY[r.reason] || [''])[0], r.note].filter(Boolean).join(' '),
   /* ── الشعار: يُقص الهامش الشفاف حوله ليتوسط البطاقة ── */
@@ -37470,27 +37499,37 @@ const ACD = {
     return o.toDataURL('image/png');
   },
   async prepLogo() { if (!ACD.logoSrc && ASSETS.logo) { try { ACD.logoSrc = await ACD.crop(ASSETS.logo); } catch (_) { ACD.logoSrc = ASSETS.logo; } } return ACD.logoSrc; },
-  logo: (c) => c.logo || ACD.logoSrc || ASSETS.logo,
+  /* شعار التصميم الأصلي (مقتطع من ملف Canva بشفافيته)، أو المرفوع في القالب */
+  logo: (c) => c.logo || ASSETS.cardLogo || ACD.logoSrc || ASSETS.logo,
   async ready(c = ACD.cfg()) {
-    await ACD.prepLogo();
-    if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load(`700 20px '${c.font}'`, 'سلطنة Oman'), document.fonts.load(`400 20px '${c.font}'`, 'سلطنة Oman')]), new Promise((r) => setTimeout(r, 2200))]).catch(() => {});
+    if (!ASSETS.cardLogo) await ACD.prepLogo();
+    await VTF.ready(ACD.fams(c));
+    if (document.fonts && document.fonts.load && c.fw === 800) await Promise.race([Promise.all(ACD.fams(c).map((f) => document.fonts.load(`800 24px "${VTF.clean(f)}"`, 'سلطنة Oman 123'))), new Promise((r) => setTimeout(r, 2000))]).catch(() => {});
+  },
+  /* الخلفية: صورة التصميم الأصلي، أو المرسومة، أو المرفوعة، أو بيضاء؛ وشدتها قابلة للتخفيف */
+  bgHtml(side, c) {
+    if (side === 'back' && !c.bgBack) return '';
+    const op = c.bgOp / 100; if (!op || c.bg === 'plain') return '';
+    const st = op < 1 ? ` style="opacity:${ACD.n(op)}"` : '', src = c.bg === 'img' ? ACD.bgImg(side, c) : c.bg === 'src' ? ASSETS.cardBg || '' : '';
+    if (src) return `<img class="acd-bgi" src="${esc(src)}" alt=""${st}>`;
+    return op < 1 ? `<div class="acd-bgw"${st}>${ACD.bg(side)}</div>` : ACD.bg(side);
   },
   /* قياس النص بالخط نفسه: كل سطر يُصغَّر ليتسع لمكانه بدل أن يخرج عن البطاقة */
   _g: null,
-  tw(text, c, wt = 700) { const g = ACD._g || (ACD._g = document.createElement('canvas').getContext('2d')); g.font = `${wt} 100px ${ACD.font(c)}`; return g.measureText(String(text || '')).width / 100; },
-  fs(text, size, max, c, wt = 700) { const w = ACD.tw(text, c, wt) * size; return w > max * 0.97 ? Math.max(size * 0.5, (size * max * 0.97) / w) : size; },
+  tw(text, c, wt = (c && c.fw) || 700) { const g = ACD._g || (ACD._g = document.createElement('canvas').getContext('2d')); g.font = `${wt} 100px ${ACD.cfont(c)}`; return g.measureText(String(text || '')).width / 100; },
+  fs(text, size, max, c, wt = (c && c.fw) || 700) { const w = ACD.tw(text, c, wt) * size; return w > max * 0.97 ? Math.max(size * 0.5, (size * max * 0.97) / w) : size; },
   n: (v) => Math.round(v * 100) / 100,
   lns(arr, size, max, c, dir = 'rtl') { const t = arr.map((x) => String(x || '').trim()).filter(Boolean); if (!t.length) return ''; const s = ACD.n(Math.min(...t.map((x) => ACD.fs(x, size, max, c)))); return t.map((x) => html`<b dir="${dir}" style="font-size:calc(var(--u)*${s})">${x}</b>`); },
   ln(text, size, max, c, dir = 'rtl') { const t = String(text || '').trim(); if (!t) return ''; return html`<b dir="${dir}" style="font-size:calc(var(--u)*${ACD.n(ACD.fs(t, size, max, c))})">${t}</b>`; },
   kv(label, val, c, ltr, wrap) {
-    const B = 2.75, M = 52, k = String(label || '').trim().replace(/[:：]\s*$/, ''), v = String(val || '').trim(), wq = (k ? ACD.tw(`${k}: `, c) : 0) + ACD.tw(v, c) * (ltr ? 1.2 : 1), s = ACD.n(wq * B > M * 0.97 ? Math.max(B * 0.5, (M * 0.97) / wq) : B);
+    const B = (2.75 * c.sData) / 100, M = 63.9 - (13.94 * c.sQR) / 100, cq = c.sCode / 100, k = String(label || '').trim().replace(/[:：]\s*$/, ''), v = String(val || '').trim(), wq = (k ? ACD.tw(`${k}: `, c) : 0) + ACD.tw(v, c) * (ltr ? cq : 1), s = ACD.n(wq * B > M * 0.97 ? Math.max(B * 0.5, (M * 0.97) / wq) : B);
     if (wrap && s < B * 0.8 && /\s/.test(v)) {
       const w = v.split(/\s+/), kw = k ? ACD.tw(`${k}: `, c) : 0; let best = null;
       for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(kw + ACD.tw(a, c), ACD.tw(b, c)); if (!best || m < best[0]) best = [m, a, b]; }
       const s2 = ACD.n(Math.max(B * 0.5, Math.min(B * 0.92, (M * 0.97) / best[0])));
       if (s2 > s * 1.1) return html`<p class="w2" style="font-size:calc(var(--u)*${s2})"><span>${k ? html`<span class="k">${k}:</span> ` : ''}<span class="v">${best[1]}</span></span><span class="v" style="padding-inline-start:calc(var(--u)*${ACD.n(kw * s2)})">${best[2]}</span></p>`;
     }
-    return html`<p style="font-size:calc(var(--u)*${s})">${k ? html`<span class="k">${k}:</span> ` : ''}${ltr ? html`<bdi class="v c" dir="ltr">${v}</bdi>` : html`<span class="v">${v}</span>`}</p>`;
+    return html`<p style="font-size:calc(var(--u)*${s})">${k ? html`<span class="k">${k}:</span> ` : ''}${ltr ? html`<bdi class="v c" dir="ltr" style="font-size:${ACD.n(cq)}em">${v}</bdi>` : html`<span class="v">${v}</span>`}</p>`;
   },
   bg(side) {
     const L = side === 'back' ? 'M235 0L856 560M856 60L370 540M0 290L250 540M0 130L130 0M590 0L856 270' : 'M330 0L856 520M856 40L355 540M0 225L315 540M0 470L70 540M610 0L856 245';
@@ -37499,32 +37538,36 @@ const ACD = {
   },
   front(d, c) {
     const code = String(d.code || '').trim();
-    let qr = ''; try { qr = code ? QRC.svg(code, c.ecl) : ''; } catch (_) { qr = ''; }
-    return html`<div class="acd-ar">${ACD.lns([c.ar1, c.ar2], 2.45, 25.5, c)}</div>
+    let qr = ''; try { qr = code ? QRC.svg(code, c.ecl, 2) : ''; } catch (_) { qr = ''; }
+    const H = (2.43 * c.sHead) / 100;
+    return html`<div class="acd-ar">${ACD.lns([c.ar1, c.ar2], H, 28, c)}</div>
       <img class="acd-logo" src="${ACD.logo(c)}" alt="">
-      <div class="acd-en">${ACD.lns([c.en1, c.en2], 2.7, 28, c, 'ltr')}</div>
+      <div class="acd-en">${ACD.lns([c.en1, c.en2], H, 28, c, 'ltr')}</div>
       <div class="acd-qr">${qr ? raw(qr) : html`<i class="acd-qr0">QR</i>`}</div>
       <div class="acd-dl">${ACD.kv(c.lNo, code, c, true)}${ACD.kv(c.lRank, d.rank, c)}${ACD.kv(c.lName, d.name, c, false, true)}</div>`;
   },
   back(c) {
-    const w = String(c.warn || '').trim(), t = String(c.warnT || '').trim(), tw = t ? ACD.tw(t, c) : 0, ww = ACD.tw(w, c), ws = ACD.n(Math.max(1.4, Math.min(2.35, (1.8 * (60 - 1.1)) / (ww + 1.8 * tw || 1))));
+    /* التنبيه سطران متوازنان في وسطهما كلمة «تنبيه» بالأحمر، كما في التصميم */
+    const w = String(c.warn || '').trim(), t = String(c.warnT || '').trim(), W = (2.19 * c.sWarn) / 100, ws = ACD.n(Math.max(W * 0.6, Math.min(W, (2 * 48.6 * 0.93) / (ACD.tw(w, c) || 1))));
     return html`<img class="acd-blogo" src="${ACD.logo(c)}" alt="">
-      <div class="acd-bt">${ACD.lns([c.b1, c.b2], 2.6, 74, c)}</div>
-      ${w || t ? html`<div class="acd-warn" style="font-size:calc(var(--u)*${ws})">${t ? html`<b>${t}</b>` : ''}<p>${w}</p></div>` : ''}`;
+      <div class="acd-bt">${ACD.lns([c.b1, c.b2], (2.86 * c.sBack) / 100, 78, c)}</div>
+      ${w || t ? html`<div class="acd-warn" style="font-size:calc(var(--u)*${ws})">${t ? html`<b style="font-size:${ACD.n((2.43 * c.sWarn) / 100 / ws)}em">${t}</b>` : ''}${w ? html`<p>${w}</p>` : ''}</div>` : ''}`;
   },
   /* وجه البطاقة: الوحدة --u مليمتر واحد عند الطباعة، وتُصغَّر للمعاينة، فيبقى التصميم واحداً */
   face(d, side, c, o = {}) {
     const off = side === 'back' ? [c.bx, c.by] : [c.fx, c.fy], rot = !!(o.print && side === 'back' && c.brot);
     const tf = o.print && (off[0] || off[1] || rot) ? `transform:translate(calc(var(--u)*${ACD.n(off[0])}),calc(var(--u)*${ACD.n(off[1])}))${rot ? ' rotate(180deg)' : ''}` : '';
-    return html`<div class="acd acd-${side}${o.cls ? ` ${o.cls}` : ''}" dir="rtl" style="--ink:${c.ink};font-family:${ACD.font(c)}"><div class="acd-in"${tf ? raw(` style="${tf}"`) : ''}>${c.pattern ? raw(ACD.bg(side)) : ''}${side === 'back' ? ACD.back(c) : ACD.front(d, c)}${o.calib ? raw('<i class="acd-cal"></i><i class="acd-calx"></i>') : ''}</div></div>`;
+    return html`<div class="acd acd-${side}${o.cls ? ` ${o.cls}` : ''}" dir="rtl" style="--ink:${c.ink};--inkv:${c.inkV};--inkh:${c.inkH};--inkb:${c.inkB};--inkw:${c.inkW};--qs:${c.sQR / 100};--ls:${c.sLogo / 100};--fw:${c.fw};font-family:${ACD.font(c)}"><div class="acd-in"${tf ? raw(` style="${tf}"`) : ''}>${raw(ACD.bgHtml(side, c))}${side === 'back' ? ACD.back(c) : ACD.front(d, c)}${o.calib ? raw('<i class="acd-cal"></i><i class="acd-calx"></i>') : ''}</div></div>`;
   },
   /* ── الطباعة: صفحة بمقاس البطاقة لكل وجه (الأمامي ثم الخلفي)، فتطبع طابعة البطاقات الوجهين حين يُفعَّل ذلك في إعدادها ── */
   PCSS: '@page{size:85.6mm 54mm;margin:0}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important;min-width:0!important}#print-root{margin:0!important;padding:0!important}.acd-pg{width:85.6mm;height:54mm;overflow:hidden;position:relative;margin:0;break-after:page;page-break-after:always;break-inside:avoid}.acd-pg:last-child{break-after:auto;page-break-after:auto}.acd-pg .acd{--u:1mm;border-radius:0!important;box-shadow:none!important;outline:0!important}}',
   A4CSS: '@page{size:A4 portrait;margin:10mm}@media print{#print-root{padding:0!important}.acd-a4{direction:rtl;font-family:sans-serif}.acd-a4 h3{margin:0 0 2mm;font-size:12pt}.acd-a4 .acd-a4n{margin:0 0 5mm;font-size:9pt;color:#444}.acd-a4 .acd-pair{display:flex;gap:8mm;justify-content:center;margin:0 0 6mm;break-inside:avoid}.acd-a4 .acd{--u:1mm;border-radius:0!important;box-shadow:none!important;outline:.25mm dashed #888;outline-offset:0}}',
   async print(cards, o = {}) {
-    const c = o.cfg || (await ACD.load()); await ACD.ready(c);
+    /* لكل بطاقة تصميمها: القالب، أو ما غُيّر لها قبل طباعتها */
+    const c = o.cfg || (await ACD.load()), cf = (d) => (o.cfg ? c : d && d.ov ? ACD.cfg(d.ov) : c);
+    await ACD.ready(c); for (const x of new Map(cards.map((d) => cf(d)).map((x) => [`${ACD.fams(x).join('|')}:${x.fw}`, x])).values()) if (x !== c) await ACD.ready(x);
     const sides = ACD_SIDES[o.sides] ? o.sides : c.sides, root = $('#print-root'); if (!root) throw new AppError('تعذرت الطباعة في هذا المتصفح');
-    const f = (d, s) => ACD.face(d, s, c, { print: true, calib: o.calib });
+    const f = (d, s) => ACD.face(d, s, cf(d), { print: true, calib: o.calib });
     const body = o.a4
       ? html`<div class="acd-a4"><h3>${o.calib ? 'بطاقة المعايرة' : 'بطاقات الدخول والخروج'} — بالمقاس الفعلي (85.6×54 مم)</h3><p class="acd-a4n">ورق A4 للتجربة: قارن المقاس والمحاذاة قبل الطباعة على البطاقات. اطبع بمقياس 100% (الحجم الفعلي).</p>${cards.map((d) => html`<div class="acd-pair">${sides !== 'back' ? f(d, 'front') : ''}${sides !== 'front' ? f(d, 'back') : ''}</div>`)}</div>`
       : html`${cards.flatMap((d) => [sides !== 'back' ? f(d, 'front') : '', sides !== 'front' ? f(d, 'back') : ''].filter(Boolean)).map((x) => html`<div class="acd-pg">${x}</div>`)}`;
@@ -37540,7 +37583,7 @@ const ACD = {
     const me = Auth.user, out = [], all = (await ACD.refresh()).slice();
     for (const it of items) {
       const t = now(), key = ACD.key(it.code), old = all.filter((r) => r.status === 'active' && r.key === key), number = await ACD.nextNumber(), id = uid('acd');
-      const rec = { id, number, name: String(it.name || '').trim(), rank: String(it.rank || '').trim(), code: String(it.code || '').trim(), key, userId: it.userId || '', departmentId: it.departmentId || '', reason: ACD_WHY[it.reason] ? it.reason : 'new', note: String(it.note || '').trim().slice(0, 300), status: 'active', ticketId: it.ticketId || '', ticketNo: it.ticketNo || '', replaces: old.map((r) => r.number).join('، '), issuedAt: t, issuedBy: me.id, prints: o.print ? [{ at: t, by: me.id, why: 'الإصدار', sides: o.sides || 'both' }] : [], printCount: o.print ? 1 : 0, lastPrintAt: o.print ? t : 0, createdAt: t, updatedAt: t };
+      const rec = { id, number, name: String(it.name || '').trim(), rank: String(it.rank || '').trim(), code: String(it.code || '').trim(), key, userId: it.userId || '', departmentId: it.departmentId || '', reason: ACD_WHY[it.reason] ? it.reason : 'new', note: String(it.note || '').trim().slice(0, 300), ov: it.ov && typeof it.ov === 'object' && !Array.isArray(it.ov) ? it.ov : null, status: 'active', ticketId: it.ticketId || '', ticketNo: it.ticketNo || '', tpk: it.ticketId ? String(it.tpk || '').slice(0, 160) : '', replaces: old.map((r) => r.number).join('، '), issuedAt: t, issuedBy: me.id, prints: o.print ? [{ at: t, by: me.id, why: 'الإصدار', sides: o.sides || 'both' }] : [], printCount: o.print ? 1 : 0, lastPrintAt: o.print ? t : 0, createdAt: t, updatedAt: t };
       for (const r of old) { const n = { ...r, status: 'replaced', replacedBy: number, replacedAt: t, updatedAt: t }; await DB.put('accessCards', n); all[all.findIndex((x) => x.id === r.id)] = n; }
       await DB.put('accessCards', rec); all.push(rec);
       await Data.log('create', 'card', id, `إصدار بطاقة دخول وخروج ${number} — ${rec.name}${old.length ? ` (بدل ${rec.replaces})` : ''}`);
@@ -37580,7 +37623,7 @@ const ACD = {
     const kind = ACD_TKIND[ACX.get(t, 'kind')] || 'new';
     return cardPeople(t).map((p) => {
       const mk = milKey(p.militaryNo || ''), u = mk ? Data.list('users').find((x) => x.militaryNo && milKey(x.militaryNo) === mk) : null;
-      return { qid: uid('q'), name: String(p.name || '').trim(), rank: ACD.rankOf(String(p.rank || '').trim() || (u && u.rankId) || '', c), code: ACD.codeOf(p.militaryNo || (u && u.militaryNo) || '', c), userId: u ? u.id : '', departmentId: (u && u.departmentId) || t.departmentId || '', reason: kind, note: '', ticketId: t.id, ticketNo: t.number };
+      return { qid: uid('q'), name: String(p.name || '').trim(), rank: ACD.rankOf(String(p.rank || '').trim() || (u && u.rankId) || '', c), code: ACD.codeOf(p.militaryNo || (u && u.militaryNo) || '', c), userId: u ? u.id : '', departmentId: (u && u.departmentId) || t.departmentId || '', reason: kind, note: '', ticketId: t.id, ticketNo: t.number, tpk: ACD.tpk(p.name, p.militaryNo) };
     }).filter((x) => x.name);
   }
 };
@@ -37590,6 +37633,7 @@ const ACD = {
   XCFG.load = async function () { await xl0(); try { const r = await DB.get('meta', 'cardcfg'); Data.c.cardCfg = (r && r.value) || {}; } catch (_) { /* الافتراضي */ } };
   Bus.on('session', () => setTimeout(() => { ACD.refresh().catch(() => {}); ACD.prepLogo().catch(() => {}); }, 1200));
   Bus.on('cards', debounce(() => { ACD.load().then(() => ACD.refresh()).catch(() => {}); }, 300));
+  XCFG.load = ((l0) => async function () { await l0.call(this); try { const b = await DB.get('meta', 'cardbg'); Data.c.cardBg = (b && b.value) || {}; } catch (_) { /* بلا صورة */ } })(XCFG.load);
 }
 /* القائمة الجانبية: بعد «إرسال إلى الصيانة» في «العمليات» */
 {
@@ -37601,6 +37645,8 @@ const ACD = {
   };
   NAV3.C['/cards'] = ['#7ed0ff', '#1d4f9e'];
 }
+/* رفع الخطوط متاح لمن يدير قسم البطاقات أيضاً (لرفع خط التصميم الأصلي المرخّص) */
+{ const vc0 = VFU.can; VFU.can = () => vc0() || (!!Auth.user && canUser(Auth.user, 'cards.manage')); }
 
 /* ── صفحة القسم: إصدار البطاقات (نموذج ومعاينة حية وقائمة طباعة)، وسجل البطاقات الصادرة ── */
 Pages.accessCards = async (ctx) => {
@@ -37616,8 +37662,8 @@ Pages.accessCards = async (ctx) => {
     const t = await DB.get('tickets', ctx.query.ticket);
     if (t) {
       st.tk = t; st.tab = 'issue';
-      const ppl = ACD.fromTicket(t, c), done = ppl.filter((p) => ACD.all.some((r) => r.ticketId === t.id && r.key === ACD.key(p.code) && normalizeAr(r.name) === normalizeAr(p.name)));
-      const add = ppl.filter((p) => !done.includes(p) && !st.queue.some((x) => x.ticketId === t.id && ACD.key(x.code) === ACD.key(p.code) && normalizeAr(x.name) === normalizeAr(p.name)));
+      const ppl = ACD.fromTicket(t, c), done = ppl.filter((p) => ACD.ofPerson(t, p).length);
+      const add = ppl.filter((p) => !done.includes(p) && !st.queue.some((x) => x.ticketId === t.id && ((p.tpk && x.tpk === p.tpk) || (ACD.key(x.code) === ACD.key(p.code) && normalizeAr(x.name) === normalizeAr(p.name)))));
       st.tkDone = done.length; st.queue.push(...add); ACD.qSet(st.queue);
       if (add.length) setTimeout(() => UI.toast(`أُضيف ${arCount(add.length, AR_CARD)} من الطلب ${t.number} إلى قائمة الطباعة`, 'info', 3500), 250);
     }
@@ -37772,11 +37818,11 @@ Pages.accessCards = async (ctx) => {
   };
   const issueNow = async (btn) => {
     const f = readForm(), err = check(f); if (err) { UI.toast(err, 'warn'); return; }
-    const a = ACD.activeOf(ACD.key(f.code));
-    if (a.length && !(await UI.confirm(html`لـ<b>${f.name}</b> بطاقة سارية <bdi class="ltr">${a[0].number}</bdi> صدرت ${fmtDate(a[0].issuedAt)}. إصدار بطاقة جديدة يستبدلها في السجل. متابعة؟`, { title: 'استبدال بطاقة سارية', ok: 'إصدار البديلة', icon: 'swap' }))) return;
+    /* المراجعة قبل الطباعة: الاسم والرتبة والرقم، وتصميم هذه البطاقة */
+    const v = await Pages.acdReview([f], { title: 'مراجعة البطاقة قبل الطباعة', sides: st.sides }); if (!v || !v.items || !v.items.length) return;
     UI.busy(btn, true);
     try {
-      const [r] = await ACD.issue([f], { print: true, sides: st.sides });
+      const [r] = await ACD.issue(v.items, { print: true, sides: v.sides }); c = ACD.cfg();
       if (f.qid) { st.queue = st.queue.filter((x) => x.qid !== f.qid); ACD.qSet(st.queue); }
       st.f = blank(); draw(); UI.toast(`صدرت البطاقة ${r.number} — ${r.name}. اختر طابعة البطاقات في نافذة الطباعة.`, 'ok', 6500);
     } finally { UI.busy(btn, false); }
@@ -37786,6 +37832,17 @@ Pages.accessCards = async (ctx) => {
     const dd = qdup(list); if (dd.length) { UI.toast(`الرقم العسكري ${dd[0][0].code} مكرر في القائمة (${dd[0].map((x) => x.name).join('، ')}). صحّح أحدهما قبل الإصدار.`, 'warn', 7000); return; }
     const mism = list.map((x) => [x, ACD.activeOf(ACD.key(x.code)).find((r) => normalizeAr(r.name) !== normalizeAr(x.name))]).filter(([, r]) => r);
     const rep = list.filter((x) => ACD.activeOf(ACD.key(x.code)).length).length, pages = list.length * (st.sides === 'both' ? 2 : 1);
+    if (print) {
+      const v = await Pages.acdReview(list, { title: `مراجعة ${arCount(list.length, AR_CARD)} قبل الطباعة`, sides: st.sides }); if (!v || !v.items || !v.items.length) return;
+      UI.busy(btn, true);
+      try {
+        const out = await ACD.issue(v.items, { print: true, sides: v.sides }); c = ACD.cfg();
+        /* المستبعدة من الطباعة تبقى في القائمة بتعديلاتها */
+        st.queue = v.rest.map((x) => { const y = { ...x }; delete y.on; return y; }); ACD.qSet(st.queue); st.f = blank(); draw();
+        UI.toast(`صدرت ${arCount(out.length, AR_CARD)}: ${out[0].number}${out.length > 1 ? ` … ${out[out.length - 1].number}` : ''}${st.queue.length ? ` — وبقيت ${arCount(st.queue.length, AR_CARD)} في القائمة` : ''}`, 'ok', 6500);
+      } finally { UI.busy(btn, false); }
+      return;
+    }
     const ok = await UI.confirm(html`${print ? 'إصدار وطباعة' : 'حفظ'} <b>${arCount(list.length, AR_CARD)}</b> في السجل${rep ? (list.length === 1 ? '، وتحل محل البطاقة السارية السابقة لصاحبها' : html`، منها ${arCount(rep, AR_CARD)} تستبدل بطاقات سارية سابقة`) : ''}.${print ? html`<br>${ACD_SIDES[st.sides]}: ${arCount(pages, AR_PAGE)} بمقاس البطاقة.` : ''}${mism.length ? html`<div class="acd-dup" style="margin-top:10px">${UI.icon('alert')}<div class="grow">${mism.map(([x, r]) => html`الرقم <bdi class="ltr">${x.code}</bdi> لبطاقة سارية باسم «${r.name}» (<bdi class="ltr">${r.number}</bdi>)، وستُستبدل ببطاقة «${x.name}». تأكّد أنه الشخص نفسه.<br>`)}</div></div>` : ''}`, { title: print ? 'إصدار البطاقات وطباعتها' : 'حفظ دون طباعة', ok: print ? 'إصدار وطباعة' : 'حفظ في السجل', icon: print ? 'print' : 'check' });
     if (!ok) return;
     UI.busy(btn, true);
@@ -37957,35 +38014,132 @@ Pages.acdEdit = async (r) => {
 };
 
 /* ── قالب البطاقة: النصوص والشعار والخط والرتبة المطبوعة ومعايرة الطابعة، بمعاينة حية ── */
+/* ── لوحة التصميم: في القالب (للجميع)، وفي مراجعة ما قبل الطباعة (لهذه الطباعة وحدها) ── */
+const ACDD = {
+  FW: [[400, 'عادي'], [700, 'عريض'], [800, 'عريض جداً (كالتصميم الأصلي)']],
+  rng: (k, label, v, lo, hi, step = 2) => html`<label class="acd-rng"><span>${label}</span><input type="range" name="${k}" min="${lo}" max="${hi}" step="${step}" value="${v}"><output>${v}%</output></label>`,
+  fx(f) {
+    f = VTF.clean(f || '');
+    if (!f) return 'إن كان خط التصميم الأصلي مثبتاً على جهاز الطباعة فاكتب اسمه هنا كما في ويندوز؛ وإلا تُطبع البطاقة بالخط المختار أعلاه.';
+    return VTF.has(f) ? `«${f}» مثبت على هذا الجهاز، وستُطبع البطاقة به.` : `«${f}» غير مثبت على هذا الجهاز: تُطبع منه بالخط المختار أعلاه.`;
+  },
+  bgUp(b = {}) {
+    const th = (src) => (src ? html`<img src="${src}" alt="">` : html`<span class="acd-bg0">${UI.icon('photo')}</span>`);
+    return html`<div class="acd-bgt">${th(b.front)}<div><b>${b.front ? 'الصورة المرفوعة' : 'لا توجد صورة مرفوعة'}</b><div class="acd-bgb"><button type="button" class="btn btn-sm" data-d="bgF">${UI.icon('upload')} ${b.front ? 'تغييرها' : 'رفع صورة خلفية'}</button>${b.front ? html`<button type="button" class="btn btn-ghost btn-sm" data-d="bgF0">${UI.icon('trash')} حذفها</button>` : ''}</div><small class="hint">تُقص بنسبة البطاقة وبدقة الطباعة (300 نقطة في البوصة).</small></div></div>
+      ${b.front ? html`<div class="acd-bgt">${th(b.back)}<div><b>الوجه الخلفي</b><div class="acd-bgb"><button type="button" class="btn btn-sm" data-d="bgB">${UI.icon('upload')} ${b.back ? 'تغيير صورته' : 'صورة مختلفة للخلفي'}</button>${b.back ? html`<button type="button" class="btn btn-ghost btn-sm" data-d="bgB0">${UI.icon('trash')} حذفها</button>` : ''}</div><small class="hint">${b.back ? 'للخلفي صورته الخاصة.' : 'يأخذ صورة الأمامي نفسها.'}</small></div></div>` : ''}`;
+  },
+  /* o.tpl: القالب (رفع الخلفية وخط الجهاز)؛ o.bgSrc: الصور المرفوعة المعروضة */
+  html(c, o = {}) {
+    const img = !!(o.bgSrc && o.bgSrc.front);
+    return html`<div class="acd-dz">
+      <h4>${UI.icon('edit')} الخط</h4>
+      <div class="acd-dzr"><div class="field grow"><label>نوع الخط</label><select name="font">${VTF.options(c.font)}</select></div><div class="field"><label>السُّمك</label><select name="fw">${ACDD.FW.map(([v, l]) => html`<option value="${v}"${c.fw === v ? raw(' selected') : ''}>${l}</option>`)}</select></div></div>
+      ${o.tpl ? html`<div class="field"><label>خط مثبت على جهاز الطباعة (اختياري)</label><input name="fontx" dir="ltr" value="${c.fontx}" maxlength="60" placeholder="29LT Bukra Bold" autocomplete="off"><small class="hint" data-dfx>${ACDD.fx(c.fontx)}</small></div>` : ''}
+      ${VFU.can() ? html`<button type="button" class="btn btn-ghost btn-sm acd-dfu" data-d="font">${UI.icon('upload')} رفع ملف خط (مثل خط التصميم الأصلي)</button>` : ''}
+      <h4>${UI.icon('photo')} الخلفية</h4>
+      <div class="seg acd-bgm" role="radiogroup">${Object.entries(ACD_BG).filter(([k]) => k !== 'img' || o.tpl || img).map(([k, l]) => html`<label><input type="radio" name="bg" value="${k}"${c.bg === k ? raw(' checked') : ''}><span>${l}</span></label>`)}</div>
+      ${o.tpl ? html`<div class="acd-bgup" data-dbg${c.bg === 'img' ? '' : raw(' hidden')}>${ACDD.bgUp(o.bgSrc)}</div>` : ''}
+      ${ACDD.rng('bgOp', 'وضوح الخلفية', c.bgOp, 0, 100, 5)}
+      ${UI.field({ name: 'bgBack', type: 'switch', text: 'الخلفية على الوجه الخلفي أيضاً' }, c.bgBack)}
+      <h4>${UI.icon('sliders')} الأحجام <small>(100% = التصميم الأصلي)</small></h4>
+      <div class="acd-rngs">${ACD_SZ.map(([k, l, lo, hi]) => ACDD.rng(k, l, c[k], lo, hi))}</div>
+      <h4>${UI.icon('palette')} الألوان</h4>
+      <div class="acd-inks">${ACD_INK.map(([k, l]) => html`<label class="acd-ink"><input type="color" name="${k}" value="${c[k]}"><span>${l}</span></label>`)}</div>
+      <button type="button" class="btn btn-ghost btn-sm" data-d="def">${UI.icon('undo')} تصميم النموذج الأصلي</button>
+    </div>`;
+  },
+  read(v, base) {
+    const o = {}, num = (x, d) => (x !== '' && x != null && Number.isFinite(Number(x)) ? Number(x) : d);
+    if (v.font != null) o.font = VTF.clean(v.font) || base.font;
+    if (v.fontx != null) o.fontx = VTF.clean(v.fontx).slice(0, 60);
+    if (v.fw != null) o.fw = [400, 700, 800].includes(Number(v.fw)) ? Number(v.fw) : base.fw;
+    if (v.bg != null) o.bg = ACD_BG[v.bg] ? v.bg : base.bg;
+    if (v.bgOp != null) o.bgOp = clamp(Math.round(num(v.bgOp, base.bgOp)), 0, 100);
+    if (v.bgBack != null) o.bgBack = Number(v.bgBack) ? 1 : 0;
+    ACD_SZ.forEach(([k, , lo, hi]) => { if (v[k] != null) o[k] = clamp(Math.round(num(v[k], base[k])), lo, hi); });
+    ACD_INK.forEach(([k]) => { if (/^#[0-9a-f]{6}$/i.test(v[k] || '')) o[k] = String(v[k]).toLowerCase(); });
+    return { ...base, ...o };
+  },
+  /* صورة الخلفية بمقاس البطاقة عند 300 نقطة في البوصة، مضغوطة لتُحفظ وتُزامن */
+  async pickBg() {
+    const [f] = await UI.pickFiles({ accept: 'image/png,image/jpeg,image/webp', multiple: false }); if (!f) return '';
+    const src = await blobToDataURL(f);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new AppError('تعذر قراءة الصورة')); i.src = src; });
+    const W = 1012, H = 638, w0 = img.naturalWidth || W, h0 = img.naturalHeight || H, s = Math.max(W / w0, H / h0), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high';
+    g.drawImage(img, (W - w0 * s) / 2, (H - h0 * s) / 2, w0 * s, h0 * s);
+    let q = 0.9, out = cv.toDataURL('image/jpeg', q);
+    while (out.length > 380000 && q > 0.5) { q -= 0.08; out = cv.toDataURL('image/jpeg', q); }
+    if (Math.min(w0 / W, h0 / H) < 0.6) UI.toast('أبعاد الصورة صغيرة، وقد تظهر غير حادة عند الطباعة', 'warn', 5000);
+    return out;
+  },
+  set(form, n, v) {
+    const els = $$(`[name="${n}"]`, form); if (!els.length) return;
+    els.forEach((el) => { if (el.type === 'radio') el.checked = el.value === String(v); else if (el.type === 'checkbox') el.checked = !!v; else el.value = v; if (el.type === 'range') { const out = el.parentElement.querySelector('output'); if (out) out.textContent = `${v}%`; } });
+  },
+  /* o.change(): إعادة رسم المعاينة؛ o.bg: الصور المرفوعة (في القالب) */
+  bind(form, o) {
+    form.addEventListener('input', (e) => {
+      const r = e.target.closest('.acd-rng input'); if (r) { const out = r.parentElement.querySelector('output'); if (out) out.textContent = `${r.value}%`; }
+      if (e.target.name === 'fontx') { const h = form.querySelector('[data-dfx]'); if (h) h.textContent = ACDD.fx(e.target.value); }
+    });
+    form.addEventListener('change', (e) => { if (e.target.name === 'bg') { const u = form.querySelector('[data-dbg]'); if (u) u.hidden = e.target.value !== 'img'; } });
+    form.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-d]'); if (!b) return; e.preventDefault();
+      try {
+        const k = b.dataset.d;
+        if (k === 'font') {
+          const fam = await VFU.upload(); if (!fam) return;
+          const sel = form.querySelector('[name="font"]'); if (sel) { sel.innerHTML = String(VTF.options(fam)); sel.value = fam; }
+          await VTF.ready([fam]);
+        }
+        if (k === 'def') {
+          const D = ACD.DEF; ['font', 'fw', 'fontx', 'bg', 'bgOp', 'bgBack', ...ACD_SZ.map((x) => x[0]), ...ACD_INK.map((x) => x[0])].forEach((n) => ACDD.set(form, n, D[n]));
+          const u = form.querySelector('[data-dbg]'); if (u) u.hidden = true;
+        }
+        if (o.bg && /^bg[FB]0?$/.test(k)) {
+          const side = k[2] === 'F' ? 'front' : 'back';
+          if (k.endsWith('0')) { if (side === 'front') { o.bg.front = ''; o.bg.back = ''; } else o.bg.back = ''; } else { const src = await ACDD.pickBg(); if (!src) return; o.bg[side] = src; ACDD.set(form, 'bg', 'img'); }
+          o.bg.dirty = 1;
+          const u = form.querySelector('[data-dbg]'); if (u) { u.innerHTML = String(ACDD.bgUp(o.bg)); u.hidden = !form.querySelector('[name="bg"][value="img"]:checked'); }
+        }
+        o.change();
+      } catch (err) { UI.error(err); }
+    });
+  }
+};
+
 Pages.acdTemplate = async () => {
   if (!ACD.canManage()) throw new AppError('تعديل القالب لمن يملك «إدارة قسم البطاقات»');
   const c0 = await ACD.load(); await ACD.ready(c0);
-  const st = { logo: c0.logo || '' };
+  const st = { logo: c0.logo || '', bg: { front: (Data.c.cardBg || {}).front || '', back: (Data.c.cardBg || {}).back || '', dirty: 0 } };
   const ord = (r) => (Number.isFinite(Number(r.order)) ? Number(r.order) : Number(String(r.id).replace(/\D/g, '')) || 0);
   const ranks = Data.list('ranks').filter((r) => r && r.name).sort((a, b) => ord(a) - ord(b) || AR_COLL.compare(a.name, b.name));
   const TXT = ['ar1', 'ar2', 'en1', 'en2', 'lNo', 'lRank', 'lName', 'b1', 'b2', 'warnT', 'warn'];
   const read = (form) => {
-    const v = UI.formValues(form), out = { ...ACD.DEF }, map = {};
+    const v = UI.formValues(form), out = ACDD.read(v, { ...ACD.DEF }), map = {};
     TXT.forEach((k) => { out[k] = String(v[k] == null ? '' : v[k]).trim(); });
     ranks.forEach((r) => { const x = String(v[`rk_${r.id}`] || '').trim(); if (x) map[r.id] = x; });
     ['fx', 'fy', 'bx', 'by'].forEach((k) => { out[k] = clamp(Math.round((Number(latinDigits(v[k] || 0)) || 0) * 10) / 10, -8, 8); });
-    Object.assign(out, { prefix: String(v.prefix || '').trim().replace(/\s+/g, '').slice(0, 6), ecl: ['L', 'M', 'Q', 'H'].includes(v.ecl) ? v.ecl : 'M', font: ACD_FONTS.some(([f]) => f === v.font) ? v.font : ACD.DEF.font, ink: /^#[0-9a-f]{6}$/i.test(v.ink || '') ? v.ink : ACD.DEF.ink, pattern: v.pattern ? 1 : 0, brot: v.brot ? 1 : 0, sides: ACD_SIDES[v.sides] ? v.sides : 'both', rankMode: v.rankMode === 'exact' ? 'exact' : 'cat', rankMap: map, logo: st.logo });
+    Object.assign(out, { prefix: String(v.prefix || '').trim().replace(/\s+/g, '').slice(0, 6), ecl: ['L', 'M', 'Q', 'H'].includes(v.ecl) ? v.ecl : 'M', brot: v.brot ? 1 : 0, sides: ACD_SIDES[v.sides] ? v.sides : 'both', rankMode: v.rankMode === 'exact' ? 'exact' : 'cat', rankMap: map, logo: st.logo });
+    if (out.bg === 'img' && !st.bg.front) out.bg = 'src';
+    out._bg = st.bg;
     return out;
   };
   const sample = (c) => ({ name: 'عيسى بن سعيد السليماني', rank: c.rankMode === 'exact' ? 'رقيب أول' : 'ضابط صف', code: `${c.prefix || ''}228383` });
-  const sec = (t, ic, body) => html`<section class="acd-ts"><h3>${UI.icon(ic)} ${t}</h3>${body}</section>`;
+  const sec = (t, ic, body, cls = '') => html`<section class="acd-ts${cls ? ` ${cls}` : ''}"><h3>${UI.icon(ic)} ${t}</h3>${body}</section>`;
   const F = (name, label, o = {}) => UI.field({ name, label, ...o }, c0[name]);
   const N = (name, label) => UI.field({ name, label, type: 'number', step: 0.1, min: -8, max: 8, dir: 'ltr' }, c0[name]);
   return UI.modal({ title: 'قالب بطاقة الدخول والخروج', icon: 'palette', size: 'xl',
     body: html`<div class="acd-tpl"><div class="acd-tform">
+      ${sec('التصميم', 'palette', ACDD.html(c0, { tpl: true, bgSrc: st.bg }))}
       ${sec('الوجه الأمامي', 'card', html`<div class="form-grid">${F('ar1', 'السطر العربي الأول')}${F('en1', 'السطر الإنجليزي الأول', { dir: 'ltr' })}${F('ar2', 'السطر العربي الثاني')}${F('en2', 'السطر الإنجليزي الثاني', { dir: 'ltr' })}${F('lNo', 'عنوان الرقم العسكري')}${F('lRank', 'عنوان الرتبة')}${F('lName', 'عنوان الاسم')}</div>`)}
       ${sec('الوجه الخلفي', 'card', html`<div class="form-grid">${F('b1', 'السطر الأول', { wide: true })}${F('b2', 'السطر الثاني', { wide: true })}${F('warnT', 'عنوان التنبيه (بالأحمر)')}${F('warn', 'نص التنبيه', { type: 'textarea', rows: 2, wide: true })}</div>`)}
+      ${sec('الشعار', 'shield', html`<div class="acd-lpick"><img src="${ACD.logo({ logo: st.logo })}" alt="" data-tlogo><div><button type="button" class="btn btn-sm" data-t="logo">${UI.icon('photo')} رفع شعار آخر</button> <button type="button" class="btn btn-ghost btn-sm" data-t="logo0">${UI.icon('undo')} شعار التصميم الأصلي</button><small class="hint">PNG بخلفية شفافة وبعرض 600 بكسل أو أكثر ليبدو حاداً على البطاقة.</small></div></div>`)}
       ${sec('رمز QR والرقم العسكري', 'scan', html`<div class="form-grid">${F('prefix', 'بادئة الرقم', { dir: 'ltr', maxlength: 6, hint: 'تُضاف قبل الرقم في البطاقة وفي الرمز (في النموذج: p). اتركها فارغة للرقم وحده.' })}${UI.field({ name: 'ecl', label: 'تصحيح الأخطاء في الرمز', type: 'select', placeholder: false, options: ACD_ECL.map(([value, label]) => ({ value, label })), hint: 'الأعلى يُقرأ رغم الخدوش، لكن مربعاته أصغر.' }, c0.ecl)}</div>`)}
       ${sec('الرتبة المطبوعة', 'shield', html`<div class="seg acd-rkm" role="radiogroup"><label><input type="radio" name="rankMode" value="cat"${c0.rankMode !== 'exact' ? raw(' checked') : ''}><span>فئة الرتبة (كالنموذج: ضابط صف)</span></label><label><input type="radio" name="rankMode" value="exact"${c0.rankMode === 'exact' ? raw(' checked') : ''}><span>الرتبة كما هي</span></label></div>
         <div class="acd-rkmap"${c0.rankMode === 'exact' ? raw(' hidden') : ''}>${ranks.length ? ranks.map((r) => html`<label><span>${r.name}</span><input name="rk_${r.id}" value="${c0.rankMap[r.id] || ''}" placeholder="${ACD.rankCat(r.name)}" maxlength="40"></label>`) : html`<p class="faint small">لا توجد رتب معرّفة.</p>`}</div>
-        <p class="faint small">الخانة الفارغة تأخذ الفئة الظاهرة فيها. وتبقى الرتبة قابلة للتعديل لكل بطاقة عند الإصدار.</p>`)}
-      ${sec('المظهر', 'palette', html`<div class="form-grid">${UI.field({ name: 'font', label: 'الخط', type: 'select', placeholder: false, options: ACD_FONTS.map(([value, label]) => ({ value, label })) }, c0.font)}<div class="field"><label>لون عناوين البيانات (الرقم، الرتبة، الإسم)</label><input type="color" name="ink" value="${c0.ink}"></div>${UI.field({ name: 'pattern', type: 'switch', text: 'الخلفية الزخرفية (خطوط ومعيّنات رمادية خفيفة)' }, c0.pattern)}
-        <div class="field wide"><label>الشعار</label><div class="acd-lpick"><img src="${ACD.logo({ logo: st.logo })}" alt="" data-tlogo><div><button type="button" class="btn btn-sm" data-t="logo">${UI.icon('photo')} رفع شعار بدقة أعلى</button> <button type="button" class="btn btn-ghost btn-sm" data-t="logo0">${UI.icon('undo')} شعار المنصة</button><small class="hint">PNG بخلفية شفافة وبعرض 600 بكسل أو أكثر ليبدو حاداً على البطاقة.</small></div></div></div></div>`)}
+        <p class="faint small">الخانة الفارغة تأخذ الفئة الظاهرة فيها. وتبقى الرتبة قابلة للتعديل لكل بطاقة في مراجعة ما قبل الطباعة.</p>`)}
       ${sec('معايرة الطابعة', 'sliders', html`<p class="muted small" style="margin-top:0">إن انزاحت الطباعة عن حواف البطاقة أدخل الإزاحة بالمليمتر (موجب = يمين أو أسفل)، ثم اطبع «بطاقة المعايرة»: إطارها الأحمر يجب أن يبعد 1 مم عن الحواف من كل جهة.</p>
         <div class="form-grid acd-calg">${N('fx', 'الأمامي أفقياً (مم)')}${N('fy', 'الأمامي رأسياً (مم)')}${N('bx', 'الخلفي أفقياً (مم)')}${N('by', 'الخلفي رأسياً (مم)')}</div>
         ${UI.field({ name: 'brot', type: 'switch', text: 'قلب الوجه الخلفي 180° (إن خرج مقلوباً عند الطباعة على الوجهين)' }, c0.brot)}
@@ -37993,12 +38147,18 @@ Pages.acdTemplate = async () => {
         <div class="acd-acts"><button type="button" class="btn btn-sm" data-t="cal">${UI.icon('print')} طباعة بطاقة المعايرة</button><button type="button" class="btn btn-ghost btn-sm" data-t="cal4">${UI.icon('paper')} المعايرة على A4</button></div>`)}
       <button type="button" class="btn btn-ghost btn-sm" data-t="reset">${UI.icon('undo')} استعادة نصوص النموذج الأصلية</button>
     </div><aside class="acd-tpv"><div class="acd-tpvi" data-tpv></div><p class="faint small">معاينة ببيانات تجريبية بمقاس CR80 ‏(85.6×54 مم).</p></aside></div>`,
-    actions: [{ label: 'إلغاء', kind: 'ghost', value: null }, { label: 'حفظ القالب', kind: 'primary', handler: async (form) => { await ACD.saveCfg(read(form)); UI.toast('حُفظ قالب البطاقة'); return true; } }],
+    actions: [{ label: 'إلغاء', kind: 'ghost', value: null }, { label: 'حفظ القالب', kind: 'primary', handler: async (form) => {
+      if (form.querySelector('[name="bg"][value="img"]:checked') && !st.bg.front) throw new AppError('ارفع صورة الخلفية أولاً، أو اختر خلفية أخرى');
+      const c = read(form); delete c._bg;
+      if (st.bg.dirty) await ACD.saveBg({ front: st.bg.front || '', back: (st.bg.front && st.bg.back) || '' });
+      await ACD.saveCfg(c); UI.toast('حُفظ قالب البطاقة'); return true;
+    } }],
     onMount: (form) => {
       const box = form.querySelector('[data-tpv]');
       const render = async () => { const c = read(form); await ACD.ready(c); const d = sample(c); box.innerHTML = String(html`<figure>${ACD.face(d, 'front', c)}<figcaption>الأمامي</figcaption></figure><figure>${ACD.face(d, 'back', c)}<figcaption>الخلفي</figcaption></figure>`); const m = form.querySelector('.acd-rkmap'); if (m) m.hidden = c.rankMode === 'exact'; };
-      const later = debounce(render, 180);
+      const later = debounce(render, 160);
       form.addEventListener('input', later); form.addEventListener('change', later);
+      ACDD.bind(form, { change: render, bg: st.bg });
       form.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-t]'); if (!b) return; e.preventDefault();
         try {
@@ -38007,31 +38167,152 @@ Pages.acdTemplate = async () => {
           if (k === 'logo0') st.logo = '';
           if (k === 'logo' || k === 'logo0') { const i = form.querySelector('[data-tlogo]'); if (i) i.src = ACD.logo({ logo: st.logo }); render(); return; }
           if (k === 'cal' || k === 'cal4') { const c = read(form); await ACD.print([sample(c)], { cfg: c, sides: 'both', calib: true, a4: k === 'cal4' }); return; }
-          if (k === 'reset') { ['ar1', 'ar2', 'en1', 'en2', 'lNo', 'lRank', 'lName', 'b1', 'b2', 'warnT', 'warn', 'prefix'].forEach((n) => { const el = form.querySelector(`[name="${n}"]`); if (el) el.value = ACD.DEF[n]; }); render(); }
+          if (k === 'reset') { [...TXT, 'prefix'].forEach((n) => { const el = form.querySelector(`[name="${n}"]`); if (el) el.value = ACD.DEF[n]; }); render(); }
         } catch (err) { UI.error(err); }
       });
       render();
     } });
 };
 
+/* ── مراجعة ما قبل الطباعة: بيانات كل بطاقة (الاسم والرتبة والرقم) وتصميم هذه الطباعة، بمعاينة حية للبطاقة المختارة ──
+   تُرجع { items (لكل منها ov: ما غُيّر في التصميم عن القالب)، rest (المستبعدة بتعديلاتها)، sides } أو null، أو 'more' */
+Pages.acdReview = async (items, o = {}) => {
+  const base = await ACD.load(); await ACD.ready(base); await ACD.refresh();
+  const st = { i: 0, rows: items.map((x) => ({ ...x, on: 1 })), sides: ACD_SIDES[o.sides] ? o.sides : base.sides, c: base };
+  const rk = [...new Set(['ضابط', 'ضابط صف', 'فرد', 'مدني', ...Data.list('ranks').map((r) => r.name)].filter(Boolean))];
+  const norm = (x) => ({ ...x, name: String(x.name || '').trim().replace(/\s+/g, ' '), rank: String(x.rank || '').trim(), code: latinDigits(x.code || '').replace(/\s+/g, '') });
+  const warns = (i) => {
+    const x = norm(st.rows[i]), k = ACD.key(x.code), out = [];
+    if (!x.name) out.push(['bad', 'اكتب الاسم']);
+    if (!/\d/.test(x.code)) out.push(['bad', 'الرقم العسكري ناقص']);
+    else if (x.on && st.rows.some((y, j) => j !== i && y.on && ACD.key(norm(y).code) === k)) out.push(['bad', 'الرقم مكرر في هذه الطباعة']);
+    if (/\d/.test(x.code)) ACD.activeOf(k).forEach((r) => out.push(normalizeAr(r.name) === normalizeAr(x.name) ? ['info', html`تحل محل بطاقته السارية <bdi class="ltr">${r.number}</bdi>`] : ['warn', html`بهذا الرقم بطاقة سارية باسم «${r.name}» <bdi class="ltr">${r.number}</bdi> وستُستبدل`]));
+    return out;
+  };
+  const wHtml = (i) => warns(i).map(([t, m]) => html`<span class="acd-rvw-${t}">${UI.icon(t === 'info' ? 'swap' : 'alert')}${m}</span>`);
+  const row = (x, i) => html`<div class="acd-rvr${i === st.i ? ' is-cur' : ''}${x.on ? '' : ' is-off'}" data-rvr="${i}">
+      <label class="acd-rvc" title="تضمين في هذه الطباعة"><input type="checkbox" data-rvon="${i}"${x.on ? raw(' checked') : ''} aria-label="تضمين ${x.name}"></label>
+      <div class="acd-rvf">
+        <input data-rv="name" data-ri="${i}" value="${x.name}" placeholder="الاسم كما يُطبع" maxlength="80" aria-label="الاسم" autocomplete="off">
+        <input data-rv="rank" data-ri="${i}" value="${x.rank}" placeholder="الرتبة" maxlength="40" list="acd-rvrk" aria-label="الرتبة" autocomplete="off">
+        <input data-rv="code" data-ri="${i}" value="${x.code}" placeholder="الرقم العسكري" maxlength="40" dir="ltr" aria-label="الرقم العسكري" autocomplete="off">
+      </div>
+      <div class="acd-rvw" data-rvw="${i}">${wHtml(i)}</div>
+    </div>`;
+  const multi = items.length > 1;
+  let collect = null;
+  return UI.modal({ title: o.title || 'مراجعة قبل الطباعة', icon: 'print', size: 'xl',
+    body: html`<div class="acd-rv">
+      <div class="acd-rvl">
+        ${o.note ? html`<p class="acd-rvnote">${UI.icon('info')}<span>${o.note}</span></p>` : ''}
+        <section class="acd-ts"><h3>${UI.icon('user')} ${multi ? html`البطاقات <small data-rvn></small>` : 'بيانات البطاقة'}</h3>
+          <p class="faint small acd-rvh">عدّل الاسم أو الرتبة أو الرقم كما يجب أن يُطبع${multi ? '، واضغط على أي بطاقة لمعاينتها' : ''}. التعديل هنا لهذه البطاقات فقط.</p>
+          <div class="acd-rvrows${multi ? '' : ' one'}" data-rvrows>${st.rows.map(row)}</div>
+          <datalist id="acd-rvrk">${rk.map((r) => html`<option value="${r}">`)}</datalist>
+        </section>
+        <section class="acd-ts"><h3>${UI.icon('palette')} التصميم لهذه الطباعة</h3>
+          ${ACDD.html(base, { bgSrc: Data.c.cardBg || {} })}
+          ${ACD.canManage() ? UI.field({ name: 'saveDef', type: 'switch', text: 'اعتماد هذا التصميم قالباً لكل البطاقات القادمة' }, 0) : ''}
+        </section>
+      </div>
+      <aside class="acd-rvp">
+        <div class="acd-rvbar">${multi ? html`<button type="button" class="icon-btn" data-rvgo="-1" aria-label="السابقة">${UI.icon('arrowUp')}</button><span data-rvpos></span><button type="button" class="icon-btn" data-rvgo="1" aria-label="التالية">${UI.icon('arrowUp')}</button>` : ''}<div class="seg acd-rvsd" role="radiogroup" aria-label="الوجه المطبوع">${Object.entries(ACD_SIDES).map(([k, l]) => html`<label><input type="radio" name="sides" value="${k}"${st.sides === k ? raw(' checked') : ''}><span>${l}</span></label>`)}</div></div>
+        <div class="acd-tpvi" data-rvpv></div>
+        <p class="faint small" data-rvsum></p>
+      </aside>
+    </div>`,
+    actions: [
+      { label: 'إلغاء', kind: 'ghost', value: null },
+      ...(o.more ? [{ label: o.more, kind: 'ghost', icon: 'external', value: 'more' }] : []),
+      { label: 'تجربة على A4', kind: 'soft', icon: 'paper', handler: async (form) => { const v = collect(form, true); await ACD.print(v.items, { cfg: v.c, sides: v.sides, a4: true }); UI.toast('تجربة على A4 — لا تُسجَّل ولا تصدر بها بطاقات', 'info', 4000); return false; } },
+      { label: o.ok || 'إصدار وطباعة', kind: 'primary', icon: 'print', handler: async (form) => {
+        const v = collect(form);
+        if (v.save) { await ACD.saveCfg({ ...ACD.cfg(), ...Object.fromEntries(ACD.OVK.map((k) => [k, v.c[k]])) }); UI.toast('اعتُمد التصميم قالباً للبطاقات القادمة', 'ok', 3500); }
+        const ov = v.save ? null : ACD.diff(v.c);
+        return { items: v.items.map((x) => ({ ...x, ov })), rest: st.rows.filter((x) => !x.on).map(norm), sides: v.sides, cfg: v.c };
+      } }],
+    onMount: (form) => {
+      const $r = (s) => form.querySelector(s);
+      collect = (f, test) => {
+        const c = ACDD.read(UI.formValues(f), base), on = st.rows.map((x, i) => [norm(x), i]).filter(([x]) => x.on);
+        if (!on.length) throw new AppError('لم تختر أي بطاقة للطباعة');
+        const bad = on.map(([, i]) => [i, warns(i).find(([t]) => t === 'bad')]).find(([, w]) => w);
+        if (bad) { st.i = bad[0]; paint(); throw new AppError(`${norm(st.rows[bad[0]]).name || `البطاقة ${bad[0] + 1}`}: ${String(bad[1][1])}`); }
+        const sides = ACD_SIDES[(UI.formValues(f).sides)] ? UI.formValues(f).sides : st.sides;
+        return { c, sides, items: on.map(([x]) => { const y = { ...x }; delete y.on; return test ? { ...y, ov: ACD.diff(c) } : y; }), save: !test && !!Number(UI.formValues(f).saveDef || 0) };
+      };
+      const pvw = async () => {
+        const c = ACDD.read(UI.formValues(form), base); st.c = c; await ACD.ready(c);
+        const x = norm(st.rows[st.i] || st.rows[0]), sides = UI.formValues(form).sides || st.sides;
+        $r('[data-rvpv]').innerHTML = String(html`${sides !== 'back' ? html`<figure>${ACD.face(x, 'front', c)}<figcaption>الأمامي</figcaption></figure>` : ''}${sides !== 'front' ? html`<figure>${ACD.face(x, 'back', c)}<figcaption>الخلفي</figcaption></figure>` : ''}`);
+        const n = st.rows.filter((y) => y.on).length, pg = n * (sides === 'both' ? 2 : 1), d = ACD.diff(c);
+        $r('[data-rvsum]').innerHTML = String(html`${arCount(n, AR_CARD)} · ${ACD_SIDES[sides]}: ${arCount(pg, AR_PAGE)} بمقاس البطاقة${d ? html`<br>${UI.icon('palette')} ${Object.keys(d).length} ${Object.keys(d).length > 10 ? 'تعديلاً' : 'تعديلات'} على تصميم القالب تُحفظ مع ${n > 1 ? 'البطاقات' : 'البطاقة'} لإعادة طباعتها كما هي` : ''}`);
+        const pos = $r('[data-rvpos]'); if (pos) pos.textContent = `${st.i + 1} / ${st.rows.length}`;
+        const cnt = $r('[data-rvn]'); if (cnt) cnt.textContent = `(${n} من ${st.rows.length})`;
+      };
+      const paint = () => { $$('[data-rvr]', form).forEach((el) => { const i = Number(el.dataset.rvr); el.classList.toggle('is-cur', i === st.i); el.classList.toggle('is-off', !st.rows[i].on); }); $$('[data-rvw]', form).forEach((el) => { el.innerHTML = String(wHtml(Number(el.dataset.rvw))); }); pvw(); };
+      const later = debounce(pvw, 150);
+      form.addEventListener('input', (e) => {
+        const t = e.target;
+        if (t.dataset.rv) { const i = Number(t.dataset.ri); st.rows[i][t.dataset.rv] = t.value; st.i = i; $$('[data-rvw]', form).forEach((el) => { el.innerHTML = String(wHtml(Number(el.dataset.rvw))); }); }
+        later();
+      });
+      form.addEventListener('change', (e) => { const t = e.target; if (t.dataset.rvon != null) { st.rows[Number(t.dataset.rvon)].on = t.checked ? 1 : 0; paint(); return; } later(); });
+      form.addEventListener('focusin', (e) => { const r = e.target.closest('[data-rvr]'); if (r && Number(r.dataset.rvr) !== st.i) { st.i = Number(r.dataset.rvr); paint(); } });
+      form.addEventListener('click', (e) => {
+        const g = e.target.closest('[data-rvgo]'); if (g) { e.preventDefault(); st.i = (st.i + Number(g.dataset.rvgo) + st.rows.length) % st.rows.length; paint(); return; }
+        const r = e.target.closest('[data-rvr]'); if (r && !e.target.closest('input') && Number(r.dataset.rvr) !== st.i) { st.i = Number(r.dataset.rvr); paint(); }
+      });
+      ACDD.bind(form, { change: pvw });
+      pvw();
+    } });
+};
+
+/* ── من البلاغ مباشرة: مراجعة أشخاص الطلب ثم الإصدار والطباعة، دون الانتقال إلى القسم ── */
+Pages.acdTicketPrint = async (t) => {
+  const c = await ACD.load(); await ACD.refresh();
+  const ppl = ACD.fromTicket(t, c);
+  if (!ppl.length) { Router.go(`/cards?ticket=${encodeURIComponent(t.id)}`); return; }
+  const mine = (p) => ACD.ofPerson(t, p);
+  const todo = ppl.filter((p) => !mine(p).length), done = ppl.filter((p) => mine(p).length);
+  if (!todo.length) {
+    const recs = done.map((p) => mine(p).sort((a, b) => b.issuedAt - a.issuedAt)[0]).filter(Boolean), act = recs.filter((r) => r.status === 'active');
+    const v = await UI.modal({ title: `بطاقات الطلب ${t.number}`, icon: 'card', size: 'md',
+      body: html`<p class="muted">${done.length > 1 ? `صدرت بطاقات الأشخاص الـ${fmtNum(done.length)} في هذا الطلب` : 'صدرت بطاقة هذا الطلب'}:</p><ul class="acd-tkl">${recs.map((r) => html`<li><b>${r.name}</b><bdi class="ltr">${r.number}</bdi><span class="faint">${fmtDate(r.issuedAt)} · ${(ACD_ST[r.status] || ACD_ST.active)[0]}${r.printCount ? ` · طُبعت ${fmtNum(r.printCount)}×` : ''}</span></li>`)}</ul>`,
+      actions: [{ label: 'إغلاق', kind: 'ghost', value: null }, { label: 'فتحها في السجل', kind: 'soft', icon: 'external', value: 'reg' }, ...(act.length ? [{ label: 'إعادة طباعتها', kind: 'primary', icon: 'print', value: 're' }] : [])] });
+    if (v === 'reg') Router.go(`/cards?q=${encodeURIComponent(t.number)}`);
+    if (v === 're') { const ids = act.map((r) => r.id), a = await Pages.acdReprintAsk(ids); if (a) { await ACD.reprint(ids, a.why, a.sides, a.a4); UI.toast(a.a4 ? 'تجربة على A4 — لا تُحتسب في سجل الطباعة' : `أُرسلت ${arCount(ids.length, AR_CARD)} للطباعة وسُجّلت إعادة الطباعة`, 'ok', 4500); } }
+    return;
+  }
+  const v = await Pages.acdReview(todo, { title: html`بطاقات الطلب <bdi class="ltr">${t.number}</bdi>`, sides: c.sides, more: 'قائمة الطباعة في القسم', note: done.length ? html`صدرت من قبل ${arCount(done.length, AR_CARD)} لهذا الطلب (${done.map((p) => p.name).join('، ')})، وتظهر هنا البطاقات المتبقية فقط.` : '' });
+  if (v === 'more') { Router.go(`/cards?ticket=${encodeURIComponent(t.id)}`); return; }
+  if (!v || !v.items.length) return;
+  const out = await ACD.issue(v.items, { print: true, sides: v.sides });
+  UI.toast(`صدرت ${arCount(out.length, AR_CARD)} من الطلب ${t.number}: ${out[0].number}${out.length > 1 ? ` … ${out[out.length - 1].number}` : ''}. اختر طابعة البطاقات في نافذة الطباعة.`, 'ok', 7000);
+  Router.resolve();
+};
+
 /* ── طلب البطاقات في صفحة البلاغ: الزر يفتح قسم الإصدار بأشخاص الطلب، ولكل شخص بطاقته الصادرة ── */
 {
   const pac0 = Pages.printAccessCards;
-  Pages.printAccessCards = (t) => (ACD.can() ? Router.go(`/cards?ticket=${encodeURIComponent(t.id)}`) : pac0(t));
+  Pages.printAccessCards = (t) => (ACD.can() ? Pages.acdTicketPrint(t).catch((e) => UI.error(e)) : pac0(t));
   const hero0 = ACX.hero;
   ACX.hero = function (t) {
     const h = hero0.call(this, t); if (!h || !ACD.can()) return h;
-    const n = ACD.all.filter((r) => r.ticketId === t.id).length;
-    return raw(String(h).replace('معاينة البطاقات وطباعتها', n ? `البطاقات (صدر ${fmtNum(n)})` : 'إصدار البطاقات وطباعتها'));
+    /* الزر يطبع مباشرة من البلاغ: ويبين كم بقي، أو أن الكل صدر */
+    let ppl = []; try { ppl = ACD.fromTicket(t); } catch (_) { ppl = []; }
+    const done = ppl.filter((p) => ACD.ofPerson(t, p).length).length, left = ppl.length - done;
+    return raw(String(h).replace('معاينة البطاقات وطباعتها', !ppl.length ? 'إصدار البطاقات وطباعتها' : !left ? `البطاقات صدرت (${fmtNum(done)}) — إعادة الطباعة` : done ? `إصدار وطباعة المتبقي (${fmtNum(left)} من ${fmtNum(ppl.length)})` : `إصدار البطاقات وطباعتها (${fmtNum(left)})`));
   };
   const card0 = ACX.card;
   ACX.card = function (p, i, t, kind) {
     const h = card0.call(this, p, i, t, kind); if (!ACD.can()) return h;
-    const key = ACD.key(p.no || ''); if (!key || !/\d/.test(key)) return h;
-    /* بالرقم والاسم معاً: رقم مكرر لشخصين في الطلب لا يُنسب بطاقة أحدهما للآخر */
+    /* بطاقته من هذا الطلب (وإن صُحّح رقمه أو اسمه عند الطباعة)، وإلا بالرقم والاسم معاً: رقم مكرر لشخصين لا يُنسب بطاقة أحدهما للآخر */
+    const tp = ACD.tpk(p.name, p.no), own = ACD.all.filter((x) => x.ticketId === t.id && x.tpk && x.tpk === tp).sort((a, b) => (a.status === 'void') - (b.status === 'void') || b.issuedAt - a.issuedAt)[0];
+    const key = ACD.key(p.no || ''); if (!own && (!key || !/\d/.test(key))) return h;
     const nm = normalizeAr(p.name || ''), same = (x) => normalizeAr(x.name || '') === nm;
-    const all = ACD.all.filter((x) => x.key === key).sort((a, b) => b.issuedAt - a.issuedAt), r = all.find((x) => x.ticketId === t.id && same(x)) || all.find(same) || all[0]; if (!r) return h;
-    const mine = r.ticketId === t.id && same(r), other = !same(r);
+    const all = own ? [own] : ACD.all.filter((x) => x.key === key).sort((a, b) => b.issuedAt - a.issuedAt), r = own || all.find((x) => x.ticketId === t.id && same(x)) || all.find(same) || all[0]; if (!r) return h;
+    const mine = !!own || (r.ticketId === t.id && same(r)), other = !mine && !same(r);
     const tag = html`<a class="acx-issued${mine ? '' : other ? ' warn' : ' old'}" href="#/cards?q=${encodeURIComponent(r.number)}">${UI.icon(mine ? 'check' : other ? 'alert' : 'card')}<span>${mine ? 'صدرت بطاقته' : other ? html`هذا الرقم صدرت به بطاقة باسم «${r.name}»` : 'آخر بطاقة له'} <bdi class="ltr">${r.number}</bdi> · ${fmtDate(r.issuedAt)}${!mine && r.status !== 'active' ? ` (${(ACD_ST[r.status] || ACD_ST.active)[0]})` : ''}</span></a>`;
     return raw(String(h).replace(/<\/article>\s*$/, `${String(tag)}</article>`));
   };

@@ -1400,8 +1400,8 @@ function authorize(array $user, string $store, ?array $old, $new, bool $deleted)
       if ($key === 'ratingcfg') return can_any($user, ['settings', 'ratings.manage']) ? $new : null;
       if ($key === 'xmcfg') return can_any($user, ['settings', 'extmaint.manage']) ? $new : null;
       if ($key === 'mtcfg') return can_any($user, ['settings', 'mtrack.manage']) ? $new : null;
-      /* قالب بطاقة الدخول والخروج (النصوص والشعار ومعايرة الطابعة) */
-      if ($key === 'cardcfg') return can_any($user, ['settings', 'cards.manage']) ? $new : null;
+      /* قالب بطاقة الدخول والخروج (النصوص والشعار ومعايرة الطابعة) وصورة خلفيتها المرفوعة */
+      if ($key === 'cardcfg' || $key === 'cardbg') return can_any($user, ['settings', 'cards.manage']) ? $new : null;
       if ($key === 'navnames') return can_any($user, ['settings', 'nav.manage']) ? $new : null;
       if ($key === 'invkits') return can_any($user, ['settings', 'inventory.manage']) ? $new : null;
       /* ترتيب الطابعات وأحبارها في «تصفح المخزن» */
@@ -1415,8 +1415,8 @@ function authorize(array $user, string $store, ?array $old, $new, bool $deleted)
       if ($key === 'rcperm') return can_any($user, ['settings', 'users.manage']) ? $new : null;
       /* إعدادات الإجازات: العطل الرسمية والعطلة الأسبوعية والحد الأدنى للتغطية والأرصدة */
       if ($key === 'leavecfg') return can_any($user, ['settings', 'leaves.manage']) ? $new : null;
-      /* سجل الخطوط المرفوعة: من يصمم الاستمارات أو يدير الإعدادات */
-      if ($key === 'vfonts') return can_any($user, ['settings', 'vouchers.design', 'forms.manage']) ? $new : null;
+      /* سجل الخطوط المرفوعة: من يصمم الاستمارات أو بطاقات الدخول أو يدير الإعدادات */
+      if ($key === 'vfonts') return can_any($user, ['settings', 'vouchers.design', 'forms.manage', 'cards.manage']) ? $new : null;
       if ($key === 'formfill') return can_any($user, ['settings', 'formfill.manage', 'forms.manage']) ? $new : null;
       if ($key === 'vtpl' || $key === 'vlay') return can_any($user, ['settings', 'vouchers.design']) ? $new : null;
       if ($key === 'vaultcfg') return can_any($user, ['settings', 'vault.manage']) ? $new : null;
