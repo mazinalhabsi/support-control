@@ -36716,25 +36716,38 @@ const ACX = {
   },
   get: (t, k) => String((((t.extra || {}).fields || []).find((x) => x.key === k) || {}).value || '').trim(),
   people: (t) => cardPeople(t).map((p) => ({ name: String(p.name || '').trim(), no: PWR.digits(p.militaryNo), rank: String(p.rank || '').trim(), rest: [] })),
+  /* الجولة 114: الحسابات المسجلة في المنصة بهذا الرقم العسكري (بأرقامه فقط: «p228383» و«228383» رقم واحد)، النشط أولاً */
+  regs(p) {
+    const k = latinDigits(p.no || '').replace(/\D/g, ''); if (!k) return [];
+    return Data.list('users').filter((u) => !isSysAccount(u) && u.militaryNo && latinDigits(u.militaryNo).replace(/\D/g, '') === k).sort((a, b) => (b.active !== 0) - (a.active !== 0));
+  },
+  /* ملاحظة للمقارنة فقط: الاسم المسجل لهذا الرقم كما هو، بلا حكم بالتطابق، فطول الاسم في البلاغ أو اختصاره لا يغيّر شيئاً ولا يُعدَّل به شيء */
+  regNote(p, regs) {
+    const u = regs[0];
+    if (!p.no) return html`<div class="acx-reg is-none">${UI.icon('info')}<span class="grow">لم يُذكر رقم عسكري في البلاغ</span></div>`;
+    if (!u) return html`<div class="acx-reg is-none">${UI.icon('info')}<span class="grow">لا توجد بيانات لهذا الرقم العسكري في المنصة</span></div>`;
+    const dep = Data.nameOf('departments', u.departmentId, ''), rk = u.rankId ? Data.nameOf('ranks', u.rankId, '') : '', more = regs.slice(1);
+    return html`<div class="acx-reg"><span class="acx-regav">${UI.avatar(u, 'av-sm')}</span><div class="grow"><small>الاسم المسجل في المنصة لهذا الرقم</small><b dir="auto">${u.name || '—'}</b>${u.name ? PWX.copyBtn(u.name, 'الاسم المسجل') : ''}<span class="acx-regm">${rk ? html`<span>${rk}</span>` : ''}${u.username ? html`<bdi class="ltr">${u.username}</bdi>` : ''}${dep ? html`<span>${dep}</span>` : ''}${u.active === 0 ? html`<span class="off">حساب معطّل</span>` : ''}${more.length ? html`<span>ومسجل أيضاً باسم ${more.map((x) => `«${x.name}»`).join('، ')}</span>` : ''}</span></div></div>`;
+  },
   card(p, i, t, kind) {
-    const c = PWX.check(p), mine = c.k === 'ok' ? c.u : null, rr = mine && mine.rankId ? Data.nameOf('ranks', mine.rankId, '') : '', rank = p.rank || rr;
-    const dep = mine ? Data.nameOf('departments', mine.departmentId, '') : Data.nameOf('departments', t.departmentId, '');
+    const regs = ACX.regs(p), mine = regs[0] || null, rr = mine && mine.rankId ? Data.nameOf('ranks', mine.rankId, '') : '', rank = p.rank;
+    const dep = Data.nameOf('departments', t.departmentId, '');
     const rankOff = !!(mine && rr && p.rank && normalizeAr(rr) !== normalizeAr(p.rank));
-    return html`<article class="acx-p is-${c.k}">
+    return html`<article class="acx-p is-${mine ? 'reg' : 'none'}">
       <div class="acx-band"><span>${UI.icon('card')} بطاقة دخول وخروج</span><b>${fmtNum(i + 1)}</b></div>
       <div class="acx-body">
-        <div class="acx-ph">${UI.avatar(mine || { name: p.name || '؟' }, 'av-lg')}</div>
+        <div class="acx-ph">${UI.avatar({ name: p.name || '؟' }, 'av-lg')}</div>
         <div class="acx-who">${rank ? html`<span class="pwx-rank">${UI.icon('shield')}${rank}</span>` : ''}<div class="acx-nm"><b class="pwx-name" dir="auto">${p.name || '—'}</b>${p.name ? PWX.copyBtn(p.name, 'الاسم') : ''}</div>${dep ? html`<small class="acx-dep">${UI.icon('building')}${dep}</small>` : ''}</div>
       </div>
       <div class="pwx-mil"><small>الرقم العسكري</small><bdi class="pwx-no">${p.no || '—'}</bdi>${p.no ? PWX.copyBtn(p.no, 'الرقم العسكري') : ''}</div>
-      <div class="pwx-st">${UI.icon(c.k === 'ok' ? 'check' : c.k === 'warn' ? 'alert' : 'info')}<span class="grow">${c.k === 'none' ? 'لا حساب له في النظام، تحقّق من هويته' : c.txt}${mine && mine.username ? html` · <bdi class="ltr">${mine.username}</bdi>` : ''}</span></div>
-      ${rankOff ? html`<div class="acx-rk">${UI.icon('shield')}<span>الرتبة في حسابه «${rr}»${kind === 'تم الترقية' ? '، حدّثها بعد الإصدار' : ''}</span></div>` : ''}
+      ${ACX.regNote(p, regs)}
+      ${rankOff ? html`<div class="acx-rk">${UI.icon('shield')}<span>الرتبة المسجلة لهذا الرقم «${rr}»${kind === 'تم الترقية' ? '، حدّثها بعد الإصدار' : ''}</span></div>` : ''}
     </article>`;
   },
   hero(t) {
     const ps = ACX.people(t); if (!ps.length) return '';
     const kind = ACX.get(t, 'kind'), [tone, kic, hint] = ACX.KIND[kind] || ['amber', 'card', ''], fresh = t.status === 'new' && !t.assigneeId;
-    const gates = ACX.get(t, 'gates'), validity = ACX.get(t, 'validity'), warn = ps.filter((p) => PWX.check(p).k === 'warn').length;
+    const gates = ACX.get(t, 'gates'), validity = ACX.get(t, 'validity');
     const dep = Data.nameOf('departments', t.departmentId, '');
     return html`<div class="pwx-host"><section class="pwx acx${fresh ? ' is-new' : ''}" aria-label="بيانات طلب بطاقة الدخول والخروج">
       <header class="pwx-head">
@@ -36744,7 +36757,6 @@ const ACX = {
         <div class="acx-tools">${ps.length > 1 ? html`<button type="button" class="btn btn-sm pwx-all" data-acxall="${t.id}">${UI.icon('copy')} نسخ الكل</button>` : ''}<button type="button" class="btn btn-sm pwx-all" data-act="printcards">${UI.icon('print')} معاينة البطاقات وطباعتها</button></div>
       </header>
       ${hint ? html`<div class="acx-hint tone-${tone}">${UI.icon(kic)}<span>${hint}</span></div>` : ''}
-      ${warn ? html`<div class="pwx-warn">${UI.icon('alert')}<span><b>${warn > 1 ? `${fmtNum(warn)} أشخاص` : 'شخص واحد'}</b> لا تطابق بياناته الحساب المسجل. تأكّد من هويته قبل الإصدار.</span></div>` : ''}
       <div class="pwx-grid acx-grid${ps.length === 1 ? ' one' : ''}">${ps.map((p, i) => ACX.card(p, i, t, kind))}</div>
     </section></div>`;
   }
@@ -39203,7 +39215,7 @@ Pages.acdTicketPrint = async (t) => {
     /* بطاقته من هذا الطلب (وإن صُحّح رقمه أو اسمه عند الطباعة)، وإلا بالرقم والاسم معاً: رقم مكرر لشخصين لا يُنسب بطاقة أحدهما للآخر */
     const tp = ACD.tpk(p.name, p.no), own = ACD.all.filter((x) => x.ticketId === t.id && x.tpk && x.tpk === tp).sort((a, b) => (a.status === 'void') - (b.status === 'void') || b.issuedAt - a.issuedAt)[0];
     const key = ACD.key(p.no || ''); if (!own && (!key || !/\d/.test(key))) return h;
-    const nm = normalizeAr(p.name || ''), same = (x) => normalizeAr(x.name || '') === nm;
+    const same = (x) => ACD.samePerson(x.name, p.name);
     const all = own ? [own] : ACD.all.filter((x) => x.key === key).sort((a, b) => b.issuedAt - a.issuedAt), r = own || all.find((x) => x.ticketId === t.id && same(x)) || all.find(same) || all[0]; if (!r) return h;
     const mine = !!own || (r.ticketId === t.id && same(r)), other = !mine && !same(r), voided = mine && r.status === 'void';
     /* بطاقة الطلب الملغاة لا تُعرض «صادرة»: الشخص عاد إلى المتبقي في زر الطباعة */
