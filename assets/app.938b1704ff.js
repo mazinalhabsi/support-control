@@ -37766,6 +37766,189 @@ const PWD = {
     return out.pw;
   }
 };
+/* ══════════ الجولة 115: إعادة تعيين سريعة من بلاغ «إعادة تعيين كلمة المرور» — كإصدار البطاقات من بلاغها ══════════
+   - زر في رأس بطاقة البلاغ (للفني الذي يملك «كلمات المرور» والبلاغ مفتوح ويطلب «نظام البلاغات»): نافذة واحدة لكل أشخاص البلاغ،
+     لكل شخص اسمه ورقمه في البلاغ مقابل حساب المنصة المسجل لرقمه العسكري (بأرقامه فقط)، أو لاسمه إن لم يُذكر رقم وتفرّد الاسم.
+   - المطابق محدد مسبقاً؛ الاسم المختلف يظهر بتنبيه ولا يُحدَّد إلا يدوياً بعد التحقق من الهوية؛
+     ولا يُحدَّد من لا حساب له، أو حسابه معطّل، أو خارج صلاحيتك، أو تكرر في البلاغ.
+   - طريقة واحدة للجميع (عشوائية لكل شخص، الرقم العسكري، أو كلمة موحّدة) ونوع واحد (ثابتة أو مؤقتة)، ثم تُعرض الكلمات مرة واحدة.
+   - البلاغ غير المستلم يُستلم باسم المنفّذ أولاً، فلا يعيد فنيان تعيين الحساب نفسه بكلمتين مختلفتين.
+   - يُسجَّل في البلاغ من أُعيد تعيينه ومتى ومن نفّذ ونوع الكلمة (pwDone) وملاحظة داخلية، ولا تُكتب أي كلمة مرور في البلاغ.
+   - زر الرأس يبين المتبقي، ولكل شخص علامة «أُعيد تعيين حسابه» كعلامة «صدرت بطاقته». */
+const PWQ = {
+  WAYS: [['random', 'عشوائية لكل شخص', 'refresh'], ['military', 'الرقم العسكري', 'card'], ['shared', 'كلمة موحّدة', 'users']],
+  digits: (s) => latinDigits(s || '').replace(/\D/g, ''),
+  /* الاسم المكتوب يطابق إن كانت كلماته من المسجل (PWX.nameOk بعد تحسينه أدناه)؛ والاسم الفارغ لا يطابق هنا */
+  same: (a, b) => !!String(a || '').trim() && !!String(b || '').trim() && PWX.nameOk(a, b),
+  allowed: (u) => !!Auth.user && canSetPassword(Auth.user, u) && !(isSysAccount(u) && Auth.user.role !== 'supervisor'),
+  match(p) {
+    const regs = ACX.regs(p), byNo = regs.find((u) => u.active !== 0) || regs[0] || null;
+    let u = byNo, k = 'none', why = '';
+    if (byNo) {
+      if (!String(p.name || '').trim()) { k = 'warn'; why = 'لم يُذكر الاسم في البلاغ'; }
+      else if (PWQ.same(p.name, byNo.name)) k = 'ok';
+      else { k = 'warn'; why = 'الاسم في البلاغ يختلف عن المسجل لهذا الرقم'; }
+    } else {
+      const bn = p.name ? PWR.byName(p.name) : null;
+      if (bn) { u = bn; const d = PWQ.digits(bn.militaryNo); if (p.no && d && d !== PWQ.digits(p.no)) { k = 'warn'; why = `الرقم المسجل لهذا الاسم ${d}`; } else k = 'ok'; }
+    }
+    if (u && u.active === 0) k = 'off';
+    else if (u && !PWQ.allowed(u)) k = 'deny';
+    return { p, u, k, why };
+  },
+  rows(t) {
+    const seen = new Set();
+    return PWX.people(t).map(PWQ.match).map((r) => { if (r.u && seen.has(r.u.id)) r.dup = 1; else if (r.u) seen.add(r.u.id); return r; });
+  },
+  can: (r) => !!r.u && !r.dup && (r.k === 'ok' || r.k === 'warn'),
+  done: (t) => (t && t.pwDone) || {},
+  show: (t) => !!t && t.categoryId === PWR.ID && OPEN.includes(t.status) && Auth.can('tickets.work') && Auth.can('users.password') && PWX.sys(t).some((s) => /البلاغات/.test(s)),
+  label(t) {
+    const rs = PWQ.rows(t).filter(PWQ.can), d = PWQ.done(t), n = rs.filter((r) => d[r.u.id]).length, left = rs.length - n;
+    if (!rs.length) return '';
+    if (!left) return `أُعيد التعيين (${fmtNum(n)}) — مرة أخرى`;
+    if (n) return `إعادة تعيين المتبقي (${fmtNum(left)} من ${fmtNum(rs.length)})`;
+    return rs.length > 1 ? `إعادة تعيين سريعة (${fmtNum(rs.length)})` : 'إعادة تعيين سريعة';
+  },
+  tag(rec) {
+    if (!rec) return '';
+    return html`<div class="pwq-tag">${UI.icon('check')}<span>أُعيد تعيين حسابه في نظام البلاغات ${timeAgo(rec.at)}${rec.by ? ` · ${Data.userName(rec.by)}` : ''} (${rec.must ? 'مؤقتة' : 'ثابتة'})</span></div>`;
+  },
+  way() { try { const w = localStorage.getItem('pwq:way'); return PWQ.WAYS.some((x) => x[0] === w) ? w : 'random'; } catch (_) { return 'random'; } },
+  remember(w) { try { localStorage.setItem('pwq:way', w); } catch (_) { /* تفضيل فقط */ } },
+  row(r, i, d) {
+    const { p, u, k } = r, rec = u && d[u.id], on = PWQ.can(r) && k === 'ok' && !rec;
+    const dep = u ? Data.nameOf('departments', u.departmentId, '') : '';
+    const st = r.dup ? ['slate', 'info', 'مكرر في البلاغ']
+      : k === 'none' ? ['slate', 'info', p.no ? 'لا يوجد حساب في المنصة لهذا الرقم' : 'لم يُذكر رقم ولا حساب بهذا الاسم']
+      : k === 'off' ? ['amber', 'lock', 'الحساب معطّل: فعّله أولاً من المستخدمين']
+      : k === 'deny' ? ['slate', 'lock', 'خارج صلاحيتك']
+      : k === 'warn' ? ['red', 'alert', `${r.why}: تحقّق من هويته ثم حدّده`]
+      : ['teal', 'check', 'مطابق'];
+    return html`<label class="pwq-row is-${r.dup ? 'none' : k}${PWQ.can(r) ? '' : ' is-locked'}">
+      <input type="checkbox" data-pwqpick="${u ? u.id : ''}"${on ? raw(' checked') : ''}${PWQ.can(r) ? '' : raw(' disabled')} aria-label="${p.name || p.no || `الشخص ${i + 1}`}">
+      <div class="pwq-tk"><small>في البلاغ</small><b dir="auto">${p.name || '—'}</b>${p.no ? html`<bdi class="pwq-no">${p.no}</bdi>` : ''}</div>
+      <span class="pwq-arr" aria-hidden="true">${UI.icon('chevron-left')}</span>
+      <div class="pwq-acc">${u ? html`<span class="pwq-av">${UI.avatar(u, 'av-sm')}</span><div class="grow"><small>حساب نظام البلاغات</small><b dir="auto">${u.name || '—'}</b><span class="pwq-m">${u.username ? html`<bdi class="ltr">${u.username}</bdi>` : ''}${dep ? html`<span>${dep}</span>` : ''}</span></div>` : html`<div class="grow faint">لا حساب</div>`}</div>
+      <div class="pwq-st tone-${st[0]}">${UI.icon(st[1])}<span>${st[2]}</span>${rec ? html`<span class="pwq-was">${UI.icon('clock')}أُعيد من هذا البلاغ ${timeAgo(rec.at)}${rec.by ? ` · ${Data.userName(rec.by)}` : ''}</span>` : ''}</div>
+    </label>`;
+  },
+  async review(t) {
+    const rows = PWQ.rows(t), d = PWQ.done(t), me = Auth.user.id, other = t.assigneeId && t.assigneeId !== me;
+    if (!rows.some(PWQ.can)) { UI.toast('لا يوجد في البلاغ حساب يمكنك إعادة تعيينه', 'warn'); return null; }
+    const w0 = PWQ.way();
+    return UI.modal({
+      title: html`إعادة تعيين سريعة — البلاغ <bdi class="ltr">${t.number || ''}</bdi>`, icon: 'key', size: 'lg',
+      body: html`<div class="banner tone-amber">${UI.icon('shield')}<div class="grow">حسابات <b>نظام البلاغات</b> فقط. تُعرض كلمات المرور مرة واحدة بعد التنفيذ ولا تُكتب في البلاغ، واسم الدخول يبقى كما هو.</div></div>
+        ${other ? html`<div class="banner tone-red mt">${UI.icon('alert')}<div class="grow">البلاغ مستلم لدى <b>${Data.userName(t.assigneeId)}</b>. تأكّد أنه لم يُعِد التعيين بنفسه حتى لا تختلف الكلمة التي يسلّمها.</div></div>` : !t.assigneeId ? html`<p class="hint mt">${UI.icon('user')} يُستلم البلاغ باسمك عند التنفيذ.</p>` : ''}
+        <div class="pwq-bar mt"><label class="pwq-allbox"><input type="checkbox" data-pwqall autofocus> تحديد كل المتاح</label><span class="faint" id="pwqCount"></span></div>
+        <div class="pwq-list">${rows.map((r, i) => PWQ.row(r, i, d))}</div>
+        <div class="field mt"><label>طريقة الإصدار</label><div class="seg">${PWQ.WAYS.map(([k, l, ic]) => html`<label><input type="radio" name="way" value="${k}"${k === w0 ? raw(' checked') : ''}><span>${UI.icon(ic)}${l}</span></label>`)}</div></div>
+        <div id="pwqShared">${UI.field({ name: 'pw', label: 'كلمة المرور الموحّدة (6 أحرف على الأقل)', dir: 'ltr', wide: true })}</div>
+        <div class="field mt"><label>نوع كلمة المرور</label>${PWD.field(PWD.def(), rows.filter(PWQ.can).length > 1)}</div>`,
+      onMount: (form) => {
+        const dlg = form.closest('dialog'), go = dlg && dlg.querySelector('.btn-primary'), picks = () => [...form.querySelectorAll('[data-pwqpick]:not(:disabled)')];
+        const sync = () => {
+          const n = picks().filter((x) => x.checked).length, all = form.querySelector('[data-pwqall]');
+          form.querySelector('#pwqCount').textContent = n ? `محدد: ${fmtNum(n)}` : 'لم تحدد أحداً';
+          if (all) { all.checked = n && n === picks().length; all.indeterminate = n > 0 && n < picks().length; }
+          if (go) { go.disabled = !n; go.innerHTML = String(html`${UI.icon('check')}${n > 1 ? `تعيين كلمات المرور (${fmtNum(n)})` : 'تعيين كلمة المرور'}`); }
+          const way = (form.querySelector('input[name="way"]:checked') || {}).value; form.querySelector('#pwqShared').hidden = way !== 'shared';
+        };
+        UI.on(form, 'change', '[data-pwqpick],input[name="way"]', sync);
+        UI.on(form, 'change', '[data-pwqall]', (e, el) => { picks().forEach((x) => { x.checked = el.checked; }); sync(); });
+        sync();
+      },
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'تعيين كلمة المرور', kind: 'primary', icon: 'check', submit: true, handler: async (form) => {
+        const ids = [...form.querySelectorAll('[data-pwqpick]:checked:not(:disabled)')].map((x) => x.dataset.pwqpick).filter(Boolean);
+        const list = [...new Set(ids)].map((id) => Data.c.users.get(id)).filter((u) => u && PWQ.allowed(u) && u.active !== 0);
+        if (!list.length) throw new AppError('حدّد شخصاً واحداً على الأقل');
+        const v = UI.formValues(form), way = v.way || 'random', shared = String(v.pw || '').trim(), must = PWD.must(v.pwMode);
+        if (way === 'shared' && shared.length < 6) throw new AppError('كلمة المرور الموحّدة 6 أحرف على الأقل');
+        if (way === 'military') { const bad = list.filter((u) => String(u.militaryNo || '').trim().length < 6); if (bad.length) throw new AppError(`الرقم العسكري أقصر من 6 أحرف أو غير مسجل لـ ${bad.map((u) => `«${u.name}»`).join('، ')}. اختر «عشوائية» أو ألغِ تحديده`); }
+        PWQ.remember(way);
+        /* البلاغ غير المستلم يُستلم أولاً: إن سبقك فني يتوقف التنفيذ قبل تغيير أي كلمة */
+        if (!t.assigneeId) await Data.tickets.claim(t.id);
+        const pwOf = new Map(list.map((u) => [u.id, way === 'shared' ? shared : way === 'military' ? String(u.militaryNo).trim() : randomPw()]));
+        const ok = [], fail = [];
+        for (const u of list) { try { await Data.users.setPassword(u.id, pwOf.get(u.id), must); ok.push(u); } catch (e) { fail.push([u, (e && e.message) || 'تعذّر']); } }
+        if (!ok.length) throw new AppError(`تعذّر تعيين كلمة المرور: ${fail.map(([u, m]) => `«${u.name}» (${m})`).join('، ')}`);
+        try { await PWQ.mark(t.id, ok, must, true); } catch (e) { console.warn('pwq mark', e); }
+        return { ok: ok.map((u) => ({ u, pw: pwOf.get(u.id) })), fail, must };
+      } }]
+    });
+  },
+  /* سجل البلاغ: لكل حساب وقت التعيين ومنفّذه ونوع الكلمة، وملاحظة داخلية بالأسماء فقط */
+  mark(tId, list, must, note) {
+    const me = Auth.user.id, at = now();
+    return Data.tickets.mutate(tId, (t) => {
+      const d = { ...(t.pwDone || {}) };
+      list.forEach((u) => { d[u.id] = { at, by: me, must: must ? 1 : 0 }; });
+      t.pwDone = d;
+      if (!note) return [];
+      return { type: 'comment', internal: 1, text: `إعادة تعيين سريعة: أُعيد تعيين كلمة مرور ${list.length > 1 ? arCount(list.length, PWR.PEOPLE) : 'حساب'} في نظام البلاغات (${must ? 'مؤقتة' : 'ثابتة'}): ${list.map((u) => `«${u.name}»`).join('، ')}. لم تُكتب كلمة المرور في البلاغ.` };
+    });
+  },
+  result(res) {
+    const many = res.ok.length > 1, all = res.ok.map(({ u, pw }) => `${u.name}${u.username ? ` — ${u.username}` : ''} — ${pw}`).join('\n');
+    return UI.modal({
+      title: many ? `كلمات المرور الجديدة — ${arCount(res.ok.length, PWR.PEOPLE)}` : 'كلمة المرور الجديدة', icon: 'key', size: 'md',
+      body: html`<p class="muted">سلّم كل كلمة لصاحبها شخصياً. لن تظهر مرة أخرى، ولم تُكتب في البلاغ.</p>
+        <div class="pwq-out">${res.ok.map(({ u, pw }) => html`<div class="pwq-o"><div class="grow"><b dir="auto">${u.name}</b>${u.username ? html`<bdi class="ltr faint">${u.username}</bdi>` : ''}</div><span class="pwq-pw">${pw}</span><button type="button" class="pwx-cp" data-pwqcopy="${pw}" data-pwqwho="${u.name}" title="نسخ كلمة المرور" aria-label="نسخ كلمة مرور ${u.name}">${UI.icon('copy')}</button></div>`)}</div>
+        ${res.fail.length ? html`<div class="pwx-warn">${UI.icon('alert')}<span>تعذّر لـ ${res.fail.map(([u, m]) => `«${u.name}» (${m})`).join('، ')}.</span></div>` : ''}
+        ${PWD.kindLine(res.must, many)}`,
+      onMount: (f) => UI.on(f, 'click', '[data-pwqcopy]', async (e, b) => { const ok = await copyText(b.dataset.pwqcopy); b.classList.toggle('done', ok); setTimeout(() => b.classList.remove('done'), 1400); UI.toast(ok ? `نُسخت كلمة مرور ${b.dataset.pwqwho}` : 'تعذر النسخ', ok ? 'ok' : 'error', 2000); }),
+      actions: [...(many ? [{ label: 'نسخ الكل', kind: 'soft', icon: 'copy', handler: async () => { UI.toast((await copyText(all)) ? 'نُسخت الأسماء وكلمات المرور' : 'تعذر النسخ', 'info', 2200); return false; } }] : []), { label: 'تم', kind: 'primary' }]
+    });
+  },
+  async run(id) {
+    const t = await DB.get('tickets', id); if (!t) return;
+    if (!PWQ.show(t)) { UI.toast('الإعادة السريعة لبلاغ مفتوح يطلب «نظام البلاغات»، ولمن يملك «كلمات المرور»', 'warn'); return; }
+    const res = await PWQ.review(t); if (!res) return;
+    await PWQ.result(res);
+    UI.toast(`أُعيد تعيين ${arCount(res.ok.length, PWR.PEOPLE)} من البلاغ ${t.number || ''}`, 'ok', 3500);
+  }
+};
+{
+  /* مطابقة الاسم في بطاقة البلاغ كالنافذة: «عبدالله» و«عبد الله» اسم واحد، والاسم الثلاثي يطابق الكامل.
+     كانت البطاقة تحكم «مسجل باسم آخر» على «عبدالله الشكيلي» وحسابه «عبد الله بن راشد الشكيلي» */
+  const ok0 = PWX.nameOk, J = (s) => normalizeAr(s).replace(/(^|\s)(عبد|ابو|ابي|ام)\s+/g, '$1$2');
+  PWX.nameOk = (typed, reg) => ok0(typed, reg) || ok0(J(typed), J(reg)) || (!!String(typed || '').trim() && ACD.samePerson(typed, reg));
+  /* الحساب المعطّل لا يُعرض «لا حساب له» */
+  const ck0 = PWX.check;
+  PWX.check = (p) => {
+    const c = ck0(p); if (c.k !== 'none') return c;
+    const off = ACX.regs(p).find((u) => u.active === 0);
+    return off ? { ...c, txt: `حسابه في نظام البلاغات معطّل (${off.username || off.name})` } : c;
+  };
+  /* زر الرأس: يطبع ما تبقى، أو أن الكل أُعيد تعيينه */
+  const hero0 = PWX.hero;
+  PWX.hero = function (t) {
+    const h = hero0.call(this, t); if (!h || !PWQ.show(t)) return h;
+    const l = PWQ.label(t); if (!l) return h;
+    const btn = html`<button type="button" class="btn btn-sm pwq-go" data-pwq="${t.id}">${UI.icon('key')} ${l}</button>`;
+    return raw(String(h).replace('</header>', `${String(btn)}</header>`));
+  };
+  /* علامة لكل شخص أُعيد تعيين حسابه من هذا البلاغ */
+  const card0 = PWX.card;
+  PWX.card = function (p, i, t, canPw, open) {
+    const h = card0.call(this, p, i, t, canPw, open), d = PWQ.done(t); if (!Object.keys(d).length) return h;
+    const r = PWQ.match(p), rec = r.u && d[r.u.id]; if (!rec) return h;
+    return raw(String(h).replace(/<\/article>\s*$/, `${String(PWQ.tag(rec))}</article>`));
+  };
+  /* الزر الفردي القديم يسجّل في البلاغ أيضاً (ملاحظته يكتبها PWD.reset نفسه) */
+  const rm0 = PWR.resetModal;
+  PWR.resetModal = async (uId, tId) => {
+    const pw = await rm0(uId, tId);
+    if (pw && tId) { const u = Data.c.users.get(uId); if (u) { try { await PWQ.mark(tId, [u], u.pwTemp ? 1 : 0, false); } catch (e) { console.warn('pwq mark', e); } } }
+    return pw;
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-pwq]'); if (!b) return;
+    e.preventDefault(); if (b.disabled) return;
+    b.disabled = true; PWQ.run(b.dataset.pwq).catch(UI.error).finally(() => { b.disabled = false; });
+  });
+}
 /* ══════════ الجولة 107: قسم «بطاقات الدخول والخروج» — الإصدار والطباعة على طابعة البطاقات، وسجل البطاقات الصادرة ══════════
    - البطاقة بمقاس CR80 (85.6×54 مم) كالنموذج المعتمد: الوجه الأمامي بالشعار والجهة والبيانات ورمز QR يحمل الرقم العسكري
      كما يُطبع (p228383 في النموذج)، والخلفي بالشعار والجهة والتنبيه. القالب ونصوصه وشعاره وخطه قابلة للتعديل.
