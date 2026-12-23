@@ -2591,7 +2591,7 @@ Pages.ticket = async (ctx) => {
       <div class="grid g-side">
         <div class="stack">
           ${UI.panel({ title: 'مسار البلاغ', icon: 'layers', body: Pages.stepper(t) })}
-          ${UI.panel({ title: 'وصف المشكلة', icon: 'file', tools: staff || mine ? html`<button class="btn btn-ghost btn-sm" data-act="attach">${UI.icon('clip')} إضافة مرفق</button>` : '', body: html`<p class="article" style="font-size:14.5px;line-height:1.9">${t.description || 'لم يُكتب وصف.'}</p>${Forms.summaryNT(t)}${atts.length ? html`<div class="files mt">${gallery}</div>` : ''}` })}
+          ${UI.panel({ title: 'وصف المشكلة', icon: 'file', tools: staff || mine ? html`<button class="btn btn-ghost btn-sm" data-act="attach">${UI.icon('clip')} إضافة مرفق</button>` : '', body: html`<p class="article" style="font-size:14.5px;line-height:1.9">${t.description || 'لم يُكتب وصف.'}</p>${Forms.summaryNT(t)}${atts.length ? html`<div class="files mt">${gallery}</div><a class="btn btn-ghost btn-sm mt tdl-link" href="#/ticket-docs?q=${encodeURIComponent(t.number)}">${UI.icon('folder')} مستندات البلاغ في «سندات البلاغات»</a>` : ''}` })}
           ${UI.panel({ title: 'المحادثة والسجل', icon: 'message', cls: 'tch-panel', tools: TCH.tools(events, staff), body: html`${tl}${!['closed', 'cancelled'].includes(t.status) || staff ? html`<div class="mt${rlock ? ' composer-lock' : ''}" id="composer">${rlock ? TRPLY.banner(t, me) : ''}<div class="field">${staff && !rlock ? UI.replyTools('ticket', 'cmt') : ''}<textarea id="cmt" rows="3" aria-label="${rlock ? 'ملاحظة داخلية' : 'نص الرد'}" placeholder="${rlock ? 'ملاحظة داخلية للفنيين فقط — الرد على المستفيد بعد استلام البلاغ' : staff ? 'اكتب رداً للمستفيد أو ملاحظة داخلية...' : 'أضف معلومة أو استفساراً للفني...'}"></textarea></div><div class="row" style="margin-top:10px">${staff && !rlock && templates.length ? html`<select id="tpl" class="input" style="width:auto;height:36px" aria-label="رد جاهز"><option value="">ردود جاهزة</option>${templates.map((x) => html`<option value="${x.id}">${x.name}</option>`)}</select>` : ''}${staff ? html`<label class="switch"${rlock ? raw(' title="قبل الاستلام تُكتب ملاحظات داخلية فقط"') : ''}><input type="checkbox" id="internal"${rlock ? raw(' checked disabled') : ''}><i></i><span class="small">ملاحظة داخلية</span></label>` : ''}${SLAH.waitSwitch(t, staff, rlock)}<button class="btn btn-primary" data-act="send" style="margin-inline-start:auto">${UI.icon('send')} إرسال</button></div></div>` : ''}` })}
         </div>
         <div class="stack">
@@ -38248,6 +38248,261 @@ document.addEventListener('click', (e) => {
   const el = document.getElementById(a.dataset.csrfrom), v = el ? String(el.value || '').trim() : '';
   a.setAttribute('href', `#/custody/search${v ? `?q=${encodeURIComponent(v)}` : ''}`);
 }, true);
+
+/* ══════════ الجولة 119: «سندات البلاغات» — سجل لكل مستند أُرفق في أي بلاغ ══════════
+   المرفقات كانت تُرى داخل بلاغها فقط، فالرجوع إلى مستند يحتاج تذكّر البلاغ الذي رُفع فيه.
+   - سجل واحد لكل ما أُرفق في البلاغات: عند تقديمها أو بعده، من الموظف أو من الفني.
+   - لكل مستند رقم سند ثابت من رقم بلاغه وترتيبه فيه (IT-2026-00012/2).
+   - البحث بأي شيء: اسم الملف وامتداده، رقم السند أو البلاغ، عنوانه ووصفه، الفئة، الإدارة والفرع، مقدم البلاغ
+     ورقمه العسكري ورتبته، الفني، من رفع المستند، وبيانات نموذج البلاغ.
+   - تصفية بالنوع (صور، PDF، Word، Excel…) والفئة والإدارة ومن رفعه وحالة البلاغ والفترة، وترتيب، وعرض بطاقات أو جدول.
+   - نافذة التفاصيل: معاينة الصورة وPDF والنص، وبيانات المستند كاملة، والبلاغ ومقدمه وبيانات نموذجه، وبقية مستندات البلاغ.
+   - لا يظهر إلا ما يصل إلى جهاز المستخدم: الموظف يرى مستندات بلاغاته وحده، كما في البلاغات نفسها. */
+const TDOC = {
+  KIND: {
+    img: ['صور', 'sky', 'photo'], pdf: ['PDF', 'red', 'file'], word: ['Word', 'blue', 'paper'], excel: ['Excel', 'green', 'grid'],
+    text: ['نصوص', 'slate', 'paper'], zip: ['مضغوطة', 'amber', 'archive'], media: ['صوت وفيديو', 'violet', 'file'], other: ['أخرى', 'slate', 'clip']
+  },
+  ORDER: ['img', 'pdf', 'word', 'excel', 'text', 'zip', 'media', 'other'],
+  PER: [['', 'كل الفترات'], ['d1', 'اليوم'], ['d7', 'آخر 7 أيام'], ['d30', 'آخر 30 يوماً'], ['d90', 'آخر 90 يوماً'], ['y', 'هذه السنة']],
+  SORT: [['new', 'الأحدث أولاً'], ['old', 'الأقدم أولاً'], ['big', 'الأكبر حجماً'], ['ticket', 'رقم البلاغ']],
+  STEP: 60,
+  ext: (n) => { const m = /\.([a-z0-9]{1,6})$/i.exec(String(n || '')); return m ? m[1].toLowerCase() : ''; },
+  kind(a) {
+    const t = String(a.type || '').toLowerCase(), e = TDOC.ext(a.name);
+    if (t.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'heic', 'svg'].includes(e)) return 'img';
+    if (t === 'application/pdf' || e === 'pdf') return 'pdf';
+    if (/msword|wordprocessing/.test(t) || ['doc', 'docx', 'rtf', 'odt'].includes(e)) return 'word';
+    if (/excel|spreadsheet|csv/.test(t) || ['xls', 'xlsx', 'csv', 'ods'].includes(e)) return 'excel';
+    if (/zip|rar|7z|compressed|x-tar|gzip/.test(t) || ['zip', 'rar', '7z', 'tar', 'gz'].includes(e)) return 'zip';
+    if (t.startsWith('video/') || t.startsWith('audio/')) return 'media';
+    if (t.startsWith('text/') || ['txt', 'log', 'json', 'xml'].includes(e)) return 'text';
+    return 'other';
+  },
+  staff: () => ['tickets.all', 'tickets.work', 'tickets.manage', 'reports'].some((p) => Auth.can(p)),
+  fields(t) {
+    return ((t.extra && t.extra.fields) || []).filter((f) => f && (f.rows ? f.rows.length : String(f.value == null ? '' : f.value).trim()));
+  },
+  fieldText: (f) => (f.rows ? f.rows.map((r) => r.join(' ')).join(' ') : String(f.value)),
+  row(a, t, n, of) {
+    const c = Data.c.categories.get(t.categoryId) || { id: 'other', name: 'أخرى' }, req = Data.c.users.get(t.requesterId) || null, up = Data.c.users.get(a.userId) || null;
+    const dep = t.departmentId || (req && req.departmentId) || '', at = a.at || t.createdAt || 0, k = TDOC.kind(a);
+    const side = a.userId && a.userId === t.requesterId ? 'req' : 'staff';
+    const upRole = side === 'req' ? 'مقدم البلاغ' : a.userId && a.userId === t.assigneeId ? 'الفني المسند' : up ? ROLES[up.role] || '' : '';
+    const gap = at - (t.createdAt || at);
+    const r = {
+      a, t, id: a.id, n, of, ref: `${t.number || t.id}/${n}`, k, ext: TDOC.ext(a.name), name: a.name || 'ملف', size: Number(a.size) || 0, at, cat: c, dep,
+      depName: Data.nameOf('departments', dep, ''), req, up, upName: up ? up.name : 'مستخدم غير معروف', upRole, side,
+      stage: gap < 2 * MIN ? 'مع تقديم البلاغ' : `بعد تقديم البلاغ بـ ${fmtDuration(gap)}`
+    };
+    const rank = req && req.rankId ? Data.nameOf('ranks', req.rankId, '') : '';
+    r.hay = normalizeAr(latinDigits([r.ref, r.name, r.ext, TDOC.KIND[k][0], t.number, t.title, t.description, c.name, (STATUS[t.status] || {}).label, r.depName, t.unitPath,
+      req ? req.name : '', req ? req.militaryNo : '', rank, t.assigneeId ? Data.userName(t.assigneeId) : '', r.upName, r.upRole, t.location, t.deviceName, t.assetTag,
+      ...TDOC.fields(t).map((f) => `${f.label} ${TDOC.fieldText(f)}`)].filter(Boolean).join(' | ')));
+    r.c = SRCH.compact(r.hay);
+    return r;
+  },
+  async rows() {
+    const [atts, tickets] = await Promise.all([DB.getAll('attachments'), DB.getAll('tickets')]);
+    const T = new Map(tickets.map((t) => [t.id, t])), byT = new Map();
+    atts.forEach((a) => { if (!T.has(a.ticketId)) return; if (!byT.has(a.ticketId)) byT.set(a.ticketId, []); byT.get(a.ticketId).push(a); });
+    const out = [];
+    byT.forEach((list, tid) => { list.sort((x, y) => (x.at || 0) - (y.at || 0) || String(x.id).localeCompare(String(y.id))); list.forEach((a, i) => out.push(TDOC.row(a, T.get(tid), i + 1, list.length))); });
+    return out;
+  },
+  since(per) {
+    const d = startOfDay(now());
+    return { d1: d, d7: d - 6 * DAY, d30: d - 29 * DAY, d90: d - 89 * DAY, y: new Date(new Date().getFullYear(), 0, 1).getTime() }[per] || 0;
+  },
+  filter(R, st) {
+    const q = CSR.query(st.q), from = TDOC.since(st.per);
+    const list = R.filter((r) => (!st.cat || r.cat.id === st.cat) && (!st.dep || r.dep === st.dep) && (!st.who || r.side === st.who)
+      && (!st.state || (st.state === 'open' ? OPEN.includes(r.t.status) : st.state === 'done' ? ['resolved', 'closed'].includes(r.t.status) : r.t.status === 'cancelled'))
+      && (!from || r.at >= from) && CSR.hit(r.hay, r.c, q));
+    const s = st.sort;
+    list.sort((a, b) => (s === 'old' ? a.at - b.at : s === 'big' ? b.size - a.size : s === 'ticket' ? TDOC.NAT.compare(b.t.number || '', a.t.number || '') || a.n - b.n : b.at - a.at));
+    return list;
+  },
+  NAT: new Intl.Collator('en', { numeric: true }),
+  /* الملف نفسه: من الجهاز إن كان محفوظاً فيه، وإلا من الخادم برقمه */
+  async blob(a) {
+    if (a.blob instanceof Blob) return a.blob;
+    if (!a.fileId || !Sync.on) return null;
+    try { const res = await fetch(`${Sync.url}?a=file&id=${encodeURIComponent(a.fileId)}`, { headers: { 'X-Token': Sync.token } }); return res.ok ? await res.blob() : null; } catch (_) { return null; }
+  },
+  urls: new Map(),
+  async url(a) {
+    if (TDOC.urls.has(a.id)) return TDOC.urls.get(a.id);
+    const b = await TDOC.blob(a); if (!b) return '';
+    const u = URL.createObjectURL(b); TDOC.urls.set(a.id, u);
+    if (TDOC.urls.size > 120) { const [k, v] = TDOC.urls.entries().next().value; URL.revokeObjectURL(v); TDOC.urls.delete(k); }
+    return u;
+  },
+  badge: (r) => html`<span class="tdx k-${r.k}">${UI.icon(TDOC.KIND[r.k][2])}<b>${(r.ext || TDOC.KIND[r.k][0]).toUpperCase().slice(0, 5)}</b></span>`,
+  /* مصغّرات الصور: تُجلب حين تظهر البطاقة فقط، ثلاثاً في وقت واحد */
+  lazy(root, R) {
+    const byId = new Map(R.map((r) => [r.id, r])), queue = []; let busy = 0;
+    const pump = () => { while (busy < 3 && queue.length) { const el = queue.shift(); const r = byId.get(el.dataset.tdth); if (!r || !el.isConnected) continue; busy++; TDOC.url(r.a).then((u) => { if (u && el.isConnected) el.innerHTML = String(html`<img src="${u}" alt="" loading="lazy">`); }).finally(() => { busy--; pump(); }); } };
+    if (!('IntersectionObserver' in window)) { $$('[data-tdth]', root).forEach((el) => queue.push(el)); pump(); return () => {}; }
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); queue.push(e.target); pump(); } }), { rootMargin: '200px' });
+    $$('[data-tdth]', root).forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  },
+  card(r) {
+    const k = TDOC.KIND[r.k], thumb = r.k === 'img' && r.size <= 8 * 1048576;
+    return html`<article class="tdc k-${r.k}" data-tdoc="${r.id}" tabindex="0" role="button" aria-label="${r.name}">
+      <div class="tdc-th"${thumb ? raw(` data-tdth="${r.id}"`) : ''}>${TDOC.badge(r)}</div>
+      <div class="tdc-b">
+        <b class="tdc-n" dir="auto" title="${r.name}">${r.name}</b>
+        <small class="tdc-s">${k[0]} · ${fmtBytes(r.size)} · <bdi>${r.ref}</bdi></small>
+        <div class="tdc-t">${UI.icon('ticket')}<span dir="auto">${r.t.title}</span></div>
+        <div class="tdc-m"><span>${UI.icon('tag')}${r.cat.name}</span>${r.depName ? html`<span>${UI.icon('building')}${r.depName}</span>` : ''}</div>
+        <div class="tdc-f"><span title="${r.upRole}">${UI.icon('user')}${r.upName}</span><span>${fmtDate(r.at)}</span></div>
+      </div>
+    </article>`;
+  },
+  table(list) {
+    return html`<div class="panel"><div class="table-wrap"><table class="table tdc-table"><thead><tr><th>رقم السند</th><th>الملف</th><th>النوع</th><th>الحجم</th><th>البلاغ</th><th>الفئة</th><th>الإدارة</th><th>مقدم البلاغ</th><th>رفعه</th><th>التاريخ</th></tr></thead><tbody>
+      ${list.map((r) => html`<tr data-tdoc="${r.id}" tabindex="0"><td><bdi class="ltr">${r.ref}</bdi></td><td><span class="tdc-tn">${TDOC.badge(r)}<span dir="auto">${r.name}</span></span></td><td>${TDOC.KIND[r.k][0]}</td><td class="ltr">${fmtBytes(r.size)}</td><td><span dir="auto">${r.t.title}</span><br>${UI.status(r.t.status)}</td><td>${r.cat.name}</td><td>${r.depName || '—'}</td><td>${r.req ? r.req.name : '—'}</td><td>${r.upName}<br><small class="faint">${r.upRole}</small></td><td>${fmtDateTime(r.at)}</td></tr>`)}
+    </tbody></table></div></div>`;
+  },
+  kv: (rows) => html`<dl class="tdd-kv">${rows.filter(([, v]) => v !== '' && v != null && v !== '—').map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>`,
+  body(r, R) {
+    const t = r.t, req = r.req, rank = req && req.rankId ? Data.nameOf('ranks', req.rankId, '') : '';
+    const others = R.filter((x) => x.t.id === t.id && x.id !== r.id).sort((a, b) => a.n - b.n);
+    const fields = TDOC.fields(t);
+    return html`<div class="tdd">
+      <div class="tdd-pv k-${r.k}" data-tdpv><div class="skel" style="height:100%;min-height:260px"></div></div>
+      <div class="tdd-info">
+        <section><h4>${UI.icon('file')} بيانات المستند</h4>${TDOC.kv([
+          ['رقم السند', html`<bdi class="ltr tdd-ref">${r.ref}</bdi> <button type="button" class="icon-btn tdd-cp" data-tdcopy="${r.ref}" title="نسخ رقم السند" aria-label="نسخ رقم السند">${UI.icon('copy')}</button>`],
+          ['اسم الملف', html`<span dir="auto">${r.name}</span>`], ['النوع', `${TDOC.KIND[r.k][0]}${r.ext ? ` (.${r.ext})` : ''}`], ['الصيغة', html`<bdi class="ltr">${r.a.type || '—'}</bdi>`],
+          ['الحجم', html`<bdi class="ltr">${fmtBytes(r.size)}</bdi>`], ['تاريخ الرفع', `${fmtDateTime(r.at)} (${timeAgo(r.at)})`], ['رفعه', `${r.upName}${r.upRole ? ` — ${r.upRole}` : ''}`],
+          ['متى', r.stage], ['ترتيبه في البلاغ', `${fmtNum(r.n)} من ${fmtNum(r.of)}`]])}</section>
+        <section><h4>${UI.icon('ticket')} البلاغ</h4>${TDOC.kv([
+          ['رقم البلاغ', html`<bdi class="ltr">${t.number}</bdi>`], ['العنوان', html`<span dir="auto">${t.title}</span>`], ['الفئة', r.cat.name], ['الحالة', UI.status(t.status)], ['الأولوية', UI.priority(t.priority)],
+          ['فُتح', fmtDateTime(t.createdAt)], ['الحل', t.resolvedAt ? fmtDateTime(t.resolvedAt) : ''], ['الإغلاق', t.closedAt ? fmtDateTime(t.closedAt) : ''],
+          ['الفني المسند', t.assigneeId ? Data.userName(t.assigneeId) : 'لم يُستلم بعد'], ['الموقع', t.location || ''], ['اسم الجهاز', t.deviceName || ''], ['رمز الأصل', t.assetTag || '']])}</section>
+        <section><h4>${UI.icon('user')} مقدم البلاغ</h4>${TDOC.kv([
+          ['الاسم', req ? req.name : Data.userName(t.requesterId)], ['الرتبة', rank], ['الرقم العسكري', req && req.militaryNo ? html`<bdi class="ltr">${req.militaryNo}</bdi>` : ''],
+          ['الإدارة', r.depName], ['الفرع', t.unitPath || ''], ['التواصل', t.contact ? html`<bdi class="ltr">${t.contact}</bdi>` : '']])}</section>
+        ${fields.length ? html`<section><h4>${UI.icon('clipboard')} بيانات نموذج البلاغ</h4>${TDOC.kv(fields.filter((f) => !f.rows).map((f) => [f.label || f.key, html`<span dir="auto">${String(f.value)}</span>`]))}
+          ${fields.filter((f) => f.rows).map((f) => html`<div class="tdd-tbl"><b>${f.label || f.key}</b><div class="table-wrap"><table class="table"><thead><tr>${(f.cols || []).map((c) => html`<th>${c}</th>`)}</tr></thead><tbody>${f.rows.map((row) => html`<tr>${row.map((c) => html`<td dir="auto">${c}</td>`)}</tr>`)}</tbody></table></div></div>`)}</section>` : ''}
+        ${t.description ? html`<section><h4>${UI.icon('paper')} وصف المشكلة</h4><p class="tdd-desc" dir="auto">${t.description}</p></section>` : ''}
+        ${others.length ? html`<section><h4>${UI.icon('clip')} مستندات أخرى في البلاغ (${fmtNum(others.length)})</h4><div class="tdd-oth">${others.map((o) => html`<button type="button" class="tdd-o k-${o.k}" data-tdgo="${o.id}">${TDOC.badge(o)}<span dir="auto">${o.name}</span><small>${fmtBytes(o.size)}</small></button>`)}</div></section>` : ''}
+      </div>
+    </div>`;
+  },
+  async preview(box, r) {
+    if (!box) return;
+    const none = (msg) => { box.innerHTML = String(html`<div class="tdd-none">${TDOC.badge(r)}<b dir="auto">${r.name}</b><p>${msg}</p></div>`); };
+    if (!['img', 'pdf', 'text'].includes(r.k)) { none('لا معاينة لهذا النوع داخل المنصة. نزّله لفتحه.'); return; }
+    const b = await TDOC.blob(r.a);
+    if (!box.isConnected) return;
+    if (!b) { none('تعذّر جلب الملف من الخادم. تحقّق من الاتصال ثم أعد المحاولة.'); return; }
+    if (r.k === 'text') { const tx = (await b.slice(0, 20000).text()); box.innerHTML = String(html`<pre class="tdd-text" dir="auto">${tx}${b.size > 20000 ? '\n…' : ''}</pre>`); return; }
+    const u = await TDOC.url(r.a);
+    box.innerHTML = String(r.k === 'img' ? html`<img src="${u}" alt="${r.name}">` : html`<iframe src="${u}#toolbar=1&view=FitH" title="${r.name}"></iframe>`);
+  },
+  /* نافذة التفاصيل؛ تنتقل بين مستندات البلاغ نفسه دون إغلاقها */
+  async open(id, R) {
+    let cur = R.find((x) => x.id === id);
+    while (cur) {
+      const r = cur;
+      const res = await UI.modal({
+        title: html`<bdi dir="auto">${r.name}</bdi>`, icon: TDOC.KIND[r.k][2], size: 'xl', body: TDOC.body(r, R),
+        actions: [
+          { label: 'فتح البلاغ', icon: 'external', kind: 'soft', value: { open: r.t.id } },
+          { label: 'تنزيل', icon: 'download', kind: 'primary', handler: async () => { const b = await TDOC.blob(r.a); if (b) { downloadBlob(b, r.name); UI.toast(`نُزّل ${r.name}`); } else UI.toast('تعذّر جلب الملف من الخادم', 'error'); return false; } },
+          { label: 'إغلاق', kind: 'ghost', value: null }
+        ],
+        onMount: (form, finish) => {
+          TDOC.preview($('[data-tdpv]', form), r);
+          form.addEventListener('click', (e) => {
+            const g = e.target.closest('[data-tdgo]'); if (g) { e.preventDefault(); finish({ go: g.dataset.tdgo }); return; }
+            const c = e.target.closest('[data-tdcopy]'); if (c) { e.preventDefault(); copyText(c.dataset.tdcopy); UI.toast(`نُسخ رقم السند ${c.dataset.tdcopy}`); }
+          });
+        }
+      });
+      if (res && res.open) { Router.go(`/tickets/${res.open}`); return; }
+      cur = res && res.go ? R.find((x) => x.id === res.go) : null;
+    }
+  },
+  excel(list) {
+    const rows = list.map((r) => [r.ref, r.name, TDOC.KIND[r.k][0], fmtBytes(r.size), r.t.number, r.t.title, r.cat.name, (STATUS[r.t.status] || {}).label || r.t.status, r.depName, r.req ? r.req.name : '', r.req ? r.req.militaryNo || '' : '', r.upName, r.upRole, fmtDateTime(r.at)]);
+    downloadBlob(XL.write([{ name: 'سندات البلاغات', widths: [18, 34, 10, 10, 16, 34, 20, 12, 22, 26, 14, 24, 16, 18], rows: [['رقم السند', 'اسم الملف', 'النوع', 'الحجم', 'رقم البلاغ', 'عنوان البلاغ', 'الفئة', 'الحالة', 'الإدارة', 'مقدم البلاغ', 'الرقم العسكري', 'رفعه', 'صفته', 'تاريخ الرفع'], ...rows] }]), `سندات-البلاغات-${dateInput(now())}.xlsx`);
+  }
+};
+Pages.ticketDocs = async (ctx) => {
+  const staff = TDOC.staff();
+  const st = { q: ctx.query.q || '', k: TDOC.KIND[ctx.query.k] ? ctx.query.k : '', cat: ctx.query.cat || '', dep: '', who: '', state: '', per: '', sort: 'new', view: localStorage.getItem('tdoc:view') === 'table' ? 'table' : 'cards', shown: TDOC.STEP };
+  let R = await TDOC.rows(); if (!ctx.alive()) return;
+  const opts = (list, cur) => list.map(([v, l]) => html`<option value="${v}"${cur === v ? raw(' selected') : ''}>${l}</option>`);
+  const catOpts = () => { const n = {}; R.forEach((r) => { n[r.cat.id] = (n[r.cat.id] || 0) + 1; }); return Object.keys(n).map((id) => [id, `${(Data.c.categories.get(id) || { name: 'أخرى' }).name} (${fmtNum(n[id])})`]).sort((a, b) => AR_COLL.compare(a[1], b[1])); };
+  const depOpts = () => { const n = {}; R.forEach((r) => { if (r.dep) n[r.dep] = (n[r.dep] || 0) + 1; }); return Object.keys(n).map((id) => [id, `${Data.nameOf('departments', id, id)} (${fmtNum(n[id])})`]).sort((a, b) => AR_COLL.compare(a[1], b[1])); };
+  ctx.view.innerHTML = String(html`
+    ${UI.pageHead({ title: 'سندات البلاغات', sub: staff ? 'كل مستند أُرفق في أي بلاغ، برقم سند ثابت، مع بلاغه ومقدمه وبيانات نموذجه' : 'المستندات التي أرفقتها أنت أو الفني في بلاغاتك', illu: 'folder', actions: html`<button type="button" class="btn btn-soft" data-tdxl>${UI.icon('download')} تصدير النتائج</button>` })}
+    <section class="panel tdc-bar">
+      <div class="search-box">${UI.icon('search')}<input id="tdq" type="search" placeholder="اسم الملف، رقم السند أو البلاغ، مقدم البلاغ، الرقم العسكري، الفني، الإدارة..." value="${st.q}" autocomplete="off"></div>
+      <div class="tdc-f">
+        <select data-tdf="cat" aria-label="الفئة"><option value="">كل الفئات</option>${opts(catOpts(), st.cat)}</select>
+        <select data-tdf="dep" aria-label="الإدارة"><option value="">كل الإدارات</option>${opts(depOpts(), st.dep)}</select>
+        <select data-tdf="who" aria-label="من رفعه"><option value="">رفعه أي أحد</option><option value="req">رفعه مقدم البلاغ</option><option value="staff">رفعه الفني أو غيره</option></select>
+        <select data-tdf="state" aria-label="حالة البلاغ"><option value="">كل الحالات</option><option value="open">بلاغات مفتوحة</option><option value="done">تم الحل أو مغلقة</option><option value="cancelled">ملغاة</option></select>
+        <select data-tdf="per" aria-label="الفترة">${opts(TDOC.PER, st.per)}</select>
+        <select data-tdf="sort" aria-label="الترتيب">${opts(TDOC.SORT, st.sort)}</select>
+      </div>
+      <div class="tdc-kinds" id="tdkinds"></div>
+    </section>
+    <div id="tdout" class="mt"></div>`);
+  const out = $('#tdout', ctx.view), kinds = $('#tdkinds', ctx.view);
+  let last = [], stopLazy = () => {};
+  const draw = () => {
+    stopLazy();
+    const all = TDOC.filter(R, st), by = {}; all.forEach((r) => { by[r.k] = (by[r.k] || 0) + 1; });
+    const list = st.k ? all.filter((r) => r.k === st.k) : all; last = list;
+    kinds.innerHTML = String(html`<button type="button" class="csr-k${!st.k ? ' on' : ''}" data-tdk="">الكل <b>${fmtNum(all.length)}</b></button>${TDOC.ORDER.filter((k) => by[k] || st.k === k).map((k) => html`<button type="button" class="csr-k tone-${TDOC.KIND[k][1]}${st.k === k ? ' on' : ''}" data-tdk="${k}">${UI.icon(TDOC.KIND[k][2])}${TDOC.KIND[k][0]} <b>${fmtNum(by[k] || 0)}</b></button>`)}
+      <span class="tdc-vw" role="group" aria-label="طريقة العرض"><button type="button" class="icon-btn${st.view === 'cards' ? ' on' : ''}" data-tdv="cards" title="بطاقات" aria-label="بطاقات">${UI.icon('grid')}</button><button type="button" class="icon-btn${st.view === 'table' ? ' on' : ''}" data-tdv="table" title="جدول" aria-label="جدول">${UI.icon('menu')}</button></span>`);
+    if (!R.length) { out.innerHTML = String(UI.empty({ illu: 'folder', title: 'لا مستندات بعد', text: staff ? 'لم يُرفق أي مستند في البلاغات حتى الآن. ما يُرفق عند تقديم البلاغ أو في متابعته يظهر هنا تلقائياً.' : 'لم تُرفق مستندات في بلاغاتك حتى الآن.' })); return; }
+    if (!list.length) { out.innerHTML = String(UI.empty({ illu: 'search', title: 'لا نتائج', text: `لا مستندات تطابق${st.q ? ` «${st.q}»` : ''} مع التصفية المختارة.` })); return; }
+    const show = list.slice(0, st.shown), size = list.reduce((s, r) => s + r.size, 0), tks = new Set(list.map((r) => r.t.id)).size;
+    out.innerHTML = String(html`<p class="csr-count">${fmtNum(list.length)} مستند في ${fmtNum(tks)} بلاغ · ${fmtBytes(size)}${list.length > show.length ? ` — يظهر أول ${fmtNum(show.length)}` : ''}</p>
+      ${st.view === 'table' ? TDOC.table(show) : html`<div class="tdc-grid">${show.map(TDOC.card)}</div>`}
+      ${list.length > show.length ? html`<div class="csr-more"><button type="button" class="btn btn-soft" data-tdmore>${UI.icon('plus')} عرض ${fmtNum(Math.min(TDOC.STEP, list.length - show.length))} أخرى</button></div>` : ''}`);
+    if (st.view === 'cards') stopLazy = TDOC.lazy(out, show);
+  };
+  const inp = $('#tdq', ctx.view);
+  inp.addEventListener('input', debounce(() => { st.q = inp.value; st.shown = TDOC.STEP; draw(); }, 200));
+  ctx.view.addEventListener('change', (e) => { const f = e.target.closest('[data-tdf]'); if (!f) return; st[f.dataset.tdf] = f.value; st.shown = TDOC.STEP; draw(); });
+  UI.on(ctx.view, 'click', '[data-tdk]', (e, b) => { st.k = b.dataset.tdk; st.shown = TDOC.STEP; draw(); });
+  UI.on(ctx.view, 'click', '[data-tdv]', (e, b) => { st.view = b.dataset.tdv; localStorage.setItem('tdoc:view', st.view); draw(); });
+  UI.on(ctx.view, 'click', '[data-tdmore]', () => { st.shown += TDOC.STEP; draw(); });
+  UI.on(ctx.view, 'click', '[data-tdxl]', () => { if (!last.length) { UI.toast('لا نتائج لتصديرها', 'warn'); return; } TDOC.excel(last); });
+  UI.on(ctx.view, 'click', '[data-tdoc]', (e, el) => { TDOC.open(el.dataset.tdoc, R).catch(UI.error); });
+  ctx.view.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-tdoc]')) { e.preventDefault(); TDOC.open(e.target.dataset.tdoc, R).catch(UI.error); } });
+  /* مستند جديد في أي بلاغ: يُعاد بناء السجل دون مسح البحث */
+  ctx.onCleanup(Bus.on('tickets', debounce(async () => { if (!ctx.alive() || $('dialog[open]')) return; R = await TDOC.rows(); if (ctx.alive()) draw(); }, 900)));
+  ctx.onCleanup(() => stopLazy());
+  draw();
+  if (window.matchMedia && matchMedia('(pointer: fine)').matches) setTimeout(() => { if (ctx.alive()) inp.focus({ preventScroll: true }); }, 0);
+  if (ctx.query.id && R.some((r) => r.id === ctx.query.id)) TDOC.open(ctx.query.id, R).catch(UI.error);
+};
+Router.add('/ticket-docs', 'tickets.view', Pages.ticketDocs, 'سندات البلاغات');
+NAV3.C['/ticket-docs'] = ['#ffcf8a', '#c7781a'];
+{
+  const na2 = Shell.navAll;
+  Shell.navAll = function () {
+    const groups = na2.call(this);
+    const ops = groups.find((g) => g.origGroup === 'العمليات' || g.group === 'العمليات');
+    if (ops && !ops.items.some((i) => i.path === '/ticket-docs')) {
+      const P = '/ticket-docs', D = 'سندات البلاغات';
+      let lbl = ''; try { if (!NavNames.orig.has(P)) NavNames.orig.set(P, D); lbl = (NavNames.map().paths || {})[P] || ''; } catch (_) { lbl = ''; }
+      const at = ops.items.findIndex((i) => i.path === '/tickets/new');
+      ops.items.splice(at >= 0 ? at + 1 : Math.min(3, ops.items.length), 0, { path: P, label: lbl || D, icon: 'folder', perm: 'tickets.view' });
+    }
+    return groups;
+  };
+}
 /* ══════════ الجولة 107: قسم «بطاقات الدخول والخروج» — الإصدار والطباعة على طابعة البطاقات، وسجل البطاقات الصادرة ══════════
    - البطاقة بمقاس CR80 (85.6×54 مم) كالنموذج المعتمد: الوجه الأمامي بالشعار والجهة والبيانات ورمز QR يحمل الرقم العسكري
      كما يُطبع (p228383 في النموذج)، والخلفي بالشعار والجهة والتنبيه. القالب ونصوصه وشعاره وخطه قابلة للتعديل.
