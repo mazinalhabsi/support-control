@@ -6207,7 +6207,7 @@ document.addEventListener('keydown', (e) => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const go = (path) => { e.preventDefault(); Router.go(path); };
   if (e.key === '?') { e.preventDefault(); Pages.shortcutsModal(); }
-  else if (e.key === '/') { e.preventDefault(); if (Auth.can('inventory.read')) Router.go('/inventory/search'); else UI.palette(); }
+  else if (e.key === '/') { e.preventDefault(); if (Auth.can('inventory.read|custody.direct')) Router.go('/custody/search'); else UI.palette(); }
   else if (e.key === 'n' || e.key === 'ن') go('/tickets/new');
   else if (e.key === 'q' || e.key === 'ق') go('/chat');
   else if (e.key === 'd' || e.key === 'ي') go('/');
@@ -13913,7 +13913,7 @@ document.addEventListener('keydown', (e) => {
     title: 'اختصارات لوحة المفاتيح', icon: 'keyboard', size: 'lg',
     body: html`<div class="sc-groups">${[
       ['التنقل', [['Alt + ←', 'رجوع خطوة'], ['Backspace', 'رجوع خطوة (خارج خانات الكتابة)'], ['Alt + →', 'تقدّم خطوة'], ['D', 'لوحة القيادة'], ['T', 'البلاغات'], ['N', 'بلاغ جديد'], ['Q', 'الاستفسارات'], ['S', 'الاستبيانات'], ['H', 'الإشعارات'], ['I', 'المخزن'], ['P', 'الطابعات والأحبار']]],
-      ['البحث', [['Ctrl + K', 'البحث الشامل وقائمة الأوامر'], ['/', 'البحث في المخزن'], ['C', 'سلة الصرف']]],
+      ['البحث', [['Ctrl + K', 'البحث الشامل وقائمة الأوامر'], ['/', 'البحث في العهدة'], ['C', 'سلة الصرف']]],
       ['النوافذ والنماذج', [['Ctrl + S', 'حفظ النافذة أو النموذج المفتوح'], ['Ctrl + Enter', 'تأكيد النافذة المفتوحة'], ['Enter', 'تأكيد النافذة (خارج الخانات متعددة الأسطر)'], ['Esc', 'إغلاق النافذة أو البحث'], ['Tab', 'الانتقال بين الخانات'], ['?', 'عرض هذه القائمة']]]
     ].map(([g, rows]) => html`<div class="sc-group"><h3>${g}</h3>${rows.map(([k, l]) => html`<div class="sc-row"><span>${l}</span><span class="sc-keys">${k.split(' + ').map((x, i) => html`${i ? raw('<i>+</i>') : ''}<kbd>${x}</kbd>`)}</span></div>`)}</div>`)}</div><p class="faint small mt">الاختصارات تعمل بلوحة المفاتيح العربية والإنجليزية.</p>`,
     actions: [{ label: 'إغلاق', kind: 'primary' }]
@@ -16755,6 +16755,21 @@ Data.users.setPerms = async (changes) => {
 };
 /* مصدر الصلاحية لحساب: من دوره، أو إضافية، أو مسحوبة من دوره */
 const permSource = (u, k) => { if (u.role === 'supervisor') return 'all'; const base = (PERMS[u.role] || []).includes(k); if ((u.deniedPerms || []).includes(k)) return base ? 'denied' : ''; if (base) return 'role'; return (u.extraPerms || []).includes(k) ? 'extra' : ''; };
+/* الجولة 118: قوائم الحسابات في «الصلاحيات» تُفرز بالدور، وتُقسم بعناوين لكل دور ما لم يُختر دور واحد */
+const PMF = {
+  sort(list, order) { const ix = (r) => { const i = order.indexOf(r); return i < 0 ? 99 : i; }; return [...list].sort((a, b) => ix(a.role) - ix(b.role) || AR_COLL.compare(a.name || '', b.name || '')); },
+  grouped(shown, all, role, label, rowFn) {
+    if (role) return shown.map(rowFn);
+    const n = {}; all.forEach((u) => { n[u.role] = (n[u.role] || 0) + 1; });
+    const out = []; let cur = null;
+    shown.forEach((u) => { if (u.role !== cur) { cur = u.role; out.push(html`<div class="pm-rh">${UI.icon('shield')}<span>${label(u.role)}</span><b>${fmtNum(n[u.role] || 0)}</b></div>`); } out.push(rowFn(u)); });
+    return out;
+  },
+  none(st, k, label) {
+    if (st.role && (PERMS[st.role] || []).includes(k) && !st.dep && !st.uq) return `كل حسابات «${label(st.role)}» تملك هذه الصلاحية من دورهم`;
+    return 'لا حسابات بلا هذه الصلاحية تطابق التصفية';
+  }
+};
 Pages.ccPerms = (ctx) => {
   const sup = Auth.user.role === 'supervisor', keys = PERM_GROUPS.flatMap((g) => g.items.map((i) => i[0]));
   const st = { p: keys.includes(ctx.query.p) ? ctx.query.p : keys[0], q: '', uq: '', role: '', dep: '', view: ctx.query.v === 'matrix' ? 'matrix' : 'perm', pick: new Set(), more: false };
@@ -16764,18 +16779,20 @@ Pages.ccPerms = (ctx) => {
   const row = (u, k, act) => { const src = permSource(u, k); return html`<div class="list-row">${act === 'pick' ? html`<input type="checkbox" data-ppick="${u.id}"${st.pick.has(u.id) ? raw(' checked') : ''} aria-label="تحديد ${u.name}">` : ''}${UI.avatar(u, 'av-sm')}<div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${u.name}</b><div class="t-sub ellipsis">${roleLabel(u.role)}${u.departmentId ? ` · ${Data.nameOf('departments', u.departmentId, '')}` : ''}</div></div>${src === 'role' ? UI.chip('slate', 'من الدور') : src === 'extra' ? UI.chip('teal', 'إضافية') : src === 'denied' ? UI.chip('red', 'مسحوبة') : ''}${sup && act === 'revoke' ? html`<button type="button" class="btn btn-ghost btn-sm" data-prevoke="${u.id}">${UI.icon('x')} سحب</button>` : ''}${sup && act === 'restore' ? html`<button type="button" class="btn btn-soft btn-sm" data-prestore="${u.id}">${UI.icon('undo')} إعادة</button>` : ''}</div>`; };
   const draw = () => {
     const all = people(), k = st.p, label = PERM_LABEL[k], hint = (PERM_GROUPS.flatMap((g) => g.items).find((i) => i[0] === k) || [])[2] || '';
-    const holders = holdersOf(k), denied = all.filter((u) => permSource(u, k) === 'denied'), roles = ROLE_KEYS.filter((r) => (PERMS[r] || []).includes(k));
-    const qn = normalizeAr(st.q), uq = normalizeAr(st.uq);
-    const cands = sup ? all.filter((u) => u.role !== 'supervisor' && !canUser(u, k) && permSource(u, k) !== 'denied' && (!st.role || u.role === st.role) && (!st.dep || u.departmentId === st.dep) && (!uq || SRCH.has(`${u.name} ${u.militaryNo || ''} ${u.username || ''}`, uq))) : [];
+    const qn = normalizeAr(st.q), uq = normalizeAr(st.uq), filtering = !!(uq || st.role || st.dep);
+    const fit = (u) => (!st.role || u.role === st.role) && (!st.dep || u.departmentId === st.dep) && (!uq || SRCH.has(`${u.name} ${u.militaryNo || ''} ${u.username || ''}`, uq));
+    const hAll = holdersOf(k), dAll = all.filter((u) => permSource(u, k) === 'denied'), holders = PMF.sort(hAll.filter(fit), ROLE_KEYS), denied = PMF.sort(dAll.filter(fit), ROLE_KEYS), roles = ROLE_KEYS.filter((r) => (PERMS[r] || []).includes(k));
+    const cands = sup ? PMF.sort(all.filter((u) => u.role !== 'supervisor' && !canUser(u, k) && permSource(u, k) !== 'denied' && fit(u)), ROLE_KEYS) : [];
     const list = PERM_GROUPS.map((g) => html`<div class="pc-grp"><span class="pc-gt">${UI.icon(g.icon)} ${g.title}</span>${g.items.filter(([kk, l, h]) => !qn || SRCH.has(`${l} ${h} ${kk}`, qn)).map(([kk, l]) => html`<button type="button" class="pm-item${kk === k ? ' on' : ''}" data-pk="${kk}"><span class="grow">${l}</span><b>${fmtNum(holdersOf(kk).length)}</b></button>`)}</div>`);
     const permView = html`<div class="pm-cols">
       <aside class="panel pm-list"><div class="search-box">${UI.icon('search')}<input type="search" class="input" data-pq placeholder="ابحث عن صلاحية" value="${st.q}"></div><div class="pm-scroll">${list}</div></aside>
       <section class="stack" style="min-width:0">
         ${UI.panel({ title: label, icon: 'key', sub: hint, body: html`<div class="pm-sum"><span>${UI.icon('users')} <b>${fmtNum(holders.length)}</b> حساب يملكها</span><span>${UI.icon('shield')} ${roles.length ? html`في دور: ${roles.map((r) => UI.chip('slate', roleLabel(r)))}` : 'ليست في أي دور: تُمنح للحسابات فرداً'}</span><span class="faint small">المشرف يملك كل الصلاحيات دائماً</span></div>` })}
-        ${sup ? UI.panel({ title: 'منح لحسابات', icon: 'plus', body: html`<div class="pm-filters"><div class="search-box">${UI.icon('search')}<input type="search" class="input" data-puq placeholder="ابحث بالاسم أو الرقم العسكري" value="${st.uq}"></div><select class="input" data-prole aria-label="الدور"><option value="">كل الأدوار</option>${ROLE_KEYS.map((r) => html`<option value="${r}"${st.role === r ? raw(' selected') : ''}>${roleLabel(r)}</option>`)}</select><select class="input" data-pdep aria-label="الإدارة"><option value="">كل الإدارات</option>${Data.list('departments').map((d) => html`<option value="${d.id}"${st.dep === d.id ? raw(' selected') : ''}>${d.name}</option>`)}</select></div>
-          ${uq || st.role || st.dep ? html`<div class="row mt" style="gap:6px"><button type="button" class="btn btn-ghost btn-sm" data-pall>${UI.icon('check')} تحديد كل النتائج (${fmtNum(cands.length)})</button><button type="button" class="btn btn-primary btn-sm" data-pgrant${st.pick.size ? '' : raw(' disabled')}>${UI.icon('key')} منح للمحدد (${fmtNum(st.pick.size)})</button></div><div class="list mt pm-scroll">${cands.length ? cands.slice(0, 150).map((u) => row(u, k, 'pick')) : html`<p class="hint">لا حسابات بلا هذه الصلاحية تطابق البحث</p>`}</div>${cands.length > 150 ? html`<p class="hint">تظهر أول 150 نتيجة؛ «تحديد كل النتائج» يشمل الجميع</p>` : ''}` : html`<p class="hint mt">ابحث أو اختر دوراً أو إدارة لتظهر الحسابات التي لا تملك هذه الصلاحية</p>`}` }) : ''}
-        ${UI.panel({ title: `من يملكها (${fmtNum(holders.length)})`, icon: 'users', body: holders.length ? html`<div class="list pm-scroll">${(st.more ? holders : holders.slice(0, 100)).map((u) => row(u, k, 'revoke'))}</div>${holders.length > 100 && !st.more ? html`<button type="button" class="btn btn-ghost btn-sm mt" data-pmore>عرض الكل (${fmtNum(holders.length)})</button>` : ''}` : UI.noData('لا يملكها أي حساب غير المشرف') })}
-        ${denied.length ? UI.panel({ title: `مسحوبة من دورهم (${fmtNum(denied.length)})`, icon: 'x', body: html`<div class="list pm-scroll">${denied.map((u) => row(u, k, 'restore'))}</div>` }) : ''}
+        ${UI.panel({ title: 'تصفية الحسابات', icon: 'users', sub: 'الدور والإدارة والبحث هنا تُطبَّق على كل القوائم أدناه', body: html`<div class="pm-filters pm-fbar"><div class="search-box">${UI.icon('search')}<input type="search" class="input" data-puq placeholder="ابحث في الحسابات بالاسم أو الرقم العسكري" value="${st.uq}"></div><select class="input" data-prole aria-label="الدور"><option value="">كل الأدوار</option>${ROLE_KEYS.map((r) => html`<option value="${r}"${st.role === r ? raw(' selected') : ''}>${roleLabel(r)} (${fmtNum(all.filter((u) => u.role === r).length)})</option>`)}</select><select class="input" data-pdep aria-label="الإدارة"><option value="">كل الإدارات</option>${Data.list('departments').map((d) => html`<option value="${d.id}"${st.dep === d.id ? raw(' selected') : ''}>${d.name}</option>`)}</select></div>${filtering ? html`<div class="pm-fsum"><span>${UI.icon('users')} يملكها <b>${fmtNum(holders.length)}</b> من ${fmtNum(hAll.length)}</span>${sup ? html`<span>${UI.icon('plus')} بلا الصلاحية <b>${fmtNum(cands.length)}</b></span>` : ''}${dAll.length ? html`<span>${UI.icon('x')} مسحوبة <b>${fmtNum(denied.length)}</b></span>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-pclr>${UI.icon('x')} مسح التصفية</button></div>` : ''}` })}
+        ${sup ? UI.panel({ title: 'منح لحسابات', icon: 'plus', body: html`
+          ${filtering ? html`${cands.length ? html`<div class="row" style="gap:6px"><button type="button" class="btn btn-ghost btn-sm" data-pall>${UI.icon('check')} تحديد كل النتائج (${fmtNum(cands.length)})</button><button type="button" class="btn btn-primary btn-sm" data-pgrant${st.pick.size ? '' : raw(' disabled')}>${UI.icon('key')} منح للمحدد (${fmtNum(st.pick.size)})</button></div>` : ''}<div class="list mt pm-scroll">${cands.length ? PMF.grouped(cands.slice(0, 150), cands, st.role, roleLabel, (u) => row(u, k, 'pick')) : html`<p class="hint">${PMF.none(st, k, roleLabel)}</p>`}</div>${cands.length > 150 ? html`<p class="hint">تظهر أول 150 نتيجة؛ «تحديد كل النتائج» يشمل الجميع</p>` : ''}` : html`<p class="hint">اختر دوراً أو إدارة أو ابحث في «تصفية الحسابات» لتظهر هنا الحسابات التي لا تملك هذه الصلاحية</p>`}` }) : ''}
+        ${UI.panel({ title: `من يملكها (${fmtNum(holders.length)}${filtering ? ` من ${fmtNum(hAll.length)}` : ''})`, icon: 'users', body: holders.length ? html`<div class="list pm-scroll">${PMF.grouped(st.more ? holders : holders.slice(0, 100), holders, st.role, roleLabel, (u) => row(u, k, 'revoke'))}</div>${holders.length > 100 && !st.more ? html`<button type="button" class="btn btn-ghost btn-sm mt" data-pmore>عرض الكل (${fmtNum(holders.length)})</button>` : ''}` : UI.noData(filtering && hAll.length ? 'لا يملكها أحد يطابق التصفية' : 'لا يملكها أي حساب غير المشرف') })}
+        ${denied.length ? UI.panel({ title: `مسحوبة من دورهم (${fmtNum(denied.length)})`, icon: 'x', body: html`<div class="list pm-scroll">${PMF.grouped(denied, denied, st.role, roleLabel, (u) => row(u, k, 'restore'))}</div>` }) : ''}
       </section></div>`;
     const matrix = () => html`<div class="panel"><div class="table-wrap"><table class="table pm-matrix"><thead><tr><th>الصلاحية</th>${ROLE_KEYS.map((r) => html`<th>${roleLabel(r)}</th>`)}<th>حسابات إضافية</th><th>مسحوبة</th></tr></thead><tbody>${PERM_GROUPS.map((g) => html`<tr class="pm-gr"><td colspan="${ROLE_KEYS.length + 3}">${UI.icon(g.icon)} ${g.title}</td></tr>${g.items.map(([kk, l]) => { const ex = all.filter((u) => permSource(u, kk) === 'extra').length, dn = all.filter((u) => permSource(u, kk) === 'denied').length; return html`<tr data-pk="${kk}" class="pm-mrow"><td>${l}</td>${ROLE_KEYS.map((r) => html`<td class="pm-c">${(PERMS[r] || []).includes(kk) ? UI.icon('check') : ''}</td>`)}<td>${ex ? UI.chip('teal', fmtNum(ex)) : ''}</td><td>${dn ? UI.chip('red', fmtNum(dn)) : ''}</td></tr>`; })}`)}</tbody></table></div></div>`;
     ctx.view.innerHTML = String(html`${UI.pageHead({ title: 'الصلاحيات', sub: sup ? 'كل صلاحية ومن يملكها، ومنحها أو سحبها لعدة حسابات مرة واحدة. ولصلاحيات حساب واحد افتح «تعديل» في المستخدمين' : 'من يملك كل صلاحية. المنح والسحب للمشرف', illu: 'key', actions: html`<div class="seg" role="radiogroup" aria-label="طريقة العرض"><label><input type="radio" name="pmview" value="perm"${st.view === 'perm' ? raw(' checked') : ''}><span>${UI.icon('key')} حسب الصلاحية</span></label><label><input type="radio" name="pmview" value="matrix"${st.view === 'matrix' ? raw(' checked') : ''}><span>${UI.icon('grid')} مصفوفة الأدوار</span></label></div>` })}
@@ -16797,6 +16814,7 @@ Pages.ccPerms = (ctx) => {
   UI.on(ctx.view, 'click', '[data-prevoke]', async (e, el) => { const u = Data.c.users.get(el.dataset.prevoke); if (!u || !(await UI.confirm(`سحب «${PERM_LABEL[st.p]}» من ${u.name}؟${permSource(u, st.p) === 'role' ? ' هي من دوره، فتُسحب منه وحده ويبقى دوره كما هو.' : ''}`, { ok: 'سحب', danger: true }))) return; act([{ id: u.id, perm: st.p, on: 0 }], `سُحبت «${PERM_LABEL[st.p]}»`); });
   UI.on(ctx.view, 'click', '[data-prestore]', (e, el) => act([{ id: el.dataset.prestore, perm: st.p, on: 1 }], `أُعيدت «${PERM_LABEL[st.p]}»`));
   UI.on(ctx.view, 'click', '[data-pmore]', () => { st.more = true; draw(); });
+  UI.on(ctx.view, 'click', '[data-pclr]', () => { st.role = ''; st.dep = ''; st.uq = ''; st.pick.clear(); st.more = false; draw(); const el = $('[data-puq]', ctx.view); if (el) { el.focus(); el.dispatchEvent(new Event('input', { bubbles: true })); } });
   ctx.onCleanup(Bus.on('users', debounce(() => { if (ctx.alive() && !$('dialog[open]')) draw(); }, 400)));
   draw();
 };
