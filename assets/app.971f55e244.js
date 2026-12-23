@@ -4399,7 +4399,7 @@ Pages.deptStock = async (ctx) => {
     if (!ctx.alive()) return;
     const units = list.reduce((s, d) => s + d.units, 0), deps = Data.list('departments');
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ title: 'عهدة الإدارات', sub: 'ما بحوزة كل إدارة من أجهزة وأصناف صُرفت من المخزن', illu: 'building', actions: html`${Auth.can('inventory.move') ? html`<button class="btn btn-primary cx-hb" data-move="issue">${UI.icon('cx-issue')} صرف لإدارة</button><button class="btn btn-ok cx-hb" data-act="dret">${UI.icon('cx-return')} إرجاع إلى المخزن</button><button class="btn cx-hb cx-t-xfer" data-act="dtr">${UI.icon('cx-transfer')} نقل بين إدارتين</button>` : ''}<a class="btn btn-ghost" href="#/inventory/report">${UI.icon('chart')} تقرير شامل</a>` })}
+      ${UI.pageHead({ title: 'عهدة الإدارات', sub: 'ما بحوزة كل إدارة من أجهزة وأصناف صُرفت من المخزن', illu: 'building', actions: html`<a class="btn btn-ghost" href="#/custody/search">${UI.icon('search')} البحث في العهدة</a>${Auth.can('inventory.move') ? html`<button class="btn btn-primary cx-hb" data-move="issue">${UI.icon('cx-issue')} صرف لإدارة</button><button class="btn btn-ok cx-hb" data-act="dret">${UI.icon('cx-return')} إرجاع إلى المخزن</button><button class="btn cx-hb cx-t-xfer" data-act="dtr">${UI.icon('cx-transfer')} نقل بين إدارتين</button>` : ''}<a class="btn btn-ghost" href="#/inventory/report">${UI.icon('chart')} تقرير شامل</a>` })}
       ${cbar}
       <div class="kpis">
         ${UI.kpi({ label: 'إدارات لديها عهدة', icon: 'building', tone: 'violet', value: list.length })}
@@ -6106,7 +6106,7 @@ Pages.invSearch = async (ctx) => {
     const foundDocs = qn ? [...vouchers.filter((v) => SRCH.has(`${v.number} ${v.holder} ${(v.lines || []).map((l) => l.name + ' ' + (l.serials || []).join(' ')).join(' ')}`, qn)).slice(0, 15).map((v) => ({ kind: (VOUCHER_KIND[v.type] || {}).label || 'سند', number: v.number, who: v.holder || Data.nameOf('departments', v.departmentId, ''), at: v.at, id: v.id })), ...loans.filter((l) => SRCH.has(`${l.number} ${l.borrower} ${l.itemName}`, qn)).slice(0, 10).map((l) => ({ kind: 'عهدة', number: l.number, who: l.borrower, at: l.issuedAt, id: l.id }))] : [];
     const brands = [...new Set(items.map((i) => i.brand).filter(Boolean))].sort();
     ctx.view.innerHTML = String(html`
-      ${UI.pageHead({ title: 'البحث في المخزن', sub: 'ابحث في الأصناف والأرقام التسلسلية وعهد الإدارات والسندات دفعة واحدة', illu: 'search', actions: html`<a class="btn btn-ghost" href="#/inventory/browse">${UI.icon('grid')} تصفح المخزن</a>` })}
+      ${UI.pageHead({ title: 'البحث في المخزن', sub: 'ابحث في الأصناف والأرقام التسلسلية وعهد الإدارات والسندات دفعة واحدة', illu: 'search', actions: html`<a class="btn btn-soft" href="#/custody/search" data-csrfrom="sq">${UI.icon('building')} البحث في العهدة</a><a class="btn btn-ghost" href="#/inventory/browse">${UI.icon('grid')} تصفح المخزن</a>` })}
       <section class="panel"><div class="toolbar">
         <div class="search-box" style="min-width:300px">${UI.icon('search')}<input id="sq" type="search" placeholder="اسم، رمز، ماركة، موديل، رقم تسلسلي، رقم سند" value="${st.q}" autofocus></div>${UI.scanBtn('sq', 'btn btn-soft')}<button type="button" class="btn btn-ghost" data-scanfor="lookup">${UI.icon('eye')} فتح جهاز بالشفرة</button>
         <select id="scat"><option value="">كل الفئات</option>${UI.opts('itemCategories').map((o) => html`<option value="${o.value}"${st.cat === o.value ? raw(' selected') : ''}>${o.label}</option>`)}</select>
@@ -38013,6 +38013,223 @@ const PWL = {
     e.preventDefault(); PWL.edit(c.dataset.pwlcfg).catch(UI.error);
   });
 }
+
+/* ══════════ الجولة 117: «البحث في العهدة» — كل جهاز أينما كان، بأي شيء يُعرف به ══════════
+   صفحة البحث في المخزن تبحث بالأصناف أولاً، وكانت تفوتها أجهزة لا سجل وحدة لها: الشاشة المرتبطة بحاسب في محطة عمل
+   مثلاً (رقمها التسلسلي في المحطة فقط)، والكميات بلا أرقام في المكاتب والعهدة العامة، والاستخدام المؤقت.
+   - فهرس واحد لكل ما في العهدة: الوحدات المسلسلة بحالاتها (المخزن، عهدة الإدارات، الإعارة، الصيانة، الخارج عن الخدمة)،
+     وأجهزة محطات العمل، والكميات بلا أرقام في المخازن والمكاتب والعهدة العامة للإدارة، والاستخدام المؤقت،
+     والإعارات والصيانة الداخلية والخارجية بلا وحدة مسلسلة.
+   - البحث بأي شيء: الرقم التسلسلي، رمز الأصل، اسم الجهاز، الرقم المرتبط (شاشة الحاسب)، اسم الصنف، الماركة والموديل،
+     رمز الصنف، الفئة، المواصفات، الإدارة والقسم والمكتب، المحطة، اسم الموظف أو المستعير، رقم الإعارة أو الصيانة، الملاحظة.
+     بجزء من النص، وبالكلمات بأي ترتيب، وبلا مسافات أو شرطات، وبالأرقام العربية.
+   - لكل نتيجة موقعها كاملاً (الإدارة › القسم › المكتب › المحطة) والحقل الذي طابق، ويفتح الجهاز أو الإدارة منها.
+   - تصفية بالموقع والإدارة والفئة، وتصدير النتائج إلى Excel، ومسح الملصق بالقارئ. */
+const CSR = {
+  KIND: {
+    store: ['في المخزن', 'teal', 'warehouse'],
+    dept: ['في عهدة الإدارات', 'violet', 'building'],
+    loan: ['معار', 'amber', 'clipboard'],
+    maint: ['في الصيانة', 'sky', 'tools'],
+    retired: ['خارج الخدمة', 'red', 'x']
+  },
+  ORDER: ['dept', 'store', 'loan', 'maint', 'retired'],
+  STEP: 150,
+  NAT: new Intl.Collator('en', { numeric: true, sensitivity: 'base' }),
+  key: (s) => SRCH.compact(latinDigits(s || '')),
+  async all(store) { try { return await DB.getAll(store); } catch (_) { return []; } },
+  async build() {
+    const [items, assets, stock, dstock, ustock, units, wss, lends, loans, maint, xm] = await Promise.all(['items', 'assets', 'stock', 'deptStock', 'unitStock', 'deptUnits', 'workstations', 'deptLends', 'loans', 'maintenance', 'extmaint'].map((s) => CSR.all(s)));
+    const IT = new Map(items.map((i) => [i.id, i])), U = new Map(units.map((u) => [u.id, u])), WS = new Map(wss.map((w) => [w.id, w]));
+    const dep = (id) => Data.nameOf('departments', id, ''), uname = (id) => (id ? Data.userName(id) || '' : '');
+    const upath = (id) => { const out = []; let u = U.get(id), g = 0; while (u && g++ < 8) { out.unshift(u.name); u = u.parentId ? U.get(u.parentId) : null; } return out; };
+    const cat = (it) => { try { return IC.chain(it.categoryId).map((c) => c.name).filter(Boolean).join(' › '); } catch (_) { return Data.nameOf('itemCategories', it && it.categoryId, ''); } };
+    const wsWho = (w) => (w ? [uname(w.holderId), ...(w.coIds || []).map(uname)].filter(Boolean).join('، ') : '');
+    /* أجهزة المحطات بأرقامها: لربط الوحدة بمحطتها، ولإظهار ما لا سجل وحدة له */
+    const members = [];
+    wss.forEach((w) => (w.sets || []).forEach((s) => (s.members || []).forEach((m) => members.push({ w, m }))));
+    const wsBy = new Map(); members.forEach((x) => { [x.m.sn, x.m.tag, x.m.host].map(CSR.key).filter(Boolean).forEach((k) => { if (!wsBy.has(k)) wsBy.set(k, x.w); }); });
+    const aKeys = new Set(); assets.forEach((a) => [a.serial, a.tag].map(CSR.key).filter(Boolean).forEach((k) => aKeys.add(k)));
+    const aHosts = new Set(assets.map((a) => CSR.key(a.host)).filter(Boolean));
+    const loanBy = new Map(loans.map((l) => [l.id, l]));
+    const mOpen = new Map(); maint.filter((m) => m.assetId && (m.status === 'open' || m.status === 'done')).forEach((m) => mOpen.set(m.assetId, m));
+    const xOpen = new Map(); xm.filter((r) => r.assetId && XM_ACTIVE.includes(r.status)).forEach((r) => xOpen.set(r.assetId, r));
+    const E = [];
+    const add = (e) => {
+      const it = e.it || null;
+      e.name = (it && it.name) || e.name || 'جهاز';
+      e.bm = it ? [it.brand, it.model].filter(Boolean).join(' ') : e.bm || '';
+      e.f = [['الرقم التسلسلي', e.sn], ['رمز الأصل', e.tag], ['اسم الجهاز', e.host], ['رقم مرتبط', (e.links || []).join(' ')], ['اسم الصنف', e.name], ['الماركة والموديل', e.bm], ['رمز الصنف', it ? it.sku : ''], ['الفئة', it ? cat(it) : ''],
+        ['الموقع', e.place.join(' ')], ['المحطة', e.ws || ''], ['الموظف', e.who || ''], ['المرجع', e.ref || ''], ['الملاحظة', e.note || ''], ['المواصفات', it ? Object.values(it.specs || {}).join(' ') : '']].filter(([, v]) => String(v || '').trim());
+      const txt = e.f.map(([, v]) => v).join(' | ');
+      e.h = normalizeAr(latinDigits(txt)); e.c = SRCH.compact(e.h);
+      e.own = [e.sn, e.tag, e.host].map(CSR.key).filter(Boolean); e.ids = [...e.own, ...(e.links || []).map(CSR.key).filter(Boolean)];
+      e.cat = it ? it.categoryId || '' : '';
+      E.push(e);
+    };
+    /* ١) الوحدات المسلسلة */
+    const cnt = new Map(), bump = (k) => cnt.set(k, (cnt.get(k) || 0) + 1);
+    assets.forEach((a) => {
+      const it = IT.get(a.itemId), base = { it, sn: a.serial || '', tag: a.tag || '', host: a.host || '', links: a.links || [], note: a.note || '', assetId: a.id, itemId: a.itemId, qty: 1, serial: 1 };
+      const w = (a.wsId && WS.get(a.wsId)) || [a.serial, a.tag, a.host].map(CSR.key).filter(Boolean).map((k) => wsBy.get(k)).find(Boolean) || null;
+      if (a.status === 'in_store') { bump(`s|${a.warehouseId}|${a.itemId}`); return add({ ...base, k: 'store', place: [Data.nameOf('warehouses', a.warehouseId, 'المخزن')] }); }
+      if (a.status === 'issued') {
+        bump(a.unitId ? `u|${a.unitId}|${a.itemId}` : `d|${a.departmentId}|${a.itemId}`);
+        return add({ ...base, k: 'dept', dep: a.departmentId, unitId: a.unitId || '', place: [dep(a.departmentId) || 'إدارة', ...(a.unitId ? upath(a.unitId) : ['العهدة العامة'])], ws: w ? w.name : '', who: a.holder || uname(a.holderId) || wsWho(w) });
+      }
+      if (a.status === 'loaned') { const l = loanBy.get(a.loanId) || {}; return add({ ...base, k: 'loan', dep: l.departmentId || a.departmentId || '', place: [dep(l.departmentId || a.departmentId) || 'إعارة'], who: l.borrower || a.holder || '', ref: l.number || '', due: l.dueAt || 0 }); }
+      if (a.status === 'maintenance') {
+        const x = xOpen.get(a.id), m = mOpen.get(a.id);
+        return add({ ...base, k: 'maint', dep: (m && m.fromDepartmentId) || (x && x.departmentId) || '', place: x ? [`${XM.name()}: ${(x.vendor || {}).name || ''}`] : ['الصيانة الداخلية', ...((m && m.fromDepartmentId) ? [`من ${dep(m.fromDepartmentId)}`] : [])], ref: x ? [x.number, x.vendorRef].filter(Boolean).join(' ') : (m && (m.number || '')) || '', who: (x && x.holder) || '' });
+      }
+      return add({ ...base, k: 'retired', place: ['خارج عن الخدمة'], ref: '' });
+    });
+    /* ٢) أجهزة المحطات التي لا سجل وحدة لها (الشاشة المرتبطة بحاسب مثلاً) */
+    members.forEach(({ w, m }) => {
+      const ks = [m.sn, m.tag].map(CSR.key).filter(Boolean); if (!ks.length && !CSR.key(m.host)) return;
+      if (ks.some((k) => aKeys.has(k)) || (!ks.length && aHosts.has(CSR.key(m.host)))) return;
+      bump(`u|${w.unitId}|${m.itemId}`);
+      add({ k: 'dept', it: IT.get(m.itemId), itemId: m.itemId, sn: m.sn || '', tag: m.tag || '', host: m.host || '', qty: 1, serial: 1, dep: w.departmentId, unitId: w.unitId || '', place: [dep(w.departmentId) || 'إدارة', ...upath(w.unitId)], ws: w.name || '', who: wsWho(w), note: w.note || '' });
+    });
+    /* ٣) الكميات بلا أرقام: المخازن، والمكاتب، والعهدة العامة للإدارة، والاستخدام المؤقت */
+    stock.filter((r) => r.qty > 0).forEach((r) => { const n = r.qty - (cnt.get(`s|${r.warehouseId}|${r.itemId}`) || 0); if (n > 0) add({ k: 'store', it: IT.get(r.itemId), itemId: r.itemId, qty: n, serial: 0, place: [Data.nameOf('warehouses', r.warehouseId, 'المخزن')] }); });
+    const inUnits = new Map(), lent = new Map();
+    ustock.filter((r) => r.qty > 0).forEach((r) => {
+      const k = `${r.departmentId}|${r.itemId}`; inUnits.set(k, (inUnits.get(k) || 0) + r.qty);
+      const n = r.qty - (cnt.get(`u|${r.unitId}|${r.itemId}`) || 0);
+      if (n > 0) add({ k: 'dept', it: IT.get(r.itemId), itemId: r.itemId, qty: n, serial: 0, dep: r.departmentId, unitId: r.unitId, place: [dep(r.departmentId) || 'إدارة', ...upath(r.unitId)] });
+    });
+    lends.filter((l) => !l.returnedAt && l.qty > 0).forEach((l) => {
+      const k = `${l.departmentId}|${l.itemId}`; lent.set(k, (lent.get(k) || 0) + l.qty);
+      add({ k: 'dept', it: IT.get(l.itemId), itemId: l.itemId, qty: l.qty, serial: 0, dep: l.departmentId, unitId: l.unitId || '', place: [dep(l.departmentId) || 'إدارة', ...(l.unitId ? upath(l.unitId) : []), 'استخدام مؤقت'], who: uname(l.holderId), note: l.note || '', due: l.dueAt || 0 });
+    });
+    dstock.filter((r) => r.qty > 0).forEach((r) => {
+      const k = `${r.departmentId}|${r.itemId}`, n = r.qty - (inUnits.get(k) || 0) - (lent.get(k) || 0) - (cnt.get(`d|${r.departmentId}|${r.itemId}`) || 0);
+      if (n > 0) add({ k: 'dept', it: IT.get(r.itemId), itemId: r.itemId, qty: n, serial: 0, dep: r.departmentId, place: [dep(r.departmentId) || 'إدارة', 'العهدة العامة'] });
+    });
+    /* ٤) الإعارات والصيانة بلا وحدة مسلسلة */
+    const loanAssets = new Set(assets.filter((a) => a.loanId).map((a) => a.loanId));
+    loans.filter((l) => l.status === 'active' && !loanAssets.has(l.id)).forEach((l) => { const n = (l.qty || 1) - (l.returnedQty || 0); if (n > 0) add({ k: 'loan', it: IT.get(l.itemId), name: l.itemName, itemId: l.itemId, qty: n, serial: 0, dep: l.departmentId || '', place: [dep(l.departmentId) || 'إعارة'], who: l.borrower || '', ref: l.number || '', note: l.note || '', due: l.dueAt || 0 }); });
+    maint.filter((m) => !m.assetId && (m.status === 'open' || m.status === 'done')).forEach((m) => add({ k: 'maint', it: IT.get(m.itemId), name: m.itemName, bm: [m.brand, m.model].filter(Boolean).join(' '), itemId: m.itemId, sn: m.serial || '', tag: m.tag || '', qty: 1, serial: m.serial ? 1 : 0, dep: m.fromDepartmentId || '', place: ['الصيانة الداخلية', ...(m.fromDepartmentId ? [`من ${dep(m.fromDepartmentId)}`] : [])], ref: m.number || '', note: m.symptom || m.reason || '' }));
+    xm.filter((r) => !r.assetId && XM_ACTIVE.includes(r.status)).forEach((r) => add({ k: 'maint', it: IT.get(r.itemId), name: r.itemName, bm: [r.brand, r.model].filter(Boolean).join(' '), itemId: r.itemId, sn: r.serial || '', tag: r.tag || '', qty: 1, serial: r.serial ? 1 : 0, dep: r.departmentId || '', place: [`${XM.name()}: ${(r.vendor || {}).name || ''}`], who: r.holder || '', ref: [r.number, r.vendorRef].filter(Boolean).join(' '), note: r.fault || '' }));
+    return E;
+  },
+  query(q) { const n = normalizeAr(latinDigits(q)); return { n, ws: n.split(' ').filter(Boolean), c: SRCH.compact(n) }; },
+  hit(h, c, q) {
+    if (!q.n) return true;
+    if (h.includes(q.n)) return true;
+    if (q.ws.length > 1 && q.ws.every((w) => h.includes(w) || (w.length > 3 && w.startsWith('ال') && h.includes(w.slice(2))))) return true;
+    if (q.ws.length === 1 && q.n.length > 3 && q.n.startsWith('ال') && h.includes(q.n.slice(2))) return true;
+    return q.c.length >= 2 && c.includes(q.c);
+  },
+  /* الحقل الذي طابق، ودرجة الترتيب: رقم الجهاز نفسه مطابقاً تماماً، ثم رقم مرتبط به، ثم رقم يبدأ بالبحث، ثم ما سواه */
+  why(e, q) {
+    if (!q.n) return { s: 0, f: '' };
+    let s = 1;
+    if (q.c && e.own.includes(q.c)) s = 5; else if (q.c && e.ids.includes(q.c)) s = 4; else if (q.c && e.ids.some((k) => k.startsWith(q.c))) s = 3; else if (q.c && e.ids.some((k) => k.includes(q.c))) s = 2;
+    const f = e.f.find(([, v]) => { const h = normalizeAr(latinDigits(v)); return CSR.hit(h, SRCH.compact(h), q); });
+    return { s, f: f ? f[0] : 'عدة حقول' };
+  },
+  filter(E, st) {
+    const q = CSR.query(st.q), out = [];
+    for (const e of E) {
+      if (st.dep && e.dep !== st.dep) continue;
+      if (st.cat && !(e.cat === st.cat || (() => { try { return IC.chain(e.cat).some((c) => c.id === st.cat); } catch (_) { return false; } })())) continue;
+      if (!CSR.hit(e.h, e.c, q)) continue;
+      out.push({ e, w: CSR.why(e, q) });
+    }
+    out.sort((a, b) => b.w.s - a.w.s || CSR.ORDER.indexOf(a.e.k) - CSR.ORDER.indexOf(b.e.k) || AR_COLL.compare(a.e.name, b.e.name) || CSR.NAT.compare(a.e.sn || a.e.host || '', b.e.sn || b.e.host || ''));
+    return out;
+  },
+  row({ e, w }) {
+    const [lbl, tone, ic] = CSR.KIND[e.k], id = (l, v) => (v ? html`<span class="csr-id"><small>${l}</small><bdi>${v}</bdi></span>` : '');
+    const canInv = Auth.can('inventory.read');
+    return html`<article class="csr-r is-${e.k}">
+      <span class="csr-ic">${UI.illu(e.it ? itemIllu(e.it) : 'box', 'mini')}</span>
+      <div class="csr-main">
+        <div class="csr-t"><b dir="auto">${e.name}</b>${e.bm ? html`<small dir="auto">${e.bm}</small>` : ''}${!e.serial || e.qty > 1 ? html`<span class="csr-qty">${fmtNum(e.qty)} ${e.serial ? 'وحدة' : 'قطعة بلا رقم تسلسلي'}</span>` : ''}</div>
+        ${e.sn || e.tag || e.host || (e.links || []).length ? html`<div class="csr-ids">${id('S/N', e.sn)}${id('رمز الأصل', e.tag)}${id('اسم الجهاز', e.host)}${(e.links || []).length ? id('مرتبط به', e.links.join('، ')) : ''}</div>` : ''}
+        <div class="csr-place">${UI.icon(ic)}<span>${e.place.filter(Boolean).join(' › ')}${e.ws ? html` › <b>محطة ${e.ws}</b>` : ''}</span></div>
+        ${e.who || e.ref ? html`<div class="csr-meta">${e.who ? html`<span>${UI.icon('user')}${e.who}</span>` : ''}${e.ref ? html`<span>${UI.icon('hash')}<bdi>${e.ref}</bdi></span>` : ''}${e.due ? html`<span>${UI.icon('clock')}حتى ${fmtDate(e.due)}</span>` : ''}</div>` : ''}
+        ${w.f ? html`<small class="csr-hit">طابق: ${w.f}</small>` : ''}
+      </div>
+      <div class="csr-side">${UI.chip(tone, lbl, ic)}<div class="csr-acts">${e.assetId && canInv ? html`<button type="button" class="btn btn-xs btn-soft" data-csrasset="${e.assetId}">${UI.icon('eye')} الجهاز</button>` : e.itemId && canInv ? html`<button type="button" class="btn btn-xs btn-soft" data-csritem="${e.itemId}">${UI.icon('eye')} الصنف</button>` : ''}${e.dep && e.k === 'dept' ? html`<a class="btn btn-xs btn-ghost" href="#/inventory/departments/${e.dep}">${UI.icon('building')} الإدارة</a>` : ''}</div></div>
+    </article>`;
+  },
+  excel(list) {
+    const rows = list.map(({ e }) => [e.name, e.bm, e.sn || '', e.tag || '', e.host || '', (e.links || []).join('، '), e.qty, CSR.KIND[e.k][0], e.place.filter(Boolean).join(' › '), e.ws || '', e.who || '', e.ref || '']);
+    downloadBlob(XL.write([{ name: 'العهدة', widths: [34, 24, 20, 14, 14, 18, 8, 16, 46, 14, 26, 18], rows: [['الصنف', 'الماركة والموديل', 'الرقم التسلسلي', 'رمز الأصل', 'اسم الجهاز', 'مرتبط به', 'الكمية', 'الحالة', 'الموقع', 'المحطة', 'الموظف', 'المرجع'], ...rows] }]), `البحث-في-العهدة-${dateInput(now())}.xlsx`);
+  }
+};
+Pages.custodySearch = async (ctx) => {
+  const st = { q: ctx.query.q || '', k: '', dep: '', cat: '', shown: CSR.STEP };
+  let E = await CSR.build(); if (!ctx.alive()) return;
+  const deps = [...new Set(E.map((e) => e.dep).filter(Boolean))].map((id) => ({ value: id, label: Data.nameOf('departments', id, id) })).sort((a, b) => AR_COLL.compare(a.label, b.label));
+  const cats = UI.opts('itemCategories');
+  ctx.view.innerHTML = String(html`
+    ${UI.pageHead({ title: 'البحث في العهدة', sub: 'كل جهاز أينما كان: في المخازن، وعهدة الإدارات ومكاتبها ومحطاتها، والإعارات، والصيانة', illu: 'search', actions: html`${Auth.can('inventory.read') ? html`<a class="btn btn-ghost" href="#/inventory/search">${UI.icon('box')} البحث في المخزن</a>` : ''}<button type="button" class="btn btn-soft" data-csrxl>${UI.icon('download')} تصدير النتائج</button>` })}
+    <section class="panel csr-bar">
+      <div class="csr-q"><div class="search-box">${UI.icon('search')}<input id="csq" type="search" placeholder="رقم تسلسلي، رمز أصل، اسم جهاز، موديل، ماركة، اسم صنف، إدارة، مكتب، موظف..." value="${st.q}" autocomplete="off" autofocus></div>${UI.scanBtn('csq', 'btn btn-soft')}</div>
+      <div class="csr-f">
+        <select id="csdep" aria-label="الإدارة"><option value="">كل الإدارات</option>${deps.map((o) => html`<option value="${o.value}">${o.label}</option>`)}</select>
+        <select id="cscat" aria-label="الفئة"><option value="">كل الفئات</option>${cats.map((o) => html`<option value="${o.value}">${o.label}</option>`)}</select>
+      </div>
+      <div class="csr-kinds" id="cskinds"></div>
+    </section>
+    <div id="csout" class="mt"></div>`);
+  const out = $('#csout', ctx.view), kinds = $('#cskinds', ctx.view);
+  let last = [];
+  const draw = () => {
+    const all = CSR.filter(E, st), by = {}; all.forEach((x) => { by[x.e.k] = (by[x.e.k] || 0) + 1; });
+    const list = st.k ? all.filter((x) => x.e.k === st.k) : all; last = list;
+    kinds.innerHTML = String(html`<button type="button" class="csr-k${!st.k ? ' on' : ''}" data-csrk="">الكل <b>${fmtNum(all.length)}</b></button>${CSR.ORDER.map((k) => html`<button type="button" class="csr-k tone-${CSR.KIND[k][1]}${st.k === k ? ' on' : ''}" data-csrk="${k}"${by[k] ? '' : raw(' disabled')}>${UI.icon(CSR.KIND[k][2])}${CSR.KIND[k][0]} <b>${fmtNum(by[k] || 0)}</b></button>`)}`);
+    if (!st.q.trim() && !st.dep && !st.cat && !st.k) {
+      const units = E.filter((e) => e.serial).length, qty = E.filter((e) => !e.serial).reduce((s, e) => s + e.qty, 0);
+      out.innerHTML = String(html`<section class="panel csr-empty">${UI.illu('search', 'mini')}<div><h3>ابحث بأي شيء يُعرف به الجهاز</h3><p class="muted">في الفهرس ${fmtNum(units)} جهازاً برقم تسلسلي أو رمز، و${fmtNum(qty)} قطعة بلا أرقام، في ${fmtNum(deps.length)} إدارة والمخازن والإعارات والصيانة.</p><div class="csr-tips">${['الرقم التسلسلي أو جزء منه', 'رمز الأصل', 'اسم الجهاز (PC001)', 'الموديل: Latitude 5440', 'اسم الموظف', 'اسم المكتب أو القسم', 'رقم الإعارة'].map((x) => html`<span>${x}</span>`)}</div><p class="hint mt">بالكلمات بأي ترتيب، وبلا مسافات أو شرطات، وبالأرقام العربية. أو اختر إدارة أو فئة لاستعراض ما فيها.</p></div></section>`);
+      return;
+    }
+    if (!list.length) { out.innerHTML = String(UI.empty({ illu: 'search', title: 'لا نتائج', text: `لا شيء في العهدة يطابق «${st.q}»${st.dep || st.cat || st.k ? ' مع التصفية المختارة' : ''}.` })); return; }
+    const show = list.slice(0, st.shown);
+    out.innerHTML = String(html`<p class="csr-count">${fmtNum(list.length)} نتيجة${list.length > show.length ? ` — يظهر أول ${fmtNum(show.length)}` : ''}</p><div class="csr-list">${show.map(CSR.row)}</div>${list.length > show.length ? html`<div class="csr-more"><button type="button" class="btn btn-soft" data-csrmore>${UI.icon('plus')} عرض ${fmtNum(Math.min(CSR.STEP, list.length - show.length))} أخرى</button></div>` : ''}`);
+  };
+  const inp = $('#csq', ctx.view);
+  inp.addEventListener('input', debounce(() => { st.q = inp.value; st.shown = CSR.STEP; draw(); }, 200));
+  $('#csdep', ctx.view).onchange = (e) => { st.dep = e.target.value; st.shown = CSR.STEP; draw(); };
+  $('#cscat', ctx.view).onchange = (e) => { st.cat = e.target.value; st.shown = CSR.STEP; draw(); };
+  UI.on(ctx.view, 'click', '[data-csrk]', (e, b) => { st.k = b.dataset.csrk; st.shown = CSR.STEP; draw(); });
+  UI.on(ctx.view, 'click', '[data-csrmore]', () => { st.shown += CSR.STEP; draw(); });
+  UI.on(ctx.view, 'click', '[data-csrasset]', (e, b) => Pages.assetDetail(b.dataset.csrasset).catch(UI.error));
+  UI.on(ctx.view, 'click', '[data-csritem]', (e, b) => Pages.deviceModal(b.dataset.csritem, {}).catch(UI.error));
+  UI.on(ctx.view, 'click', '[data-csrxl]', () => { if (!last.length) { UI.toast('لا نتائج لتصديرها', 'warn'); return; } CSR.excel(last); });
+  /* تغيّر العهدة في جهاز آخر أو في صفحة أخرى: يُعاد بناء الفهرس دون مسح البحث */
+  ctx.onCleanup(Bus.on('inventory', debounce(async () => { if (!ctx.alive()) return; E = await CSR.build(); if (ctx.alive()) draw(); }, 900)));
+  draw();
+  /* المؤشر في خانة البحث مباشرة على الحاسب (لا على الجوال حتى لا تقفز لوحة المفاتيح) */
+  if (window.matchMedia && matchMedia('(pointer: fine)').matches) setTimeout(() => { if (ctx.alive()) inp.focus({ preventScroll: true }); }, 0);
+};
+Router.add('/custody/search', 'inventory.read|custody.direct', Pages.custodySearch, 'البحث في العهدة');
+NAV3.C['/custody/search'] = ['#8ff0c2', '#14946a'];
+{
+  const na1 = Shell.navAll;
+  Shell.navAll = function () {
+    const groups = na1.call(this);
+    const inv = groups.find((g) => g.origGroup === 'المخازن والعهد' || g.group === 'المخازن والعهد');
+    if (inv && !inv.items.some((i) => i.path === '/custody/search')) {
+      const P = '/custody/search', D = 'البحث في العهدة';
+      /* قابلة لإعادة التسمية من القائمة كبقية الروابط */
+      let lbl = ''; try { if (!NavNames.orig.has(P)) NavNames.orig.set(P, D); lbl = (NavNames.map().paths || {})[P] || ''; } catch (_) { lbl = ''; }
+      const at = inv.items.findIndex((i) => i.path === '/inventory/search');
+      inv.items.splice(at >= 0 ? at + 1 : Math.min(2, inv.items.length), 0, { path: P, label: lbl || D, icon: 'search', perm: 'inventory.read|custody.direct' });
+    }
+    return groups;
+  };
+}
+/* من «البحث في المخزن»: ينتقل بالنص المكتوب حالياً في خانة البحث */
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-csrfrom]'); if (!a) return;
+  const el = document.getElementById(a.dataset.csrfrom), v = el ? String(el.value || '').trim() : '';
+  a.setAttribute('href', `#/custody/search${v ? `?q=${encodeURIComponent(v)}` : ''}`);
+}, true);
 /* ══════════ الجولة 107: قسم «بطاقات الدخول والخروج» — الإصدار والطباعة على طابعة البطاقات، وسجل البطاقات الصادرة ══════════
    - البطاقة بمقاس CR80 (85.6×54 مم) كالنموذج المعتمد: الوجه الأمامي بالشعار والجهة والبيانات ورمز QR يحمل الرقم العسكري
      كما يُطبع (p228383 في النموذج)، والخلفي بالشعار والجهة والتنبيه. القالب ونصوصه وشعاره وخطه قابلة للتعديل.

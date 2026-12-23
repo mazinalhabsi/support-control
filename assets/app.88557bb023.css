@@ -9780,6 +9780,62 @@ td .cx-a{height:30px}
 .pwl-go svg{color:#fff}
 .pwl-cfg{width:34px;height:34px;flex:none}
 .pwx-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* ══════════ الجولة 117: البحث في العهدة ══════════ */
+.csr-bar{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.csr-q{display:flex;gap:8px;align-items:center}
+.csr-q .search-box{flex:1;min-width:0!important}
+.csr-q .search-box input{font-size:16px;width:100%;min-width:0;box-sizing:border-box}
+.csr-q>.btn{flex:none}
+.csr-f{display:flex;gap:8px;flex-wrap:wrap}
+.csr-f select{flex:1 1 200px;min-width:0;max-width:340px;height:42px;padding:0 12px;border-radius:11px;border:1px solid var(--line-2);background:var(--input-bg);color:var(--ink);outline:none;font:600 13.5px var(--f-body)}
+.csr-f select:focus{border-color:rgb(var(--accent));box-shadow:0 0 0 3px rgba(var(--accent),.18)}
+.csr-kinds{display:flex;gap:6px;flex-wrap:wrap}
+.csr-k{--t:var(--slate);display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink-2);font:700 12.5px var(--f-body);cursor:pointer}
+.csr-k svg{width:15px;height:15px;color:rgb(var(--t))}
+.csr-k b{font:800 12px var(--f-display);padding:0 7px;border-radius:999px;background:var(--surface-solid);color:var(--ink)}
+.csr-k.tone-teal{--t:var(--teal)}.csr-k.tone-violet{--t:var(--violet)}.csr-k.tone-amber{--t:var(--amber)}.csr-k.tone-sky{--t:var(--sky)}.csr-k.tone-red{--t:var(--red)}
+.csr-k.on{background:rgba(var(--t),.16);border-color:rgba(var(--t),.55);color:var(--ink)}
+.csr-k:not(.tone-teal):not(.tone-violet):not(.tone-amber):not(.tone-sky):not(.tone-red).on{--t:var(--accent)}
+.csr-k:disabled{opacity:.45;cursor:default}
+.csr-count{font-size:13px;color:var(--ink-3);margin:0 2px 8px}
+.csr-list{display:flex;flex-direction:column;gap:8px}
+.csr-r{--t:var(--violet);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 14px;border-radius:16px;background:var(--surface-solid);border:1px solid var(--line-2);border-inline-start:4px solid rgba(var(--t),.8)}
+.csr-r.is-store{--t:var(--teal)}.csr-r.is-loan{--t:var(--amber)}.csr-r.is-maint{--t:var(--sky)}.csr-r.is-retired{--t:var(--red)}
+.csr-ic{width:46px;height:46px;display:grid;place-items:center;border-radius:12px;background:rgba(var(--t),.1)}
+.csr-ic>*{width:38px;height:38px}
+.csr-main{min-width:0;display:flex;flex-direction:column;gap:5px}
+.csr-t{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
+.csr-t b{font:800 15.5px/1.4 var(--f-display);overflow-wrap:anywhere}
+.csr-t small{color:var(--ink-2);font-weight:600}
+.csr-qty{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--surface-3);color:var(--ink-2)}
+.csr-ids{display:flex;flex-wrap:wrap;gap:6px}
+.csr-id{display:inline-flex;align-items:center;gap:6px;padding:2px 4px 2px 8px;border-radius:9px;background:var(--surface-2);border:1px solid var(--line-2);max-width:100%}
+.csr-id small{font-size:11px;color:var(--ink-3);font-weight:700;white-space:nowrap}
+.csr-id bdi{direction:ltr;unicode-bidi:isolate;font:700 13px 'Segoe UI',Tahoma,var(--f-display);letter-spacing:.6px;padding:1px 6px;border-radius:6px;background:var(--surface-solid);overflow-wrap:anywhere}
+.csr-place{display:flex;align-items:flex-start;gap:6px;font-size:13px;color:var(--ink);font-weight:600}
+.csr-place svg{width:16px;height:16px;flex:none;margin-top:2px;color:rgb(var(--t))}
+.csr-place span{overflow-wrap:anywhere}
+.csr-meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink-2)}
+.csr-meta span{display:inline-flex;align-items:center;gap:4px}
+.csr-meta svg{width:14px;height:14px;color:var(--ink-3)}
+.csr-hit{font-size:11.5px;color:rgb(var(--accent-ink));font-weight:700}
+.csr-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.csr-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.csr-more{display:flex;justify-content:center;margin-top:12px}
+.csr-empty{display:flex;gap:16px;align-items:flex-start;padding:18px}
+.csr-empty>.illu,.csr-empty>svg{width:64px;height:64px;flex:none}
+.csr-empty h3{font-size:16px;margin-bottom:4px}
+.csr-tips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.csr-tips span{font-size:12.5px;padding:3px 10px;border-radius:999px;background:var(--surface-2);border:1px dashed var(--line-2);color:var(--ink-2)}
+@media (max-width:640px){
+  .csr-r{grid-template-columns:auto minmax(0,1fr);gap:10px}
+  .csr-side{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+  .csr-ic{width:40px;height:40px}
+  .csr-ic>*{width:32px;height:32px}
+  .csr-f select{max-width:none}
+  .csr-empty{flex-direction:column}
+}
 /* ══════════ الجولة 107: بطاقات الدخول والخروج ══════════ */
 /* البطاقة نفسها: كل المقاسات بالمليمتر عبر --u (مليمتر واحد عند الطباعة، ويُصغَّر للمعاينة) */
 .acd{--u:4px;position:relative;width:calc(var(--u)*85.6);height:calc(var(--u)*54);overflow:hidden;background:#fff;color:#000;border-radius:calc(var(--u)*3.2);box-shadow:0 1px 2px rgba(15,23,42,.14),0 10px 26px -12px rgba(15,23,42,.42);line-height:1.2;text-align:start;-webkit-print-color-adjust:exact;print-color-adjust:exact;flex:none;user-select:none;direction:rtl;isolation:isolate}
