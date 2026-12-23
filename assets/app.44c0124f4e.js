@@ -37927,7 +37927,7 @@ const PWQ = {
     const h = hero0.call(this, t); if (!h || !PWQ.show(t)) return h;
     const l = PWQ.label(t); if (!l) return h;
     const btn = html`<button type="button" class="btn btn-sm pwq-go" data-pwq="${t.id}">${UI.icon('key')} ${l}</button>`;
-    return raw(String(h).replace('</header>', `${String(btn)}</header>`));
+    return raw(String(h).replace('</header>', `<div class="pwx-acts">${String(btn)}</div></header>`));
   };
   /* علامة لكل شخص أُعيد تعيين حسابه من هذا البلاغ */
   const card0 = PWX.card;
@@ -37947,6 +37947,70 @@ const PWQ = {
     const b = e.target.closest && e.target.closest('[data-pwq]'); if (!b) return;
     e.preventDefault(); if (b.disabled) return;
     b.disabled = true; PWQ.run(b.dataset.pwq).catch(UI.error).finally(() => { b.disabled = false; });
+  });
+}
+
+/* ══════════ الجولة 116: بلاغ كلمة المرور لأنظمة خارج المنصة (شبكة الشرطة، الإيميل) — زر يفتح صفحة إعادة التعيين ══════════
+   - لكل نظام في الاستمارة رابط صفحة إعادة تعيينه. الافتراضي لشبكة الشرطة والإيميل صفحة الدعم الفني الداخلية (Password.aspx).
+   - في رأس بطاقة البلاغ زر لكل رابط، والأنظمة التي تشترك في رابط واحد يجمعها زر واحد («شبكة الشرطة والإيميل»)، ويفتح في تبويب جديد.
+   - من يملك «الإعدادات» يعدّل الروابط من زر الترس بجانب الزر، أو يفرغ رابطاً لإخفاء زره، أو يستعيد الافتراضي (meta: pwlinks).
+   - تُقبل روابط http وhttps فقط. و«نظام البلاغات» لا رابط له: يُعاد تعيينه داخل المنصة بزر «إعادة تعيين سريعة». */
+const PWL = {
+  DEF: 'https://techsup/ar/Password.aspx',
+  INNER: /البلاغات/,
+  defaults: () => ({ 'شبكة الشرطة': PWL.DEF, 'الإيميل': PWL.DEF }),
+  /* قبل أي حفظ: الافتراضي. بعد الحفظ: ما حُفظ وحده (الحقل الفارغ يخفي زره) */
+  map() { const v = Data.c.pwLinks; return v && v.links && typeof v.links === 'object' ? v.links : PWL.defaults(); },
+  safe(u) { const s = String(u || '').trim(); if (!/^https?:\/\/[^\s"'<>`]+$/i.test(s)) return ''; try { return new URL(s) ? s : ''; } catch (_) { return ''; } },
+  urlOf(sys) { const m = PWL.map(), n = normalizeAr(sys), k = Object.keys(m).find((x) => normalizeAr(x) === n); return k ? PWL.safe(m[k]) : ''; },
+  outer: (t) => PWX.sys(t).filter((s) => !PWL.INNER.test(s)),
+  groups(t) {
+    const g = new Map();
+    PWL.outer(t).forEach((s) => { const u = PWL.urlOf(s); if (!u) return; if (!g.has(u)) g.set(u, []); g.get(u).push(s); });
+    return [...g].map(([url, sys]) => ({ url, sys }));
+  },
+  names: (a) => (a.length > 1 ? `${a.slice(0, -1).join('، ')} و${a[a.length - 1]}` : a[0] || ''),
+  options() { const f = Forms.def(PWR.ID).find((x) => x.k === 'systems') || {}; return (Array.isArray(f.o) && f.o.length ? f.o : PWR.SYS.map((x) => x[0])).filter((s) => !PWL.INNER.test(s)); },
+  btns(t) {
+    const gs = PWL.groups(t), cfg = Auth.can('settings') && PWL.outer(t).length > 0;
+    if (!gs.length && !cfg) return '';
+    return html`${gs.map((g) => html`<a class="btn btn-sm pwl-go" href="${g.url}" target="_blank" rel="noopener noreferrer" title="${g.url}">${UI.icon('external')} إعادة التعيين في ${PWL.names(g.sys)}</a>`)}${cfg ? html`<button type="button" class="icon-btn pwl-cfg" data-pwlcfg="${t.id}" title="روابط صفحات إعادة التعيين" aria-label="روابط صفحات إعادة التعيين">${UI.icon('settings')}</button>` : ''}`;
+  },
+  async edit(tId) {
+    if (!Auth.can('settings')) return;
+    const m = PWL.map(), opts = PWL.options(), cur = (s) => { const n = normalizeAr(s), k = Object.keys(m).find((x) => normalizeAr(x) === n); return k ? m[k] : ''; };
+    const collect = (form) => {
+      const fv = UI.formValues(form), links = {};
+      opts.forEach((s, i) => { const raw0 = String(fv[`u${i}`] || '').trim(); if (!raw0) return; const u = PWL.safe(raw0); if (!u) throw new AppError(`رابط «${s}» غير صالح: يبدأ بـ http:// أو https:// ولا مسافات فيه`); links[s] = u; });
+      return { links };
+    };
+    const v = await UI.modal({
+      title: 'روابط صفحات إعادة التعيين', icon: 'external', size: 'md',
+      body: html`<p class="muted" style="line-height:1.8">لكل نظام خارج المنصة رابط صفحة إعادة تعيين كلمة مروره. حين يختار الموظف النظام في بلاغ «إعادة تعيين كلمة المرور» يظهر للفني زر يفتح الصفحة. اترك الحقل فارغاً لإخفاء زره.</p>
+        ${opts.map((s, i) => UI.field({ name: `u${i}`, label: s, dir: 'ltr', value: cur(s), placeholder: 'https://', wide: true }))}
+        <p class="hint mt">${UI.icon('key')} «نظام البلاغات» يُعاد تعيينه من داخل المنصة بزر «إعادة تعيين سريعة».</p>`,
+      actions: [{ label: 'إلغاء', kind: 'ghost' }, { label: 'استعادة الافتراضي', kind: 'soft', icon: 'refresh', handler: () => ({ links: PWL.defaults() }) }, { label: 'حفظ', kind: 'primary', icon: 'check', submit: true, handler: collect }]
+    });
+    if (!v) return;
+    await XCFG.save('pwlinks', 'pwLinks', v, 'روابط صفحات إعادة تعيين كلمة المرور');
+    UI.toast('حُفظت روابط صفحات إعادة التعيين', 'ok');
+    if (tId) Bus.local('tickets', { id: tId });
+  }
+};
+{
+  const l0 = XCFG.load;
+  XCFG.load = async function () { await l0.call(this); try { const r = await DB.get('meta', 'pwlinks'); Data.c.pwLinks = (r && r.value) || null; } catch (_) { Data.c.pwLinks = null; } };
+  const hero1 = PWX.hero;
+  PWX.hero = function (t) {
+    const h = hero1.call(this, t); if (!h) return h;
+    const b = PWL.btns(t); if (!b) return h;
+    /* بجانب زر الإعادة السريعة في مجموعة واحدة تلتف معاً */
+    const s = String(h);
+    return raw(s.includes('<div class="pwx-acts">') ? s.replace('</div></header>', `${String(b)}</div></header>`) : s.replace('</header>', `<div class="pwx-acts">${String(b)}</div></header>`));
+  };
+  document.addEventListener('click', (e) => {
+    const c = e.target.closest && e.target.closest('[data-pwlcfg]'); if (!c) return;
+    e.preventDefault(); PWL.edit(c.dataset.pwlcfg).catch(UI.error);
   });
 }
 /* ══════════ الجولة 107: قسم «بطاقات الدخول والخروج» — الإصدار والطباعة على طابعة البطاقات، وسجل البطاقات الصادرة ══════════

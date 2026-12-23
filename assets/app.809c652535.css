@@ -9773,6 +9773,13 @@ td .cx-a{height:30px}
   .pwq-o{flex-wrap:wrap}
   .pwq-pw{max-width:none;flex:1 1 100%;text-align:center}
 }
+
+/* ══════════ الجولة 116: زر صفحة إعادة التعيين للأنظمة الخارجية ══════════ */
+.pwl-go{background:rgb(var(--sky));border-color:transparent;color:#fff;font-weight:800;text-decoration:none;box-shadow:0 8px 18px -10px rgba(var(--sky),.9)}
+.pwl-go:hover,.pwl-go:focus-visible{filter:brightness(1.08);transform:translateY(-1px);color:#fff}
+.pwl-go svg{color:#fff}
+.pwl-cfg{width:34px;height:34px;flex:none}
+.pwx-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 /* ══════════ الجولة 107: بطاقات الدخول والخروج ══════════ */
 /* البطاقة نفسها: كل المقاسات بالمليمتر عبر --u (مليمتر واحد عند الطباعة، ويُصغَّر للمعاينة) */
 .acd{--u:4px;position:relative;width:calc(var(--u)*85.6);height:calc(var(--u)*54);overflow:hidden;background:#fff;color:#000;border-radius:calc(var(--u)*3.2);box-shadow:0 1px 2px rgba(15,23,42,.14),0 10px 26px -12px rgba(15,23,42,.42);line-height:1.2;text-align:start;-webkit-print-color-adjust:exact;print-color-adjust:exact;flex:none;user-select:none;direction:rtl;isolation:isolate}
